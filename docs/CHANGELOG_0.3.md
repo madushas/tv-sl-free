@@ -4,7 +4,7 @@ Status: **compiled and tested**. The current CI task set passes for both
 `modern` and `universal` debug variants, including unit tests, APK assembly,
 and lint.
 
-## Performance / caching (FEATURE_SPECS §7)
+## Performance / caching
 - OkHttp **100 MB HTTP cache on the API client only** (never the video client); path-based forced TTLs
   (`CachePolicy`): lineup/packages/profiles/categories/age_ratings/shows-info 24 h, `shows/grid` 6 h,
   images 30 d immutable; live/vod/event links, login/refresh and every POST = `no-store`; errors never cached.

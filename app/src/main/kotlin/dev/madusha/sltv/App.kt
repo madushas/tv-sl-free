@@ -1,6 +1,7 @@
 package dev.madusha.sltv
 
 import android.app.Application
+import android.content.Intent
 import android.os.StrictMode
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -13,6 +14,8 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import dev.madusha.sltv.core.player.DeviceTier
+import dev.madusha.sltv.core.provider.ProviderStore
+import dev.madusha.sltv.core.provider.TvProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
@@ -24,16 +27,31 @@ class App : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
+        container = AppContainer(this, ProviderStore.get(this))
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())
             StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().detectAll().penaltyLog().build())
         }
         // Loading the Widevine HAL costs 100-300 ms on weak SoCs; pay it in the background at launch
         // so the first channel doesn't. Media3 reuses the already-loaded HAL.
-        container.appScope.launch(Dispatchers.IO) {
-            runCatching { FrameworkMediaDrm.newInstance(C.WIDEVINE_UUID).release() }
+        if (container.provider == TvProvider.DIALOG) { // only Dialog streams are Widevine
+            container.appScope.launch(Dispatchers.IO) {
+                runCatching { FrameworkMediaDrm.newInstance(C.WIDEVINE_UUID).release() }
+            }
         }
+    }
+
+    /**
+     * The whole object graph is built for one provider, so switching = persist the choice and restart the process
+     * (also drops every in-memory cache of the old backend). Favourites/hidden/PIN are provider-agnostic Room data.
+     */
+    fun switchProvider(next: TvProvider) {
+        if (next == container.provider) return
+        ProviderStore.set(this, next)
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) ?: return
+        startActivity(launch)
+        Runtime.getRuntime().exit(0)
     }
 
     // Channel logos share the app's OkHttp pool instead of opening their own.

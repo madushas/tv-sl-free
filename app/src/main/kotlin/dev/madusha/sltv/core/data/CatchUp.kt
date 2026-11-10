@@ -2,7 +2,7 @@ package dev.madusha.sltv.core.data
 
 enum class Availability { Available, NotFinished, Expired, Unsupported, Blocked }
 
-/** FEATURE_SPECS §3 availability rules — pure, so the Guide never offers catch-up blindly. */
+/** Availability rules kept pure so the Guide never offers catch-up blindly. */
 object CatchUp {
     private const val HOUR_MS = 3_600_000L
 

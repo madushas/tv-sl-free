@@ -16,3 +16,4 @@ app/build/
 
 # Local probes, captured verification notes, and development-only tools.
 .local/
+.kotlin/

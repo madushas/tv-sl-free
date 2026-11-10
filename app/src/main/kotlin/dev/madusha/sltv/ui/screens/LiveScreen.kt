@@ -32,6 +32,7 @@ import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.core.data.Category
 import dev.madusha.sltv.core.data.Channel
+import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.core.data.NowInfo
 import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.ui.appViewModel
@@ -126,8 +127,10 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
             // Titles + progress for the first screen of cards; the rest comes from the guide/player on demand.
             val lineup = c.channels.channels.filterNotNull().first { it.isNotEmpty() }.map { it.id }
             delay(600)
-            c.epg.ensure(lineup, lineup.take(25))
-            c.account.categories(lineup.toSet()).onSuccess { categories.value = it } // chips appear only if the tree parses
+            c.epg.ensure(lineup, lineup.take(25), force = false)
+            if (c.provider == TvProvider.DIALOG) {
+                c.account.categories(lineup.toSet()).onSuccess { categories.value = it } // chips appear only if the tree parses
+            }
         }
     }
 

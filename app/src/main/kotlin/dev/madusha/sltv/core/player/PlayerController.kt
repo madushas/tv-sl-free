@@ -13,12 +13,12 @@ import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
-import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.data.LiveLink
@@ -34,7 +34,7 @@ import okhttp3.OkHttpClient
 
 data class AudioOption(val label: String, val selected: Boolean, val group: TrackGroup, val index: Int)
 
-@OptIn(markerClass = [UnstableApi::class])
+@OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceTier) {
     private val appContext = context.applicationContext
     var onReady: (() -> Unit)? = null
@@ -44,7 +44,7 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
     var onVideoAspect: ((Float) -> Unit)? = null
     private val maxHeightCap = if (tier == DeviceTier.LOW) minOf(720, PlatformProfile.MAX_VIDEO_HEIGHT) else PlatformProfile.MAX_VIDEO_HEIGHT
 
-    private val userAgent = "free-tv/${BuildConfig.VERSION_NAME}"
+    private val userAgent = "FreeTV/${BuildConfig.VERSION_NAME}"
 
     private companion object {
         const val STALL_TIMEOUT_MS = 20_000L
@@ -158,9 +158,14 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
             setDrmHttpDataSourceFactory(httpFactory)
         }
 
-        val mediaSource = DashMediaSource.Factory(httpFactory)
-            .setDrmSessionManagerProvider(drmProvider)
-            .createMediaSource(item)
+        val isHls = link.mimeType == MimeTypes.APPLICATION_M3U8 || link.streamUrl.contains(".m3u8", ignoreCase = true)
+        val mediaSource = if (isHls) {
+            HlsMediaSource.Factory(httpFactory).createMediaSource(item) // PEO free channels: clear HLS, no DRM
+        } else {
+            DashMediaSource.Factory(httpFactory)
+                .setDrmSessionManagerProvider(drmProvider)
+                .createMediaSource(item)
+        }
 
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_AUDIO)

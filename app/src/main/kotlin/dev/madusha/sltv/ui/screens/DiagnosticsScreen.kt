@@ -28,6 +28,8 @@ import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.network.ApiCallRecord
 import dev.madusha.sltv.core.network.ApiConfig
+import dev.madusha.sltv.core.provider.TvProvider
+import dev.madusha.sltv.core.provider.peo.PeoApiConfig
 import dev.madusha.sltv.core.util.await
 import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.platform.PlatformProfile
@@ -58,7 +60,7 @@ class DiagnosticsViewModel(private val c: AppContainer) : ViewModel() {
     /** Any HTTP response (even 404 on "/") proves the host is reachable and TLS works. */
     fun probeHosts() {
         viewModelScope.launch {
-            _probes.value = ApiConfig.HOSTS.map { host ->
+            _probes.value = (if (c.provider == TvProvider.DIALOG) ApiConfig.HOSTS else PeoApiConfig.HOST_NAMES).map { host ->
                 val start = SystemClock.elapsedRealtime()
                 try {
                     c.baseHttp.newCall(Request.Builder().url("https://$host/").head().build()).await().use {

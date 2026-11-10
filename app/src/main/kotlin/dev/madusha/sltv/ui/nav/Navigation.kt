@@ -3,6 +3,7 @@ package dev.madusha.sltv.ui.nav
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.core.provider.TvProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,6 +33,19 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     val ready: Boolean get() = _stack.value.isNotEmpty()
 
     init {
+        if (c.provider == TvProvider.PEO_PUBLIC) {
+            // Account-free source: no login, no tokens, no batch links, no session expiry.
+            viewModelScope.launch {
+                val s = c.settings.current()
+                val last = s.lastChannelId
+                _stack.value = if (s.resumeLastChannel && last != null) listOf(Screen.Home(), Screen.Player(last)) else listOf(Screen.Home())
+            }
+        } else {
+            startDialog()
+        }
+    }
+
+    private fun startDialog() {
         viewModelScope.launch {
             val session = c.tokenStore.load()
             _stack.value = if (session == null) {

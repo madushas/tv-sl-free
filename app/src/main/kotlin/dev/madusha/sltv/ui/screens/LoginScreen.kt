@@ -110,7 +110,7 @@ class LoginViewModel(
  * will reject until a real uid is entered.
  */
 @Composable
-fun LoginScreen(onLoggedIn: () -> Unit) {
+fun LoginScreen(onLoggedIn: () -> Unit, onUsePublicEngine: () -> Unit = {}) {
     val vm = appViewModel { LoginViewModel(it.authRepository, it.tokenStore) }
     val state by vm.state.collectAsStateWithLifecycle()
     var mode by rememberSaveable { mutableStateOf("credentials") } // "credentials" | "device"
@@ -217,6 +217,12 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                     if (mode == "credentials") "Sign in with a device ID instead"
                     else "Sign in with username and password instead",
                 )
+            }
+            OutlinedButton(
+                onClick = onUsePublicEngine,
+                modifier = Modifier.padding(top = 12.dp).align(Alignment.Start),
+            ) {
+                Text("No Dialog account? Watch free PEO TV channels")
             }
         }
     }

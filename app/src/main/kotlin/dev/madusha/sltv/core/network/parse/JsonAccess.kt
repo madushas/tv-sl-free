@@ -11,8 +11,7 @@ import kotlinx.serialization.json.longOrNull
 
 
 /*
- * Tolerant accessors. Several response shapes are still unconfirmed (see DEVELOPER_GUIDE.md),
- * so mappers try the documented/likely key first and a few aliases after it.
+ * Tolerant accessors: mappers try the documented/likely key first and a few aliases after it.
  * Settings -> Diagnostics shows the real (values-redacted) shape so the aliases can be pruned.
  */
 

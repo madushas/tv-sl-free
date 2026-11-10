@@ -10,6 +10,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import dev.madusha.sltv.App
+import dev.madusha.sltv.core.provider.TvProvider
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.window.Dialog
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
@@ -40,6 +49,10 @@ import kotlinx.coroutines.launch
 
 
 class SettingsViewModel(private val c: AppContainer) : ViewModel() {
+    val provider: TvProvider = c.provider
+
+    fun switchProvider(next: TvProvider) = (c.app as App).switchProvider(next)
+
     val settings: StateFlow<UserSettings> =
         c.settings.settings.stateInUi(viewModelScope, UserSettings())
 
@@ -114,6 +127,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
     val status by vm.status.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
     val deviceId by vm.deviceId.collectAsStateWithLifecycle()
+    var confirmSwitch by remember { mutableStateOf<TvProvider?>(null) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -122,6 +136,15 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item { ScreenHeader("Settings") }
+
+            item { Header("TV source") }
+            item {
+                val other = TvProvider.entries.first { it != vm.provider }
+                SettingsRow(
+                    "Source", { confirmSwitch = other }, value = vm.provider.displayName,
+                    supporting = "${vm.provider.networkNote}. Press OK to switch to ${other.displayName}.",
+                )
+            }
 
             item { Header("Playback") }
             item {
@@ -159,15 +182,19 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
             item { SettingsRow("Clear cache", vm::clearCache, supporting = "Keeps favourites, parental settings and your sign-in") }
 
             item { Header("Account & support") }
-            item {
-                SettingsRow(
-                    "Device ID", {}, value = deviceId,
-                    supporting = "This app's sign-in identity (login_type “Mac”). Sign-in only succeeds when this ID is already paired with the Dialog account.",
-                )
+            if (vm.provider == TvProvider.DIALOG) {
+                item {
+                    SettingsRow(
+                        "Device ID", {}, value = deviceId,
+                        supporting = "This app's sign-in identity (login_type “Mac”). Sign-in only succeeds when this ID is already paired with the Dialog account.",
+                    )
+                }
+                item { SettingsRow("Registered devices", onOpenDevices, supporting = "Boxes signed in to this account (read-only)") }
             }
-            item { SettingsRow("Registered devices", onOpenDevices, supporting = "Boxes signed in to this account (read-only)") }
             item { SettingsRow("Diagnostics", onOpenDiagnostics) }
-            item { SettingsRow("Sign out", { vm.signOut(onSignedOut) }) }
+            if (vm.provider == TvProvider.DIALOG) {
+                item { SettingsRow("Sign out", { vm.signOut(onSignedOut) }) }
+            }
 
             item { Header("About") }
             item {
@@ -183,6 +210,22 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+        confirmSwitch?.let { next ->
+            Dialog(onDismissRequest = { confirmSwitch = null }) {
+                Surface(shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Switch to ${next.displayName}?", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "The app restarts. Favourites, hidden channels and parental settings are kept.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = { vm.switchProvider(next) }) { Text("Switch and restart") }
+                        Button(onClick = { confirmSwitch = null }) { Text("Cancel") }
+                    }
                 }
             }
         }

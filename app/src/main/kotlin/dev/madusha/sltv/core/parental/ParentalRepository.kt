@@ -40,7 +40,7 @@ sealed interface BlockReason {
 }
 
 /**
- * Client-side parental control (FEATURE_SPECS §6). Works with zero network once age_ratings is cached.
+ * Client-side parental control. Works with zero network once age ratings are cached.
  * Honest limits: this is a household speed bump, not security — and it deliberately does NOT unlock
  * channels the account's own server-side parental control hides (those are never listed at all).
  */

@@ -13,11 +13,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.tv.material3.Surface
+import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.components.OfflineBanner
 import dev.madusha.sltv.ui.nav.AppViewModel
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppRoot(vm: AppViewModel) {
     val stack by vm.stack.collectAsStateWithLifecycle()
+    val app = LocalContext.current.applicationContext as App
     val screen = stack.lastOrNull() ?: return
     val online by LocalContainerOnline()
 
@@ -60,7 +63,10 @@ private fun AppRoot(vm: AppViewModel) {
     Surface(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF0E1626), androidx.compose.ui.graphics.Color(0xFF080C14))))) {
             when (screen) {
-                Screen.Login -> LoginScreen(onLoggedIn = { vm.reset(Screen.Home()) })
+                Screen.Login -> LoginScreen(
+                    onLoggedIn = { vm.reset(Screen.Home()) },
+                    onUsePublicEngine = { app.switchProvider(TvProvider.PEO_PUBLIC) },
+                )
                 is Screen.Home -> HomeScreen(
                     tab = screen.tab,
                     onTabChange = vm::setTab,

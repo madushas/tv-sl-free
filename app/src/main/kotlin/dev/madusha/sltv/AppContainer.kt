@@ -6,6 +6,13 @@ import dev.madusha.sltv.core.auth.SessionManager
 import dev.madusha.sltv.core.auth.TokenStore
 import dev.madusha.sltv.core.data.AccountRepository
 import dev.madusha.sltv.core.data.ChannelRepository
+import dev.madusha.sltv.core.data.ChannelSource
+import dev.madusha.sltv.core.data.EpgSource
+import dev.madusha.sltv.core.provider.ProviderStore
+import dev.madusha.sltv.core.provider.TvProvider
+import dev.madusha.sltv.core.provider.peo.PeoChannelRepository
+import dev.madusha.sltv.core.provider.peo.PeoClients
+import dev.madusha.sltv.core.provider.peo.PeoEpgRepository
 import dev.madusha.sltv.core.data.EpgRepository
 import dev.madusha.sltv.core.data.FavoritesRepository
 import dev.madusha.sltv.core.data.HiddenRepository
@@ -35,7 +42,7 @@ import okhttp3.Cache
 import okhttp3.OkHttpClient
 
 /** Hand-rolled DI: everything lazy, one OkHttp connection pool shared by API, Coil and Media3. */
-class AppContainer(val app: Application) {
+class AppContainer(val app: Application, val provider: TvProvider) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val json = Json {
@@ -74,7 +81,7 @@ class AppContainer(val app: Application) {
     }
 
     /**
-     * Real-Android-TV-shaped UA (Dalvik + device model) rather than "free-tv/x".
+     * Real-Android-TV-shaped UA (Dalvik + device model) rather than a synthetic app UA.
      * Defensive only — the middleware currently doesn't check User-Agent (verified by
      * replaying every endpoint with curl's default UA).
      */
@@ -109,8 +116,24 @@ class AppContainer(val app: Application) {
         ApiClient(client, json, ApiConfig.BASE, diagnostics)
     }
 
-    val channels by lazy { ChannelRepository(api, tokenStore, database, settings, appScope) }
-    val epg by lazy { EpgRepository(api, database, diagnostics) }
+    /** PEO TV's catalogue/guide clients (built only when that provider is active). */
+    private val peo by lazy {
+        PeoClients(baseHttp, httpCache, json, diagnostics, ProviderStore.peoDeviceId(app), "FreeTV-Android/${BuildConfig.VERSION_NAME}")
+    }
+
+    // The ONLY place that knows which backend is active; screens see ChannelSource / EpgSource.
+    val channels: ChannelSource by lazy {
+        when (provider) {
+            TvProvider.DIALOG -> ChannelRepository(api, tokenStore, database, settings, appScope)
+            TvProvider.PEO_PUBLIC -> PeoChannelRepository(peo, app.filesDir, database, json, appScope)
+        }
+    }
+    val epg: EpgSource by lazy {
+        when (provider) {
+            TvProvider.DIALOG -> EpgRepository(api, database, diagnostics)
+            TvProvider.PEO_PUBLIC -> PeoEpgRepository(peo, channels, database, diagnostics)
+        }
+    }
     val favorites by lazy { FavoritesRepository(database.favoriteDao()) }
     val hidden by lazy { HiddenRepository(database.hiddenDao()) }
     val account by lazy { AccountRepository(api, tokenStore) }

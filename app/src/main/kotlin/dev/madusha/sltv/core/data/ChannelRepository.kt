@@ -39,7 +39,7 @@ import kotlinx.serialization.json.contentOrNull
  * Room is the single source of truth. The network only ever writes to Room, and every screen
  * reads [channels] — one in-memory lineup, no duplicate fetches per screen.
  *
- * Lineup TTL is 24 h (FEATURE_SPECS §7.2); the four lineup calls also sit behind the 24 h HTTP cache,
+ * Lineup TTL is 24 h; the four lineup calls also sit behind the 24 h HTTP cache,
  * so even a forced refresh is mostly 304s.
  */
 class ChannelRepository(
@@ -48,22 +48,22 @@ class ChannelRepository(
     private val db: AppDatabase,
     private val settings: SettingsRepository,
     scope: CoroutineScope,
-) {
+) : ChannelSource {
     private val dao = db.channelDao()
     private val refreshMutex = Mutex()
 
     private val _channels = MutableStateFlow<List<Channel>?>(null)
 
     /** Entitled, not locally hidden, in lineup order. null = Room hasn't answered yet. */
-    val channels: StateFlow<List<Channel>?> = _channels.asStateFlow()
+    override val channels: StateFlow<List<Channel>?> = _channels.asStateFlow()
 
     private val _hidden = MutableStateFlow<List<Channel>>(emptyList())
 
     /** Locally hidden channels, for the "manage hidden" screen. */
-    val hiddenChannels: StateFlow<List<Channel>> = _hidden.asStateFlow()
+    override val hiddenChannels: StateFlow<List<Channel>> = _hidden.asStateFlow()
 
     /** Ids of [channels] in lineup order — cached so zapping/EPG paths never rebuild the list. */
-    @Volatile var lineupIds: List<Long> = emptyList()
+    @Volatile override var lineupIds: List<Long> = emptyList()
         private set
 
     init {
@@ -82,14 +82,14 @@ class ChannelRepository(
     }
 
     fun byId(id: Long): Channel? = _channels.value?.firstOrNull { it.id == id }
-    fun byNumber(number: Int): Channel? = _channels.value?.firstOrNull { it.number == number }
-    fun neighbor(currentId: Long?, delta: Int): Channel? = _channels.value?.neighborOf(currentId, delta)
+    override fun byNumber(number: Int): Channel? = _channels.value?.firstOrNull { it.number == number }
+    override fun neighbor(currentId: Long?, delta: Int): Channel? = _channels.value?.neighborOf(currentId, delta)
 
     // ---- lineup ------------------------------------------------------------------------------
 
-    suspend fun refresh(force: Boolean = false): Result<Int> = refreshMutex.withLock {
+    override suspend fun refresh(force: Boolean): Result<Int> = refreshMutex.withLock {
         catching {
-            // VERIFIED lineup chain (curl replays — see DEVELOPER_GUIDE.md):
+            // Verified lineup chain: packages and profiles, then channels and user channels.
             //   packages ‖ profiles  →  v2/channels ‖ v2/users/{uid}/channels
             // Each pair is independent, so they run in parallel (4 sequential RTTs → 2).
             val uid = (tokens.current ?: error("Not signed in")).userId
@@ -126,13 +126,14 @@ class ChannelRepository(
     }
 
     /** Null = cache is fresh enough, nothing done. */
-    suspend fun refreshIfStale(maxAgeMs: Long = LINEUP_TTL_MS): Result<Int>? {
+    override suspend fun refreshIfStale(): Result<Int>? {
+        val maxAgeMs = LINEUP_TTL_MS
         val last = settings.current().channelsRefreshedAt
         // Self-heal: rows written before the images-accessKey fix carry URLs that 404.
         val needsHeal = _channels.value.orEmpty().any { val u = it.logoUrl; u != null && !u.contains("accessKey=") }
         val noCatchupMeta = _channels.value.orEmpty().let { l -> l.isNotEmpty() && l.none { it.tsHours > 0 } && last < SCHEMA_V4_MARK }
         val stale = needsHeal || noCatchupMeta || _channels.value.isNullOrEmpty() || System.currentTimeMillis() - last > maxAgeMs
-        return if (stale) refresh() else null
+        return if (stale) refresh(false) else null
     }
 
     // ---- live links --------------------------------------------------------------------------
@@ -146,8 +147,8 @@ class ChannelRepository(
     private var batchWarmed = false
 
     /** ONE batch call returns links for the whole account (§2). Called once per app start. */
-    suspend fun warmBatch(force: Boolean = false): Result<Int> = catching {
-        if (batchWarmed && !force) return@catching 0
+    override suspend fun warmBatch(): Result<Int> = catching {
+        if (batchWarmed) return@catching 0
         val session = tokens.current ?: error("Not signed in")
         val root = api.get("live-batch", ApiPaths.liveBatch(session.userId))
         val items = withContext(Dispatchers.Default) { LiveLinkMapper.parseBatch(root) }
@@ -159,7 +160,7 @@ class ChannelRepository(
         items.size
     }
 
-    suspend fun liveLink(channel: Channel, allowCached: Boolean = true): LiveLink {
+    override suspend fun liveLink(channel: Channel, allowCached: Boolean): LiveLink {
         if (allowCached) {
             val hit = linkLock.withLock { linkCache.remove(channel.uid) }
             if (hit != null && System.currentTimeMillis() - hit.at < LINK_TTL_MS) {
@@ -171,7 +172,7 @@ class ChannelRepository(
     }
 
     /** Fire-and-forget: warm the links of the channels the user is most likely to zap to next. */
-    suspend fun prefetch(channels: List<Channel>) {
+    override suspend fun prefetch(channels: List<Channel>) {
         coroutineScope {
             for (ch in channels) launch { // neighbours are independent: fetch them in parallel
                 val fresh = linkLock.withLock { linkCache[ch.uid]?.let { System.currentTimeMillis() - it.at < LINK_TTL_MS } == true }
@@ -198,7 +199,7 @@ class ChannelRepository(
     }
 
     /** §3: GET vod/channels/{slug}/shows/{showId} — same DRM/playback shape as a live link. */
-    suspend fun catchupLink(channel: Channel, showId: Long): LiveLink {
+    override suspend fun catchupLink(channel: Channel, showId: Long): LiveLink {
         val session = tokens.current ?: error("Not signed in")
         val root = try {
             api.get("catchup", ApiPaths.catchup(session.userId, channel.uid, showId))
@@ -212,8 +213,10 @@ class ChannelRepository(
     }
 
     /** One stream-slot ping (the official app calls this with the link's limit_token). */
-    suspend fun heartbeat(limitToken: String): Result<Unit> = catching {
-        api.get("heartbeat", ApiPaths.concurrency(limitToken)).let { return@catching Unit }
+    override suspend fun heartbeat(limitToken: String): Result<Unit> = catching {
+        when (api.get("heartbeat", ApiPaths.concurrency(limitToken))) {
+            else -> Unit
+        }
     }
 
     private fun LiveLinkDto.toLink(token: String, live: Boolean = true) = LiveLink(

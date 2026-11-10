@@ -11,13 +11,24 @@ sealed interface CacheRule {
 }
 
 /**
- * Aggressive, path-based cache rules (FEATURE_SPECS §7.1). The API returns ETag, so once a
+ * Aggressive, path-based cache rules. The API returns ETag, so once a
  * max-age lapses OkHttp revalidates with If-None-Match and gets a body-less 304.
  * Live/VOD links and POSTs must never be stored (short-lived, signed, account-bound).
  */
 object CachePolicy {
     private const val H = 3600
     private const val D = 24 * H
+
+    /** PEO TV catalogue and programme detail are static for a day; the guide changes hourly. */
+    private fun peoRule(method: String, p: String): CacheRule? = when {
+        method != "GET" -> CacheRule.NoStore
+        p.startsWith("/screen") || "/api/content-details/by-slug/" in p -> CacheRule.MaxAge(D)
+        p.endsWith("/epg/window") -> CacheRule.MaxAge(20 * 60)
+        else -> null
+    }
+
+    fun forRequest(method: String, host: String, encodedPath: String): CacheRule? =
+        if (host.endsWith("livestreaminfo.com")) peoRule(method, encodedPath) else forRequest(method, encodedPath)
 
     fun forRequest(method: String, encodedPath: String): CacheRule? {
         if (method != "GET") return CacheRule.NoStore
@@ -45,7 +56,7 @@ class CacheControlInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val response = chain.proceed(chain.request())
         val req = response.request
-        val rule = CachePolicy.forRequest(req.method, req.url.encodedPath) ?: return response
+        val rule = CachePolicy.forRequest(req.method, req.url.host, req.url.encodedPath) ?: return response
         val ok = response.code == 200 || response.code == 304
         val builder = response.newBuilder().removeHeader("Pragma").removeHeader("Expires").removeHeader("Vary")
         return when {

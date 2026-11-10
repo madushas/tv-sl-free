@@ -28,7 +28,7 @@ data class Session(val accessToken: String, val refreshToken: String?, val userI
  * [current] is an in-memory snapshot so OkHttp interceptors never block on disk.
  */
 class TokenStore(private val context: Context) {
-    private val cipher = KeystoreCipher("freetv.auth.v1")
+    private val cipher = KeystoreCipher("free-tv.auth.v1")
     private val _session = MutableStateFlow<Session?>(null)
     val session: StateFlow<Session?> = _session.asStateFlow()
     val current: Session? get() = _session.value

@@ -15,6 +15,7 @@ import dev.madusha.sltv.core.parental.VerifyResult
 import dev.madusha.sltv.core.player.AudioOption
 import dev.madusha.sltv.core.player.DeviceTier
 import dev.madusha.sltv.core.player.PlayerController
+import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.core.util.stateInUi
@@ -120,7 +121,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 recheckGate()
             }
         }
-        viewModelScope.launch { c.parental.refreshAgeRatings() }
+        if (c.provider == TvProvider.DIALOG) viewModelScope.launch { c.parental.refreshAgeRatings() } // Dialog-only table
     }
 
     // ---- lifecycle ---------------------------------------------------------------------------
@@ -175,8 +176,12 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 _state.update {
                     it.copy(
                         loading = false,
-                        error = "Stream stalled — the video CDN is unreachable from this network. " +
-                            "Playback needs a Dialog internet connection (SIM broadband or hotspot).",
+                        error = if (c.provider == TvProvider.DIALOG) {
+                            "Stream stalled — the video CDN is unreachable from this network. " +
+                                "Playback needs a Dialog internet connection (SIM broadband or hotspot)."
+                        } else {
+                            "Stream stalled — check this TV's internet connection and try again."
+                        },
                     )
                 }
             }

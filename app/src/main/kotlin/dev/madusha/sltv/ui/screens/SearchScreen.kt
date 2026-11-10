@@ -21,8 +21,8 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.core.data.Channel
-import dev.madusha.sltv.core.data.ChannelRepository
-import dev.madusha.sltv.core.data.EpgRepository
+import dev.madusha.sltv.core.data.ChannelSource
+import dev.madusha.sltv.core.data.EpgSource
 import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.TvTextField
@@ -39,7 +39,7 @@ data class SearchResults(val channels: List<Channel> = emptyList(), val programs
 
 /** Client-side channel filter + a search over the cached guide ("find what's on"). No server search endpoint needed. */
 @OptIn(FlowPreview::class)
-class SearchViewModel(private val channels: ChannelRepository, private val epg: EpgRepository) : ViewModel() {
+class SearchViewModel(private val channels: ChannelSource, private val epg: EpgSource) : ViewModel() {
     val query = MutableStateFlow("")
 
     val results: StateFlow<SearchResults> = combine(query.debounce(200), channels.channels) { q, list -> q.trim() to list }

@@ -2,8 +2,7 @@
 
 Free TV is a clean-room, remote-first Android TV client designed to support
 multiple live-TV engines behind one TV-native experience. The current build
-ships the **Dialog Play / UniqTV engine**; additional engines are being designed
-behind the same provider abstraction.
+ships **Dialog Play / UniqTV** and the account-free **PEO TV Free** engine.
 
 The app focuses on live playback, guide data, fast channel switching, and
 reliable use with a D-pad or TV remote. It does not bypass subscriptions,
@@ -11,17 +10,16 @@ entitlements, DRM, or app-integrity protections.
 
 ## Current status
 
-- **Version:** `0.3.3` (`versionCode 6`)
-- **Current engine:** Dialog Play / UniqTV
+- **Version:** `0.4.0` (`versionCode 7`)
+- **Engines:** Dialog Play / UniqTV and PEO TV Free
 - **Platforms:** Android TV 7+ (`universal`) and Android TV 12+ (`modern`)
-- **Playback:** Media3 ExoPlayer with DASH/Widevine for the current engine
+- **Playback:** Media3 ExoPlayer with DASH/Widevine or clear HLS, depending on engine
 - **Data:** Room cache, encrypted token storage, local favourites, EPG search,
-  diagnostics, parental PIN controls, and provider-ready boundaries
+  diagnostics, parental PIN controls, and provider-isolated networking
 
-Feature-level status is tracked in [`FEATURES.md`](FEATURES.md). Detailed
-engine implementation notes and live-service verification records are kept
-locally under the ignored `.local/docs/` directory and are not part of the
-public repository.
+Detailed engine implementation notes and live-service verification records are
+kept locally under the ignored `.local/docs/` directory and are not part of
+the public repository.
 
 ## Build and test
 
@@ -45,9 +43,8 @@ The application ID is `dev.madusha.sltv`.
 | --- | --- |
 | `app/src/main` | Shared Android TV application and current engine |
 | `app/src/modern`, `app/src/universal` | Device-tier differences |
-| `docs/CHANGELOG_0.3.md` | Version 0.3 changes |
-| `SCOPE.md` | Security, licensing, and product boundaries |
-| `FEATURES.md` | Feature tracker and next priorities |
+| `docs/CHANGELOG_0.4.0.md` | Version 0.4.0 changes |
+| `docs/CHANGELOG_0.3.3.md` | Version 0.3.3 changes |
 
 ## Scope and privacy
 

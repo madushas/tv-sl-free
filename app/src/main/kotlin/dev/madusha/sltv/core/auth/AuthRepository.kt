@@ -6,12 +6,12 @@ import dev.madusha.sltv.core.network.ApiClient
 import dev.madusha.sltv.core.network.ApiConfig
 import dev.madusha.sltv.core.network.ApiException
 import dev.madusha.sltv.core.network.ApiPaths
+import dev.madusha.sltv.core.util.catching
+import kotlinx.coroutines.withTimeoutOrNull
 import dev.madusha.sltv.core.network.dto.DeviceMetadata
 import dev.madusha.sltv.core.network.dto.LoginEnvelope
 import dev.madusha.sltv.core.network.dto.LoginRequest
 import dev.madusha.sltv.core.network.dto.RefreshRequest
-import dev.madusha.sltv.core.util.catching
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.Json
