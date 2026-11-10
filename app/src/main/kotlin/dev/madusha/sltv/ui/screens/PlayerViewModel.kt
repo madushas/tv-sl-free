@@ -15,7 +15,6 @@ import dev.madusha.sltv.core.parental.VerifyResult
 import dev.madusha.sltv.core.player.AudioOption
 import dev.madusha.sltv.core.player.DeviceTier
 import dev.madusha.sltv.core.player.PlayerController
-import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.core.util.stateInUi
@@ -99,6 +98,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private var noticeJob: Job? = null
     private var progressJob: Job? = null
     private var heartbeatJob: Job? = null
+    private var zapStartedAtMs = 0L
     private var playbackRetries = 0
     private var quality = StreamQuality.AUTO
     private var playbackSpeed = 1f
@@ -121,7 +121,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 recheckGate()
             }
         }
-        if (c.provider == TvProvider.DIALOG) viewModelScope.launch { c.parental.refreshAgeRatings() } // Dialog-only table
+        if (c.provider.hasAgeRatings) viewModelScope.launch { c.parental.refreshAgeRatings() }
     }
 
     // ---- lifecycle ---------------------------------------------------------------------------
@@ -168,6 +168,10 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         controller = PlayerController(c.app, c.baseHttp, DeviceTier.of(c.app)).also { pc ->
             pc.onReady = {
                 playbackRetries = 0
+                if (zapStartedAtMs != 0L) {
+                    c.diagnostics.recordZap(android.os.SystemClock.elapsedRealtime() - zapStartedAtMs)
+                    zapStartedAtMs = 0L
+                }
                 _state.update { it.copy(loading = false, error = null) }
                 if (_state.value.isLive) prefetchNeighbours()
             }
@@ -176,7 +180,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 _state.update {
                     it.copy(
                         loading = false,
-                        error = if (c.provider == TvProvider.DIALOG) {
+                        error = if (c.provider.networkFenced) {
                             "Stream stalled — the video CDN is unreachable from this network. " +
                                 "Playback needs a Dialog internet connection (SIM broadband or hotspot)."
                         } else {
@@ -244,6 +248,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     private fun tune(channel: Channel, remember: Boolean = true) {
+        zapStartedAtMs = if (remember) android.os.SystemClock.elapsedRealtime() else 0L
         tuneJob?.cancel()
         heartbeatJob?.cancel()
         if (remember) current?.takeIf { it.id != channel.id }?.let { previous = it }
@@ -270,6 +275,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             val link = catching { c.channels.liveLink(channel, allowCached = attempt == 0 && playbackRetries == 0) }
             if (link.isSuccess) {
                 val l = link.getOrThrow()
+                controller?.nowPlayingTitle = channel.name
                 controller?.armWatchdog()
                 controller?.play(l, quality)
                 startHeartbeat(l.limitToken)
@@ -332,6 +338,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             if (gateIfBlocked(channel, entry)) return@launch
             val link = catching { c.channels.catchupLink(channel, showId) }
             link.onSuccess {
+                controller?.nowPlayingTitle = "${channel.name} · ${entry.title}"
                 controller?.armWatchdog()
                 controller?.play(it, quality)
                 startHeartbeat(it.limitToken)

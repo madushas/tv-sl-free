@@ -10,12 +10,14 @@ entitlements, DRM, or app-integrity protections.
 
 ## Current status
 
-- **Version:** `0.4.0` (`versionCode 7`)
+- **Version:** `0.4.1` (`versionCode 8`)
 - **Engines:** Dialog Play / UniqTV and PEO TV Free
 - **Platforms:** Android TV 7+ (`universal`) and Android TV 12+ (`modern`)
 - **Playback:** Media3 ExoPlayer with DASH/Widevine or clear HLS, depending on engine
 - **Data:** Room cache, encrypted token storage, local favourites, EPG search,
   diagnostics, parental PIN controls, and provider-isolated networking
+- **Performance:** In-memory request/cache counters, zap-to-first-frame timings,
+  low-tier reduced effects, and Android TV media-session integration
 
 Detailed engine implementation notes and live-service verification records are
 kept locally under the ignored `.local/docs/` directory and are not part of
@@ -43,6 +45,7 @@ The application ID is `dev.madusha.sltv`.
 | --- | --- |
 | `app/src/main` | Shared Android TV application and current engine |
 | `app/src/modern`, `app/src/universal` | Device-tier differences |
+| `docs/CHANGELOG_0.4.1.md` | Version 0.4.1 changes |
 | `docs/CHANGELOG_0.4.0.md` | Version 0.4.0 changes |
 | `docs/CHANGELOG_0.3.3.md` | Version 0.3.3 changes |
 

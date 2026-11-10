@@ -182,7 +182,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
             item { SettingsRow("Clear cache", vm::clearCache, supporting = "Keeps favourites, parental settings and your sign-in") }
 
             item { Header("Account & support") }
-            if (vm.provider == TvProvider.DIALOG) {
+            if (vm.provider.hasAccount) {
                 item {
                     SettingsRow(
                         "Device ID", {}, value = deviceId,
@@ -192,7 +192,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
                 item { SettingsRow("Registered devices", onOpenDevices, supporting = "Boxes signed in to this account (read-only)") }
             }
             item { SettingsRow("Diagnostics", onOpenDiagnostics) }
-            if (vm.provider == TvProvider.DIALOG) {
+            if (vm.provider.hasAccount) {
                 item { SettingsRow("Sign out", { vm.signOut(onSignedOut) }) }
             }
 

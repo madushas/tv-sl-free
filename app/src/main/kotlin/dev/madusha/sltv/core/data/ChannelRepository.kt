@@ -7,6 +7,7 @@ import dev.madusha.sltv.core.db.ChannelEntity
 import dev.madusha.sltv.core.network.ApiClient
 import dev.madusha.sltv.core.network.ApiException
 import dev.madusha.sltv.core.network.ApiPaths
+import dev.madusha.sltv.core.network.CacheTtl
 import dev.madusha.sltv.core.network.dto.LiveLinkDto
 import dev.madusha.sltv.core.network.parse.LiveLinkMapper
 import dev.madusha.sltv.core.network.parse.bool
@@ -230,8 +231,8 @@ class ChannelRepository(
     )
 
     private companion object {
-        const val LINK_TTL_MS = 40_000L
-        const val LINEUP_TTL_MS = 24 * 3_600_000L
+        const val LINK_TTL_MS = CacheTtl.LINK_MS
+        const val LINEUP_TTL_MS = CacheTtl.LINEUP_MS
         /** Rows written before v0.3 lack timeshift metadata; refresh once. (2026-11-04 UTC) */
         const val SCHEMA_V4_MARK = 1_793_750_400_000L
     }

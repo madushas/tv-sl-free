@@ -16,14 +16,14 @@ sealed interface CacheRule {
  * Live/VOD links and POSTs must never be stored (short-lived, signed, account-bound).
  */
 object CachePolicy {
-    private const val H = 3600
-    private const val D = 24 * H
+    private const val H = CacheTtl.HOUR_S
+    private const val D = CacheTtl.DAY_S
 
     /** PEO TV catalogue and programme detail are static for a day; the guide changes hourly. */
     private fun peoRule(method: String, p: String): CacheRule? = when {
         method != "GET" -> CacheRule.NoStore
         p.startsWith("/screen") || "/api/content-details/by-slug/" in p -> CacheRule.MaxAge(D)
-        p.endsWith("/epg/window") -> CacheRule.MaxAge(20 * 60)
+        p.endsWith("/epg/window") -> CacheRule.MaxAge(CacheTtl.PEO_EPG_S)
         else -> null
     }
 
@@ -36,8 +36,8 @@ object CachePolicy {
         return when {
             "/live/channels" in p || "/vod/channels/" in p || "/event/channels/" in p ||
                 "content_device_concurrency" in p || p.endsWith("/global/login") || p.endsWith("/global/refresh") || p.endsWith("/devices") -> CacheRule.NoStore
-            "/global/images/" in p -> CacheRule.MaxAge(30 * D, immutable = true)
-            p.endsWith("/shows/grid") || p.endsWith("/channel_hash") -> CacheRule.MaxAge(6 * H)
+            "/global/images/" in p -> CacheRule.MaxAge(CacheTtl.IMAGE_S, immutable = true)
+            p.endsWith("/shows/grid") || p.endsWith("/channel_hash") -> CacheRule.MaxAge(CacheTtl.GRID_S)
             p.endsWith("/shows/info") || p.endsWith("/age_ratings") || p.endsWith("/genres") ||
                 "/categories/" in p || p.contains("client_translation") -> CacheRule.MaxAge(D)
             p.endsWith("/channels") || p.endsWith("/packages") || p.endsWith("/profiles/") || p.endsWith("/profiles") ||
@@ -76,7 +76,7 @@ class ImmutableImageInterceptor : Interceptor {
         if ("/global/images/" !in response.request.url.encodedPath || !response.isSuccessful) return response
         return response.newBuilder()
             .removeHeader("Pragma").removeHeader("Expires").removeHeader("Vary")
-            .header("Cache-Control", "public, max-age=${30 * 24 * 3600}, immutable")
+            .header("Cache-Control", "public, max-age=${CacheTtl.IMAGE_S}, immutable")
             .build()
     }
 }

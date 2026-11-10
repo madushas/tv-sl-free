@@ -28,7 +28,7 @@ import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.network.ApiCallRecord
 import dev.madusha.sltv.core.network.ApiConfig
-import dev.madusha.sltv.core.provider.TvProvider
+import dev.madusha.sltv.core.network.PerfSnapshot
 import dev.madusha.sltv.core.provider.peo.PeoApiConfig
 import dev.madusha.sltv.core.util.await
 import dev.madusha.sltv.core.util.stateInUi
@@ -48,6 +48,19 @@ class DiagnosticsViewModel(private val c: AppContainer) : ViewModel() {
     val calls: StateFlow<List<ApiCallRecord>> = c.diagnostics.records
         .map { it.values.sortedBy(ApiCallRecord::label) }
         .stateInUi(viewModelScope, emptyList())
+    val perf: StateFlow<PerfSnapshot> = c.diagnostics.perf
+
+    private val _storage = MutableStateFlow("Storage: calculating…")
+    val storage: StateFlow<String> = _storage.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val usage = c.storage.usage()
+            val database = c.app.getDatabasePath("freetv.db").length()
+            fun mb(bytes: Long) = "%.1f MB".format(bytes / 1_000_000.0)
+            _storage.value = "HTTP cache ${mb(usage.httpBytes)} · images ${mb(usage.imageBytes)} · database ${mb(database)}"
+        }
+    }
 
     private val _probes = MutableStateFlow<List<HostProbe>>(emptyList())
     val probes: StateFlow<List<HostProbe>> = _probes.asStateFlow()
@@ -60,7 +73,7 @@ class DiagnosticsViewModel(private val c: AppContainer) : ViewModel() {
     /** Any HTTP response (even 404 on "/") proves the host is reachable and TLS works. */
     fun probeHosts() {
         viewModelScope.launch {
-            _probes.value = (if (c.provider == TvProvider.DIALOG) ApiConfig.HOSTS else PeoApiConfig.HOST_NAMES).map { host ->
+            _probes.value = (if (c.provider.usesWidevine) ApiConfig.HOSTS else PeoApiConfig.HOST_NAMES).map { host ->
                 val start = SystemClock.elapsedRealtime()
                 try {
                     c.baseHttp.newCall(Request.Builder().url("https://$host/").head().build()).await().use {
@@ -79,6 +92,8 @@ fun DiagnosticsScreen() {
     val vm = appViewModel { DiagnosticsViewModel(it) }
     val calls by vm.calls.collectAsStateWithLifecycle()
     val probes by vm.probes.collectAsStateWithLifecycle()
+    val perf by vm.perf.collectAsStateWithLifecycle()
+    val storage by vm.storage.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val record = calls.firstOrNull { it.label == selected }
 
@@ -93,6 +108,18 @@ fun DiagnosticsScreen() {
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
                 Button(onClick = vm::probeHosts) { Text("Check API hosts") }
+                Text("Performance", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+                Text(
+                    "Requests ${perf.requests} · cache/304 ${perf.cacheHitPercent}% (${perf.fromCache}/${perf.notModified})",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    perf.medianZapMs?.let {
+                        "Zap to first frame: median ${it} ms · p90 ${perf.p90ZapMs} ms · last ${perf.zapMs.last()} ms"
+                    } ?: "Zap to first frame: no zaps yet",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(storage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(probes, key = { "h-${it.host}" }) { p ->
                 Text("${if (p.reachable) "✓" else "✗"} ${p.host} — ${p.detail} (${p.ms} ms)", modifier = Modifier.padding(top = 4.dp))

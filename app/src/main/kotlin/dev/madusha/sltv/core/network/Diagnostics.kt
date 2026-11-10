@@ -23,10 +23,27 @@ data class ApiCallRecord(
     val via: String = "net",
 )
 
+/** Rolling performance counters shown in Settings diagnostics (no values or identifiers). */
+data class PerfSnapshot(
+    val requests: Int = 0,
+    val fromCache: Int = 0,
+    val notModified: Int = 0,
+    val zapMs: List<Long> = emptyList(),
+) {
+    val cacheHitPercent: Int get() = if (requests == 0) 0 else (100 * (fromCache + notModified)) / requests
+    val medianZapMs: Long? get() = zapMs.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+    val p90ZapMs: Long? get() = zapMs.sorted().let { if (it.isEmpty()) null else it[(it.size * 9 / 10).coerceAtMost(it.size - 1)] }
+}
+
 /** In-memory only (never persisted). Holds the latest call per label for Settings -> Diagnostics. */
 class DiagnosticsStore {
     private val _records = MutableStateFlow<Map<String, ApiCallRecord>>(emptyMap())
     val records: StateFlow<Map<String, ApiCallRecord>> = _records.asStateFlow()
+
+    private val _perf = MutableStateFlow(PerfSnapshot())
+    val perf: StateFlow<PerfSnapshot> = _perf.asStateFlow()
+
+    fun recordZap(ms: Long) = _perf.update { it.copy(zapMs = (it.zapMs + ms).takeLast(20)) }
 
     fun record(label: String, method: String, url: HttpUrl, status: Int, ms: Long, body: JsonElement?, via: String = "net") =
         put(ApiCallRecord(label, method, shape(url), status, ms, null, body?.let { ShapeRedactor.skeleton(it) }, now(), via))
@@ -38,7 +55,18 @@ class DiagnosticsStore {
     fun note(label: String, text: String) =
         put(ApiCallRecord(label, "NOTE", "-", 200, 0, text, null, now(), "note"))
 
-    private fun put(r: ApiCallRecord) = _records.update { it + (r.label to r) }
+    private fun put(r: ApiCallRecord) {
+        _records.update { it + (r.label to r) }
+        if (r.via != "note" && r.method != "NOTE") {
+            _perf.update {
+                it.copy(
+                    requests = it.requests + 1,
+                    fromCache = it.fromCache + if (r.via == "cache") 1 else 0,
+                    notModified = it.notModified + if (r.via == "304") 1 else 0,
+                )
+            }
+        }
+    }
     private fun now() = System.currentTimeMillis()
 
     /** Host + path with id-like segments masked, query parameter names only. */

@@ -5,6 +5,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -20,6 +21,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
+import androidx.media3.session.MediaSession
 import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.data.LiveLink
 import dev.madusha.sltv.core.player.DeviceTier
@@ -42,6 +44,7 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
     var onStalled: (() -> Unit)? = null
     var onAudioOptions: ((List<AudioOption>) -> Unit)? = null
     var onVideoAspect: ((Float) -> Unit)? = null
+    var nowPlayingTitle: String? = null
     private val maxHeightCap = if (tier == DeviceTier.LOW) minOf(720, PlatformProfile.MAX_VIDEO_HEIGHT) else PlatformProfile.MAX_VIDEO_HEIGHT
 
     private val userAgent = "FreeTV/${BuildConfig.VERSION_NAME}"
@@ -125,6 +128,9 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
             .build()
             .also { it.addListener(listener) }
     }
+    private val mediaSession = MediaSession.Builder(appContext, player)
+        .setId("free-tv-player")
+        .build()
 
     fun play(link: LiveLink, quality: StreamQuality) {
         applyQuality(quality)
@@ -140,6 +146,12 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
         val item = MediaItem.Builder()
             .setUri(link.streamUrl)
             .setMimeType(link.mimeType ?: MimeTypes.APPLICATION_MPD)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(nowPlayingTitle ?: "Free TV")
+                    .setIsPlayable(true)
+                    .build(),
+            )
             .apply {
                 if (link.licenseUrl != null) {
                     setDrmConfiguration(
@@ -253,6 +265,7 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
     fun release() {
         stopWatchdog()
         watchdogScope.cancel()
+        mediaSession.release()
         player.removeListener(listener)
         player.release()
     }

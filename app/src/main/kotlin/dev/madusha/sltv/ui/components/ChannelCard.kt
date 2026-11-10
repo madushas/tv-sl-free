@@ -74,6 +74,7 @@ fun ChannelCard(
 ) {
     val haptics = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
+    val reduceEffects = DeviceTier.of(LocalContext.current) == DeviceTier.LOW
     Surface(
         onClick = onClick,
         onLongClick = {
@@ -85,8 +86,12 @@ fun ChannelCard(
             containerColor = scheme.surface,
             focusedContainerColor = scheme.surfaceVariant,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
-        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(scheme.primary.copy(alpha = 0.30f), 14.dp)),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = if (reduceEffects) 1f else 1.06f),
+        glow = if (reduceEffects) {
+            ClickableSurfaceDefaults.glow()
+        } else {
+            ClickableSurfaceDefaults.glow(focusedGlow = Glow(scheme.primary.copy(alpha = 0.30f), 14.dp))
+        },
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, scheme.primary), shape = RoundedCornerShape(Dimens.CardRadius))),
         modifier = modifier
             .height(150.dp)

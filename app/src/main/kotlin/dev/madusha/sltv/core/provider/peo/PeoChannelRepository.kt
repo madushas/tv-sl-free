@@ -6,6 +6,7 @@ import dev.madusha.sltv.core.data.LiveLink
 import dev.madusha.sltv.core.data.StreamUnavailableException
 import dev.madusha.sltv.core.data.neighborOf
 import dev.madusha.sltv.core.db.AppDatabase
+import dev.madusha.sltv.core.network.CacheTtl
 import dev.madusha.sltv.core.util.catching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -144,6 +145,6 @@ class PeoChannelRepository(
 
     companion object {
         const val HLS_MIME = "application/x-mpegURL"
-        private const val LINEUP_TTL_MS = 24 * 3_600_000L
+        private const val LINEUP_TTL_MS = CacheTtl.LINEUP_MS
     }
 }

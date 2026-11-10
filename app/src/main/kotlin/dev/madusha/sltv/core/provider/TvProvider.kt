@@ -9,11 +9,24 @@ enum class TvProvider(
     val displayName: String,
     val requiresLogin: Boolean,
     val supportsCatchUp: Boolean,
+    val hasAccount: Boolean,
+    val hasCategories: Boolean,
+    val hasAgeRatings: Boolean,
+    val usesWidevine: Boolean,
+    val networkFenced: Boolean,
     /** One honest line about what this source needs from the network. */
     val networkNote: String,
 ) {
-    DIALOG("dialog", "Dialog Play", requiresLogin = true, supportsCatchUp = true, networkNote = "Sign-in required · video plays only on a Dialog connection"),
-    PEO_PUBLIC("peo_public", "PEO TV Free", requiresLogin = false, supportsCatchUp = false, networkNote = "No sign-in · about 17 free channels · any connection");
+    DIALOG(
+        "dialog", "Dialog Play", requiresLogin = true, supportsCatchUp = true, hasAccount = true, hasCategories = true,
+        hasAgeRatings = true, usesWidevine = true, networkFenced = true,
+        networkNote = "Sign-in required · video plays only on a Dialog connection",
+    ),
+    PEO_PUBLIC(
+        "peo_public", "PEO TV Free", requiresLogin = false, supportsCatchUp = false, hasAccount = false, hasCategories = false,
+        hasAgeRatings = false, usesWidevine = false, networkFenced = false,
+        networkNote = "No sign-in · about 17 free channels · any connection",
+    );
 
     companion object {
         fun fromId(id: String?): TvProvider = entries.firstOrNull { it.id == id } ?: DIALOG

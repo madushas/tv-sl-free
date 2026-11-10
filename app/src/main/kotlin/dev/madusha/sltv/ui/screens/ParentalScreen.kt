@@ -26,7 +26,6 @@ import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.parental.ParentalState
 import dev.madusha.sltv.core.parental.VerifyResult
-import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.PinOverlay
@@ -76,7 +75,7 @@ class ParentalViewModel(private val c: AppContainer) : ViewModel() {
             _ui.value = ParentalUi(step = ParentalStep.Enter, busy = true) // hide the menu until we know
             val has = c.parental.state.first().hasPin
             _ui.value = ParentalUi(step = if (has) ParentalStep.Enter else ParentalStep.Menu)
-            if (c.provider == TvProvider.DIALOG) c.parental.refreshAgeRatings()
+            if (c.provider.hasAgeRatings) c.parental.refreshAgeRatings()
         }
     }
 

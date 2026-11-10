@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -47,6 +48,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.madusha.sltv.core.data.Channel
+import dev.madusha.sltv.core.player.DeviceTier
 import dev.madusha.sltv.ui.nav.Tab
 import dev.madusha.sltv.ui.theme.Dimens
 import kotlinx.coroutines.Job
@@ -91,7 +93,7 @@ fun HomeScreen(
 
     val railWidth by animateDpAsState(
         if (railHasFocus) Dimens.RailExpanded else Dimens.RailCollapsed,
-        animationSpec = tween(160),
+        animationSpec = tween(if (DeviceTier.of(LocalContext.current) == DeviceTier.LOW) 0 else 160),
         label = "rail",
     )
 

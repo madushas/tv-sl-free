@@ -34,7 +34,7 @@ class App : Application(), SingletonImageLoader.Factory {
         }
         // Loading the Widevine HAL costs 100-300 ms on weak SoCs; pay it in the background at launch
         // so the first channel doesn't. Media3 reuses the already-loaded HAL.
-        if (container.provider == TvProvider.DIALOG) { // only Dialog streams are Widevine
+        if (container.provider.usesWidevine) {
             container.appScope.launch(Dispatchers.IO) {
                 runCatching { FrameworkMediaDrm.newInstance(C.WIDEVINE_UUID).release() }
             }
