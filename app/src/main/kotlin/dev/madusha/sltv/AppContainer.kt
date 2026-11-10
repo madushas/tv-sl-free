@@ -1,0 +1,117 @@
+package dev.madusha.sltv
+
+import android.app.Application
+import dev.madusha.sltv.core.auth.AuthRepository
+import dev.madusha.sltv.core.auth.SessionManager
+import dev.madusha.sltv.core.auth.TokenStore
+import dev.madusha.sltv.core.data.ChannelRepository
+import dev.madusha.sltv.core.data.EpgRepository
+import dev.madusha.sltv.core.data.FavoritesRepository
+import dev.madusha.sltv.core.data.StorageManager
+import dev.madusha.sltv.core.parental.ParentalRepository
+import dev.madusha.sltv.core.network.CacheControlInterceptor
+import dev.madusha.sltv.core.network.ImmutableImageInterceptor
+import okhttp3.Cache
+import java.io.File
+import dev.madusha.sltv.core.data.HiddenRepository
+import dev.madusha.sltv.core.db.AppDatabase
+import dev.madusha.sltv.core.network.ApiClient
+import dev.madusha.sltv.core.network.ApiConfig
+import dev.madusha.sltv.core.network.AuthInterceptor
+import dev.madusha.sltv.core.network.ConnectivityObserver
+import dev.madusha.sltv.core.network.DiagnosticsStore
+import dev.madusha.sltv.core.network.ResilientDns
+import dev.madusha.sltv.core.network.HostFailoverInterceptor
+import dev.madusha.sltv.core.network.TokenAuthenticator
+import dev.madusha.sltv.core.network.UserAgentInterceptor
+import dev.madusha.sltv.core.prefs.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import java.net.InetAddress
+import java.util.concurrent.TimeUnit
+
+/** Hand-rolled DI: everything lazy, one OkHttp connection pool shared by API, Coil and Media3. */
+class AppContainer(val app: Application) {
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        encodeDefaults = true // LoginRequest's constant device_* fields must be sent
+        explicitNulls = false
+        coerceInputValues = true
+    }
+
+    val diagnostics = DiagnosticsStore()
+    val baseUrlForDiagnostics get() = ApiConfig.BASE
+    val tokenStore by lazy { TokenStore(app) }
+    val settings by lazy { SettingsRepository(app) }
+    val connectivity by lazy { ConnectivityObserver(app) }
+    val database by lazy { AppDatabase.create(app) }
+
+    /** No auth headers: safe to hand to Coil (logos) and Media3 (pre-signed CDN URLs, licence server). */
+    val baseHttp: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .dns(ResilientDns(PINNED_HOSTS))
+            .addInterceptor(UserAgentInterceptor(userAgent))
+            .addInterceptor(HostFailoverInterceptor(ApiConfig.HOSTS))
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private companion object {
+        /** VERIFIED cluster IPs (curl --resolve replays): any of these serves every API host. */
+        val PINNED_HOSTS = mapOf(
+            "api1.viu.lk" to listOf(InetAddress.getByName("123.231.2.134")),
+            "api2.viu.lk" to listOf(InetAddress.getByName("123.231.2.135")),
+            "api3.viu.lk" to listOf(InetAddress.getByName("123.231.2.136")),
+        )
+    }
+
+    /**
+     * Real-Android-TV-shaped UA (Dalvik + device model) rather than "free-tv/x".
+     * Defensive only — the middleware currently doesn't check User-Agent (verified by
+     * replaying every endpoint with curl's default UA).
+     */
+    private val userAgent: String =
+        "Dalvik/2.1.0 (Linux; U; Android ${android.os.Build.VERSION.RELEASE}; " +
+            "${android.os.Build.MODEL} Build/${android.os.Build.ID})"
+
+    private val anonApi by lazy {
+        ApiClient(baseHttp.newBuilder().callTimeout(20, TimeUnit.SECONDS).build(), json, ApiConfig.BASE, diagnostics)
+    }
+    /** §7.1: 100 MB disk cache on the API client ONLY — never on the video client (segments are huge/live). */
+    val httpCache: Cache by lazy { Cache(File(app.cacheDir, "http"), 100L * 1024 * 1024) }
+
+    /** Coil's client: same pool/DNS, plus 30-day immutable caching for content-addressed images. */
+    val imageHttp: OkHttpClient by lazy {
+        baseHttp.newBuilder().addNetworkInterceptor(ImmutableImageInterceptor()).build()
+    }
+
+    val authRepository by lazy { AuthRepository(anonApi, tokenStore, database, json, onAccountCleared = { storage.clearHttpOnly() }) }
+    val sessionManager by lazy {
+        SessionManager(tokenStore, { authRepository.refresh(it) }, { authRepository.silentLogin() })
+    }
+
+    private val api by lazy {
+        val client = baseHttp.newBuilder()
+            .cache(httpCache)
+            .addInterceptor(AuthInterceptor(tokenStore))
+            .addNetworkInterceptor(CacheControlInterceptor())
+            .authenticator(TokenAuthenticator(sessionManager))
+            .callTimeout(20, TimeUnit.SECONDS)
+            .build()
+        ApiClient(client, json, ApiConfig.BASE, diagnostics)
+    }
+
+    val channels by lazy { ChannelRepository(api, tokenStore, database, settings, appScope) }
+    val epg by lazy { EpgRepository(api, database) }
+    val favorites by lazy { FavoritesRepository(database.favoriteDao()) }
+    val hidden by lazy { HiddenRepository(database.hiddenDao()) }
+    val parental by lazy { ParentalRepository(database, api, settings) }
+    val storage by lazy { StorageManager(app, httpCache, database, settings) }
+}

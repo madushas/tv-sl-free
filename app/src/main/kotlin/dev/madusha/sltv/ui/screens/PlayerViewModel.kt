@@ -1,0 +1,567 @@
+package dev.madusha.sltv.ui.screens
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.PlaybackException
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.core.data.Channel
+import dev.madusha.sltv.core.data.EpgEntry
+import dev.madusha.sltv.core.data.StreamUnavailableException
+import dev.madusha.sltv.core.parental.BlockReason
+import dev.madusha.sltv.core.parental.ParentalState
+import dev.madusha.sltv.core.parental.VerifyResult
+import dev.madusha.sltv.core.player.AudioOption
+import dev.madusha.sltv.core.player.DeviceTier
+import dev.madusha.sltv.core.player.PlayerController
+import dev.madusha.sltv.core.prefs.StreamQuality
+import dev.madusha.sltv.core.util.catching
+import dev.madusha.sltv.core.util.ticker
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class Panel { None, Channels, Menu }
+
+sealed interface PlayMode {
+    data object Live : PlayMode
+    /** Playing a finished programme from the archive (§3): VOD semantics, no live edge. */
+    data class CatchUp(val entry: EpgEntry) : PlayMode
+}
+
+data class PlayerState(
+    val channel: Channel? = null,
+    val mode: PlayMode = PlayMode.Live,
+    val now: EpgEntry? = null,
+    val next: EpgEntry? = null,
+    val overlay: Boolean = true,
+    val expanded: Boolean = false,
+    val numberEntry: String? = null,
+    val notice: String? = null,
+    val loading: Boolean = true,
+    val error: String? = null,
+    val panel: Panel = Panel.None,
+    val quality: StreamQuality = StreamQuality.AUTO,
+    val audio: List<AudioOption> = emptyList(),
+    val aspect: Float = 16f / 9f,
+    val playbackSpeed: Float = 1f,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    /** Live only: how far behind the live edge (ms); 0 when at the edge. */
+    val behindLiveMs: Long = 0,
+    val paused: Boolean = false,
+    /** Non-null = playback is held behind the parental PIN. */
+    val gate: BlockReason? = null,
+    val pinError: String? = null,
+    val pinBusy: Boolean = false,
+    val favoriteIds: Set<Long> = emptySet(),
+    val favoritesOnly: Boolean = false,
+) {
+    val isLive get() = mode is PlayMode.Live
+    val canWatchFromStart get() = isLive && channel?.timeshiftable == true && now?.showId != null
+}
+
+/**
+ * Owns the zapping logic: debounced tuning, last-channel toggle, number entry, link re-fetch +
+ * bounded retries, live-window recovery, catch-up playback, and the parental PIN gate.
+ * Activity-scoped; the screen calls start()/leave() and forwards lifecycle (release decoders on stop).
+ */
+class PlayerViewModel(private val c: AppContainer) : ViewModel() {
+    private val _state = MutableStateFlow(PlayerState())
+    val state: StateFlow<PlayerState> = _state.asStateFlow()
+
+    private val _player = MutableStateFlow<ExoPlayer?>(null)
+    val player: StateFlow<ExoPlayer?> = _player.asStateFlow()
+
+    val channelList: StateFlow<List<Channel>?> = c.channels.channels
+    val airing = c.epg.airingNow().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    private var controller: PlayerController? = null
+    private var current: Channel? = null
+    private var previous: Channel? = null
+    private var tuneJob: Job? = null
+    private var epgJob: Job? = null
+    private var overlayJob: Job? = null
+    private var numberJob: Job? = null
+    private var noticeJob: Job? = null
+    private var progressJob: Job? = null
+    private var playbackRetries = 0
+    private var quality = StreamQuality.AUTO
+    private var playbackSpeed = 1f
+    private var parentalState = ParentalState()
+    private var ratings: Map<Long, Int> = emptyMap()
+
+    init {
+        viewModelScope.launch {
+            c.settings.settings.map { it.quality }.distinctUntilChanged().collect { q ->
+                quality = q
+                _state.update { it.copy(quality = q) }
+                controller?.applyQuality(q)
+            }
+        }
+        viewModelScope.launch { c.favorites.ids.collect { ids -> _state.update { it.copy(favoriteIds = ids) } } }
+        viewModelScope.launch {
+            c.parental.state.collect { st ->
+                parentalState = st
+                ratings = c.parental.ratingMap()
+                recheckGate()
+            }
+        }
+        viewModelScope.launch { c.parental.refreshAgeRatings() }
+    }
+
+    // ---- lifecycle ---------------------------------------------------------------------------
+
+    /** [catchupStartMs] non-null opens straight into that catch-up programme (from the Guide). */
+    fun start(channelId: Long, catchupStartMs: Long? = null) {
+        if (current?.id == channelId && controller != null) return
+        viewModelScope.launch {
+            val list = c.channels.channels.filterNotNull().first()
+            val channel = list.firstOrNull { it.id == channelId } ?: list.firstOrNull()
+            if (channel == null) {
+                _state.update { it.copy(loading = false, error = "No channels available. Refresh the lineup in Settings.") }
+                return@launch
+            }
+            ensurePlayer()
+            val entry = catchupStartMs?.let { c.epg.byKey(channel.id, it) }
+            if (entry != null) playCatchup(channel, entry) else tune(channel)
+        }
+    }
+
+    /** Activity went to the background: free the codec/DRM session (weak boxes need it for other apps). */
+    fun onHostStop() = releasePlayer()
+
+    fun onHostStart() {
+        val ch = current ?: return
+        if (controller == null) {
+            ensurePlayer()
+            val mode = _state.value.mode
+            if (mode is PlayMode.CatchUp) playCatchup(ch, mode.entry) else tune(ch, remember = false)
+        }
+    }
+
+    /** Leaving the player screen entirely — also re-locks every PIN-unlocked channel (§6). */
+    fun leave() {
+        releasePlayer()
+        c.parental.relockAll()
+        current = null
+        previous = null
+        _state.value = PlayerState(quality = quality, favoriteIds = _state.value.favoriteIds)
+    }
+
+    private fun ensurePlayer() {
+        if (controller != null) return
+        controller = PlayerController(c.app, c.baseHttp, DeviceTier.of(c.app)).also { pc ->
+            pc.onReady = {
+                playbackRetries = 0
+                _state.update { it.copy(loading = false, error = null) }
+                if (_state.value.isLive) prefetchNeighbours()
+            }
+            pc.onError = ::onPlaybackError
+            pc.onStalled = {
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        error = "Stream stalled — the video CDN is unreachable from this network. " +
+                            "Playback needs a Dialog internet connection (SIM broadband or hotspot).",
+                    )
+                }
+            }
+            pc.onVideoAspect = { a -> _state.update { it.copy(aspect = a) } }
+            pc.onAudioOptions = { opts -> _state.update { it.copy(audio = opts) } }
+        }
+        _player.value = controller?.player
+        progressJob?.cancel()
+        progressJob = viewModelScope.launch {
+            ticker(500).collect {
+                val st = _state.value
+                // Only do work (and recompose) when something on screen shows the numbers.
+                if (!st.overlay && st.isLive) return@collect
+                val snap = controller?.snapshot() ?: return@collect
+                _state.update {
+                    it.copy(
+                        positionMs = snap.positionMs,
+                        durationMs = snap.durationMs,
+                        behindLiveMs = if (snap.liveOffsetMs > LIVE_EDGE_SLACK_MS) snap.liveOffsetMs - LIVE_EDGE_SLACK_MS else 0,
+                        paused = !snap.playing && !it.loading,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun releasePlayer() {
+        tuneJob?.cancel()
+        epgJob?.cancel()
+        progressJob?.cancel()
+        controller?.release()
+        controller = null
+        _player.value = null
+    }
+
+    // ---- zapping -----------------------------------------------------------------------------
+
+    fun zap(delta: Int) {
+        c.channels.neighbor(current?.id, delta)?.let { tune(it) }
+    }
+
+    fun toggleLast() {
+        previous?.let { tune(it) }
+    }
+
+    fun tuneTo(channel: Channel) {
+        closePanel()
+        if (channel.id != current?.id || !_state.value.isLive) tune(channel) else showOverlay()
+    }
+
+    fun retry() {
+        val ch = current ?: return
+        playbackRetries = 0
+        val mode = _state.value.mode
+        if (mode is PlayMode.CatchUp) playCatchup(ch, mode.entry) else tune(ch, remember = false)
+    }
+
+    private fun tune(channel: Channel, remember: Boolean = true) {
+        tuneJob?.cancel()
+        if (remember) current?.takeIf { it.id != channel.id }?.let { previous = it }
+        current = channel
+        _state.update {
+            it.copy(
+                channel = channel, mode = PlayMode.Live, now = null, next = null, loading = true,
+                error = null, expanded = false, gate = null, pinError = null, positionMs = 0, durationMs = 0, behindLiveMs = 0,
+            )
+        }
+        showOverlay()
+        observeEpg(channel)
+        tuneJob = viewModelScope.launch {
+            delay(ZAP_DEBOUNCE_MS) // rapid Channel-Up presses collapse into one network round-trip
+            c.settings.setLastChannel(channel.id)
+            if (gateIfBlocked(channel, null)) return@launch
+            playWithRetry(channel)
+        }
+    }
+
+    private suspend fun playWithRetry(channel: Channel) {
+        var lastError: Throwable? = null
+        repeat(LINK_ATTEMPTS) { attempt ->
+            val link = catching { c.channels.liveLink(channel, allowCached = attempt == 0 && playbackRetries == 0) }
+            if (link.isSuccess) {
+                controller?.armWatchdog()
+                controller?.play(link.getOrThrow(), quality)
+                return
+            }
+            val err = link.exceptionOrNull()
+            lastError = err
+            if (err is StreamUnavailableException) {
+                fail(err.message)
+                return
+            }
+            delay(800L * (attempt + 1))
+        }
+        fail("Couldn't start this channel (${lastError?.message ?: "unknown error"}).")
+    }
+
+    private fun fail(message: String?) {
+        _state.update { it.copy(loading = false, error = message ?: "Playback failed.") }
+    }
+
+    // ---- catch-up (§3) -----------------------------------------------------------------------
+
+    /** "Watch from the start": resolve the current programme's show id and play it from the archive. */
+    fun watchFromStart() {
+        val ch = current ?: return
+        val now = _state.value.now ?: return
+        closePanel()
+        playCatchup(ch, now)
+    }
+
+    fun playCatchup(channel: Channel, entry: EpgEntry) {
+        val showId = entry.showId
+        if (showId == null) {
+            notice("This programme can't be replayed.")
+            return
+        }
+        tuneJob?.cancel()
+        current = channel
+        _state.update {
+            it.copy(
+                channel = channel, mode = PlayMode.CatchUp(entry), now = entry, next = null, loading = true, error = null,
+                expanded = false, gate = null, pinError = null, positionMs = 0, durationMs = entry.endMs - entry.startMs,
+            )
+        }
+        showOverlay()
+        epgJob?.cancel()
+        tuneJob = viewModelScope.launch {
+            if (gateIfBlocked(channel, entry)) return@launch
+            val link = catching { c.channels.catchupLink(channel, showId) }
+            link.onSuccess {
+                controller?.armWatchdog()
+                controller?.play(it, quality)
+            }.onFailure { e -> fail((e as? StreamUnavailableException)?.message ?: "Couldn't start catch-up (${e.message}).") }
+        }
+    }
+
+    /** Leave catch-up and go back to the live stream of the same channel. */
+    fun backToLive() {
+        closePanel()
+        current?.let { tune(it, remember = false) }
+    }
+
+    // ---- parental gate (§6) ------------------------------------------------------------------
+
+    /** Returns true when playback must be held. */
+    private suspend fun gateIfBlocked(channel: Channel, entry: EpgEntry?): Boolean {
+        val reason = c.parental.blockReason(parentalState, channel, entry ?: _state.value.now, ratings)
+        if (reason != null) {
+            controller?.stopPlayback()
+            _state.update { it.copy(gate = reason, loading = false, pinError = null) }
+            return true
+        }
+        return false
+    }
+
+    /** Settings changed or the current programme's rating just arrived (shows/info). */
+    private fun recheckGate() {
+        val ch = current ?: return
+        if (_state.value.gate != null) return
+        val reason = c.parental.blockReason(parentalState, ch, _state.value.now, ratings) ?: return
+        controller?.stopPlayback()
+        _state.update { it.copy(gate = reason, loading = false, pinError = null) }
+    }
+
+    fun submitPin(pin: String) {
+        val ch = current ?: return
+        if (_state.value.pinBusy) return
+        viewModelScope.launch {
+            _state.update { it.copy(pinBusy = true, pinError = null) }
+            when (val r = c.parental.verify(pin)) {
+                VerifyResult.Ok -> {
+                    c.parental.unlockForSession(ch.id)
+                    _state.update { it.copy(gate = null, pinBusy = false) }
+                    retry()
+                }
+                is VerifyResult.Wrong -> _state.update {
+                    it.copy(pinBusy = false, pinError = "Wrong PIN. ${r.attemptsLeft} attempt${if (r.attemptsLeft == 1) "" else "s"} left.")
+                }
+                is VerifyResult.LockedOut -> _state.update {
+                    it.copy(pinBusy = false, pinError = "Too many attempts. Try again in ${((r.untilMs - System.currentTimeMillis()) / 60_000 + 1)} min.")
+                }
+            }
+        }
+    }
+
+    // ---- playback errors ---------------------------------------------------------------------
+
+    private fun onPlaybackError(e: PlaybackException) {
+        val channel = current ?: return
+        if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+            controller?.restartLive()
+            return
+        }
+        // Expired pre-signed URL, licence hiccup, network blip: fetch a FRESH link and re-prepare.
+        if (++playbackRetries > MAX_PLAYBACK_RETRIES) {
+            _state.update { it.copy(loading = false, error = describe(e)) }
+            return
+        }
+        _state.update { it.copy(loading = true) }
+        tuneJob?.cancel()
+        tuneJob = viewModelScope.launch {
+            delay(700L * playbackRetries)
+            val mode = _state.value.mode
+            if (mode is PlayMode.CatchUp) {
+                val link = catching { c.channels.catchupLink(channel, mode.entry.showId ?: return@launch) }
+                link.onSuccess { controller?.play(it, quality) }.onFailure { fail(it.message) }
+            } else {
+                playWithRetry(channel)
+            }
+        }
+    }
+
+    /** After the picture is up, warm the next/previous channel's link (1 RTT saved on the next zap). */
+    private fun prefetchNeighbours() {
+        val id = current?.id ?: return
+        val targets = listOfNotNull(c.channels.neighbor(id, +1), c.channels.neighbor(id, -1)).distinctBy { it.id }.filter { it.id != id }
+        viewModelScope.launch { c.channels.prefetch(targets) }
+    }
+
+    // ---- guide data --------------------------------------------------------------------------
+
+    private fun observeEpg(channel: Channel) {
+        epgJob?.cancel()
+        epgJob = viewModelScope.launch {
+            launch {
+                delay(500)
+                val lineup = c.channels.channels.value.orEmpty().map { it.id }
+                c.epg.ensureOne(lineup, channel.id)
+                c.epg.ensureInfoSoon(listOf(channel.id), hoursAhead = 2) // description/rating/image for now + next
+            }
+            combine(c.epg.upcoming(channel.id), ticker(30_000)) { shows, now ->
+                shows.firstOrNull { it.isLive(now) } to shows.firstOrNull { it.startMs > now }
+            }.collect { (live, next) ->
+                if (_state.value.isLive) {
+                    _state.update { it.copy(now = live, next = next) }
+                    recheckGate()
+                }
+            }
+        }
+    }
+
+    /** Surfaces WHY it failed — e.g. "licence server HTTP 403" means the DRM token was rejected. */
+    private fun describe(e: PlaybackException): String {
+        val http = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+        val dns = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<java.net.UnknownHostException>().firstOrNull()
+        if (dns != null) {
+            c.diagnostics.recordFailure("playback", "GET", c.baseUrlForDiagnostics, 0, 0, "DNS resolution failed: " + (dns.message ?: "unknown host"))
+            return "Can't resolve the stream host (your network's DNS is down — the app's DoH fallback also failed)."
+        }
+        val where = when {
+            e.errorCode in 6000..6999 -> "licence/DRM"
+            http != null -> "server"
+            else -> "playback"
+        }
+        val detail = http?.let { " HTTP ${it.responseCode}" } ?: ""
+        c.diagnostics.recordFailure("playback", "GET", c.baseUrlForDiagnostics, http?.responseCode, 0, "${e.errorCodeName}$detail")
+        return "Playback failed ($where$detail · ${e.errorCodeName})."
+    }
+
+    // ---- number entry ------------------------------------------------------------------------
+
+    fun digit(d: Int) {
+        val entry = ((_state.value.numberEntry ?: "") + d).takeLast(4)
+        _state.update { it.copy(numberEntry = entry, overlay = true) }
+        numberJob?.cancel()
+        numberJob = viewModelScope.launch {
+            delay(NUMBER_COMMIT_MS)
+            val target = entry.toIntOrNull()?.let { c.channels.byNumber(it) }
+            _state.update { it.copy(numberEntry = null) }
+            if (target != null) tune(target) else notice("No channel $entry")
+        }
+    }
+
+    // ---- overlay / panels --------------------------------------------------------------------
+
+    fun showOverlay() {
+        _state.update { it.copy(overlay = true) }
+        overlayJob?.cancel()
+        overlayJob = viewModelScope.launch {
+            delay(OVERLAY_MS)
+            val s = _state.value
+            if (s.panel == Panel.None && s.numberEntry == null && !s.paused) {
+                _state.update { it.copy(overlay = false, expanded = false) }
+            }
+        }
+    }
+
+    /** OK/Select. Live: banner, then details. Catch-up: pause/resume. */
+    fun onSelect() {
+        if (!_state.value.isLive) {
+            controller?.togglePause()
+            showOverlay()
+        } else if (!_state.value.overlay) {
+            showOverlay()
+        } else {
+            toggleExpanded()
+        }
+    }
+
+    fun toggleExpanded() {
+        _state.update { it.copy(expanded = !it.expanded, overlay = true) }
+        showOverlay()
+    }
+
+    fun openChannels() = _state.update { it.copy(panel = Panel.Channels, overlay = false) }
+    fun openMenu() = _state.update { it.copy(panel = Panel.Menu, overlay = false) }
+    fun closePanel() = _state.update { it.copy(panel = Panel.None) }
+    fun toggleFavoritesOnly() = _state.update { it.copy(favoritesOnly = !it.favoritesOnly) }
+
+    /** Returns true if Back was consumed here. */
+    fun onBack(): Boolean {
+        val s = _state.value
+        return when {
+            s.gate != null -> false // leaving the player is the way out of a PIN gate
+            s.numberEntry != null -> { numberJob?.cancel(); _state.update { it.copy(numberEntry = null) }; true }
+            s.panel != Panel.None -> { closePanel(); true }
+            s.overlay && s.expanded -> { _state.update { it.copy(expanded = false) }; true }
+            else -> false
+        }
+    }
+
+    // ---- favourites (local, §5) --------------------------------------------------------------
+
+    fun toggleFavorite(channel: Channel) {
+        val fav = channel.id in _state.value.favoriteIds
+        viewModelScope.launch { c.favorites.set(channel.id, !fav) }
+        notice(if (fav) "Removed from Favourites" else "Added to Favourites")
+    }
+
+    // ---- menu actions ------------------------------------------------------------------------
+
+    fun setQuality(q: StreamQuality) {
+        viewModelScope.launch { c.settings.setQuality(q) }
+    }
+
+    fun selectAudio(option: AudioOption) {
+        controller?.selectAudio(option)
+    }
+
+    /** Cycle playback speed: 1x → 1.5x → 2x → 4x → 0.5x → 1x. */
+    fun cycleSpeed() {
+        playbackSpeed = when (playbackSpeed) {
+            1f -> 1.5f
+            1.5f -> 2f
+            2f -> 4f
+            4f -> 0.5f
+            else -> 1f
+        }
+        controller?.setPlaybackSpeed(playbackSpeed)
+        _state.update { it.copy(playbackSpeed = playbackSpeed) }
+    }
+
+    fun seekBy(deltaMs: Long) {
+        controller?.seekBy(deltaMs)
+        notice(if (deltaMs > 0) "+${deltaMs / 1000}s" else "−${-deltaMs / 1000}s")
+        showOverlay()
+    }
+
+    /** Live DVR: jump back to the start of the current programme (window-relative seek). */
+    fun rewindToProgrammeStart() {
+        val now = _state.value.now ?: return
+        closePanel()
+        if (controller?.seekToEpoch(now.startMs) == true) notice("Start of ${now.title}")
+        else notice("Programme start is outside the buffered window")
+    }
+
+    private fun notice(text: String) {
+        _state.update { it.copy(notice = text) }
+        noticeJob?.cancel()
+        noticeJob = viewModelScope.launch {
+            delay(1_800)
+            _state.update { it.copy(notice = null) }
+        }
+    }
+
+    override fun onCleared() {
+        releasePlayer()
+    }
+
+    private companion object {
+        const val ZAP_DEBOUNCE_MS = 150L
+        const val NUMBER_COMMIT_MS = 1_500L
+        const val OVERLAY_MS = 4_500L
+        const val LINK_ATTEMPTS = 3
+        const val MAX_PLAYBACK_RETRIES = 3
+        const val LIVE_EDGE_SLACK_MS = 20_000L
+    }
+}

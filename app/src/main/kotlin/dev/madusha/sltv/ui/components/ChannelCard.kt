@@ -1,0 +1,180 @@
+package dev.madusha.sltv.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.tv.material3.Border
+import androidx.tv.material3.Button
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Glow
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import dev.madusha.sltv.core.data.Channel
+import dev.madusha.sltv.core.data.NowInfo
+import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.Dimens
+
+private const val LOGO_W = 320
+private const val LOGO_H = 180
+
+/**
+ * Hold OK = toggle favourite (with haptic + toast from the caller); MENU key = options dialog.
+ * The progress bar is the current programme's progress — same data the guide already cached.
+ */
+@Composable
+fun ChannelCard(
+    channel: Channel,
+    now: NowInfo?,
+    nowMs: Long,
+    isFavorite: Boolean,
+    locked: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onOptions: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        onLongClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            onToggleFavorite()
+        },
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(Dimens.CardRadius)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = scheme.surface,
+            focusedContainerColor = scheme.surfaceVariant,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = Glow(scheme.primary.copy(alpha = 0.30f), 14.dp)),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, scheme.primary), shape = RoundedCornerShape(Dimens.CardRadius))),
+        modifier = modifier
+            .height(150.dp)
+            .onPreviewKeyEvent { e ->
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu) {
+                    onOptions()
+                    true
+                } else {
+                    false
+                }
+            },
+    ) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Box(
+                Modifier.fillMaxWidth().height(68.dp).background(Color(0x14FFFFFF), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (channel.logoUrl != null) {
+                    val context = LocalContext.current
+                    val request = remember(channel.logoUrl) {
+                        ImageRequest.Builder(context).data(channel.logoUrl).size(LOGO_W, LOGO_H).crossfade(true).build()
+                    }
+                    AsyncImage(
+                        model = request,
+                        contentDescription = channel.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(6.dp),
+                    )
+                } else {
+                    Text(channel.number?.toString() ?: channel.name.take(3), style = MaterialTheme.typography.headlineSmall)
+                }
+                Row(Modifier.align(Alignment.TopEnd).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (locked) Icon(Icons.Filled.Lock, null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant)
+                    if (isFavorite) Icon(Icons.Filled.Star, "Favourite", Modifier.size(18.dp), tint = AppColors.Star)
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = listOfNotNull(channel.number?.toString(), channel.name).joinToString("  "),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = now?.title ?: "Live",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                ThinProgress(now?.progress(nowMs) ?: 0f, Modifier.padding(top = 2.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun ChannelActionsDialog(
+    channel: Channel,
+    isFavorite: Boolean,
+    /** null = parental PIN not set up, so no lock option. */
+    isLocked: Boolean?,
+    onPlay: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onToggleLock: () -> Unit,
+    onHide: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(channel.name, style = MaterialTheme.typography.titleLarge)
+                Button(onClick = onPlay, modifier = Modifier.focusRequester(first).fillMaxWidth()) { Text("Watch") }
+                Button(onClick = onToggleFavorite, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (isFavorite) "Remove from favourites" else "Add to favourites")
+                }
+                if (isLocked != null) {
+                    Button(onClick = onToggleLock, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (isLocked) "Remove PIN lock" else "Lock with PIN")
+                    }
+                }
+                Button(onClick = onHide, modifier = Modifier.fillMaxWidth()) { Text("Hide this channel") }
+                Text(
+                    "Hidden channels can be restored in Settings. Hiding is a local filter, not parental control.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,9 @@
+Free TV
+Copyright 2026 Madusha
+
+Licensed under the Apache License, Version 2.0.
+
+This product includes software developed by third parties under their own
+Apache-2.0 / compatible open-source licenses, including (non-exhaustive):
+AndroidX (Compose, Media3, Room, DataStore, Security), Kotlin/kotlinx.serialization,
+Retrofit, OkHttp. See each dependency's own repository for its license text.

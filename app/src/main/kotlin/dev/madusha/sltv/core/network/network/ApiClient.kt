@@ -1,0 +1,94 @@
+package dev.madusha.sltv.core.network
+
+import android.os.SystemClock
+import dev.madusha.sltv.core.util.await
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import dev.madusha.sltv.BuildConfig
+import okhttp3.CacheControl
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+
+class ApiException(val code: Int, message: String) : IOException(message)
+
+/** Thin suspend wrapper over OkHttp that returns raw JSON; typed/tolerant mapping happens in parse/. */
+class ApiClient(
+    private val client: OkHttpClient,
+    private val json: Json,
+    private val base: HttpUrl,
+    private val diagnostics: DiagnosticsStore,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val inFlight = HashMap<String, kotlinx.coroutines.Deferred<JsonElement>>()
+    private val lock = Mutex()
+
+    /** Identical concurrent GETs (guide + player + search asking for the same thing) share ONE request. */
+    suspend fun get(
+        label: String,
+        path: String,
+        query: Map<String, String> = emptyMap(),
+        /** true = `Cache-Control: no-cache`: still sends If-None-Match, so an unchanged resource costs a 304, not a body. */
+        forceRefresh: Boolean = false,
+    ): JsonElement {
+        val url = base.newBuilder().addPathSegments(path).apply {
+            query.forEach { (k, v) -> addQueryParameter(k, v) }
+        }.build()
+        val key = url.toString() + if (forceRefresh) "#r" else ""
+        val request = Request.Builder().url(url).get().apply { if (forceRefresh) cacheControl(CacheControl.FORCE_NETWORK) }.build()
+        val call = lock.withLock {
+            inFlight.getOrPut(key) {
+                scope.async { execute(label, request) }
+                    .also { d -> d.invokeOnCompletion { scope.launch { lock.withLock { inFlight.remove(key) } } } }
+            }
+        }
+        return call.await()
+    }
+
+    suspend fun post(label: String, path: String, body: JsonElement): JsonElement {
+        val url = base.newBuilder().addPathSegments(path).build()
+        val payload = json.encodeToString(JsonElement.serializer(), body).toRequestBody(JSON)
+        return execute(label, Request.Builder().url(url).post(payload).build())
+    }
+
+    private suspend fun execute(label: String, request: Request): JsonElement = withContext(Dispatchers.IO) {
+        val start = SystemClock.elapsedRealtime()
+        try {
+            client.newCall(request).await().use { response ->
+                val ms = SystemClock.elapsedRealtime() - start
+                val text = response.body.string()
+                if (!response.isSuccessful) {
+                    if (BuildConfig.DEBUG) android.util.Log.w("StreamHttp", "API ${request.method} ${request.url.encodedPath} -> ${response.code} (${ms}ms)")
+                    diagnostics.recordFailure(label, request.method, request.url, response.code, ms, "HTTP ${response.code}")
+                    throw ApiException(response.code, "HTTP ${response.code}")
+                }
+                val element = if (text.isBlank()) JsonNull else json.parseToJsonElement(text)
+                val via = when { response.networkResponse == null -> "cache"; response.cacheResponse != null -> "304"; else -> "net" }
+                diagnostics.record(label, request.method, request.url, response.code, ms, element, via)
+                element
+            }
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            if (BuildConfig.DEBUG) android.util.Log.w("StreamHttp", "API ${request.method} ${request.url.encodedPath} FAILED: ${e.javaClass.simpleName}")
+            diagnostics.recordFailure(label, request.method, request.url, null, SystemClock.elapsedRealtime() - start, e.javaClass.simpleName)
+            throw e
+        }
+    }
+
+    private companion object {
+        val JSON = "application/json; charset=utf-8".toMediaType()
+    }
+}

@@ -1,0 +1,53 @@
+package dev.madusha.sltv.core.prefs
+
+import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.settingsStore by preferencesDataStore(name = "settings")
+private val K_QUALITY = stringPreferencesKey("quality")
+private val K_LAST = longPreferencesKey("last_channel")
+private val K_RESUME = booleanPreferencesKey("resume_last")
+private val K_REFRESHED = longPreferencesKey("channels_refreshed_at")
+private val K_AGE_AT = longPreferencesKey("age_ratings_at")
+
+/** Video caps applied through Media3 track selection (no extra stream variants needed). */
+enum class StreamQuality(val label: String, val maxWidth: Int, val maxHeight: Int, val maxBitrate: Int) {
+    AUTO("Auto (best available)", Int.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE),
+    FHD("Up to 1080p", 1920, 1080, 8_000_000),
+    HD("Up to 720p", 1280, 720, 4_000_000),
+    DATA_SAVER("Data saver (480p)", 854, 480, 1_500_000),
+}
+
+data class UserSettings(
+    val quality: StreamQuality = StreamQuality.AUTO,
+    val lastChannelId: Long? = null,
+    val resumeLastChannel: Boolean = false,
+    val channelsRefreshedAt: Long = 0,
+    val ageRatingsAt: Long = 0,
+)
+
+class SettingsRepository(private val context: Context) {
+    val settings: Flow<UserSettings> = context.settingsStore.data.map { p ->
+        UserSettings(
+            quality = StreamQuality.entries.firstOrNull { it.name == p[K_QUALITY] } ?: StreamQuality.AUTO,
+            lastChannelId = p[K_LAST],
+            resumeLastChannel = p[K_RESUME] ?: false,
+            channelsRefreshedAt = p[K_REFRESHED] ?: 0,
+            ageRatingsAt = p[K_AGE_AT] ?: 0,
+        )
+    }
+
+    suspend fun current(): UserSettings = settings.first()
+    suspend fun setQuality(q: StreamQuality) = context.settingsStore.edit { it[K_QUALITY] = q.name }
+    suspend fun setLastChannel(id: Long) = context.settingsStore.edit { it[K_LAST] = id }
+    suspend fun setResumeLast(on: Boolean) = context.settingsStore.edit { it[K_RESUME] = on }
+    suspend fun setChannelsRefreshedAt(ms: Long) = context.settingsStore.edit { it[K_REFRESHED] = ms }
+    suspend fun setAgeRatingsAt(ms: Long) = context.settingsStore.edit { it[K_AGE_AT] = ms }
+}

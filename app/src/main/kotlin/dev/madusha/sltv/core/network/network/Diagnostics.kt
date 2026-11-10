@@ -1,0 +1,47 @@
+package dev.madusha.sltv.core.network
+
+import dev.madusha.sltv.core.network.parse.ShapeRedactor
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.JsonElement
+import okhttp3.HttpUrl
+
+data class ApiCallRecord(
+    val label: String,
+    val method: String,
+    val urlShape: String,
+    val status: Int?,
+    val ms: Long,
+    val error: String?,
+    /** Keys + value types only — never values. */
+    val shape: String?,
+    val atMs: Long,
+    /** "net" | "cache" (served from the HTTP cache, no network) | "304" (revalidated, no body). */
+    val via: String = "net",
+)
+
+/** In-memory only (never persisted). Holds the latest call per label for Settings -> Diagnostics. */
+class DiagnosticsStore {
+    private val _records = MutableStateFlow<Map<String, ApiCallRecord>>(emptyMap())
+    val records: StateFlow<Map<String, ApiCallRecord>> = _records.asStateFlow()
+
+    fun record(label: String, method: String, url: HttpUrl, status: Int, ms: Long, body: JsonElement?, via: String = "net") =
+        put(ApiCallRecord(label, method, shape(url), status, ms, null, body?.let { ShapeRedactor.skeleton(it) }, now(), via))
+
+    fun recordFailure(label: String, method: String, url: HttpUrl, status: Int?, ms: Long, error: String) =
+        put(ApiCallRecord(label, method, shape(url), status, ms, error, null, now()))
+
+    private fun put(r: ApiCallRecord) = _records.update { it + (r.label to r) }
+    private fun now() = System.currentTimeMillis()
+
+    /** Host + path with id-like segments masked, query parameter names only. */
+    private fun shape(url: HttpUrl): String {
+        val path = url.pathSegments.filter { it.isNotEmpty() }.joinToString("/") {
+            if (it.all(Char::isDigit) || (it.length > 3 && it.any(Char::isDigit))) "{id}" else it
+        }
+        val q = url.queryParameterNames.joinToString(",")
+        return "${url.host}/$path" + if (q.isNotEmpty()) "?[$q]" else ""
+    }
+}

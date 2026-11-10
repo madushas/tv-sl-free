@@ -1,0 +1,265 @@
+package dev.madusha.sltv.core.player
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.common.TrackGroup
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
+import dev.madusha.sltv.BuildConfig
+import dev.madusha.sltv.core.data.LiveLink
+import dev.madusha.sltv.core.prefs.StreamQuality
+import dev.madusha.sltv.platform.PlatformProfile
+import okhttp3.OkHttpClient
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+data class AudioOption(val label: String, val selected: Boolean, val group: TrackGroup, val index: Int)
+
+@OptIn(markerClass = [UnstableApi::class])
+class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceTier) {
+    private val appContext = context.applicationContext
+    var onReady: (() -> Unit)? = null
+    var onError: ((PlaybackException) -> Unit)? = null
+    var onStalled: (() -> Unit)? = null
+    var onAudioOptions: ((List<AudioOption>) -> Unit)? = null
+    var onVideoAspect: ((Float) -> Unit)? = null
+    private val maxHeightCap = if (tier == DeviceTier.LOW) minOf(720, PlatformProfile.MAX_VIDEO_HEIGHT) else PlatformProfile.MAX_VIDEO_HEIGHT
+
+    private val userAgent = "free-tv/${BuildConfig.VERSION_NAME}"
+
+    private companion object {
+        const val STALL_TIMEOUT_MS = 20_000L
+    }
+    private val httpFactory = OkHttpDataSource.Factory(httpClient).setUserAgent(userAgent)
+
+    private val listener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                stopWatchdog()
+                onReady?.invoke()
+            }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            stopWatchdog()
+            onError?.invoke(error)
+        }
+
+        override fun onVideoSizeChanged(size: VideoSize) {
+            if (size.width > 0 && size.height > 0) onVideoAspect?.invoke(size.width * size.pixelWidthHeightRatio / size.height)
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            onAudioOptions?.invoke(audioOptions(tracks))
+        }
+    }
+
+    // ExoPlayer retries recoverable load errors silently forever (observed: unreachable CDN =
+    // black screen with zero feedback). This loop surfaces it: no READY within the window → stall.
+    private val watchdogScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main
+    )
+    private var watchdog: kotlinx.coroutines.Job? = null
+
+    /** Arms the stall timer; called on every prepare. */
+    fun armWatchdog() {
+        watchdog?.cancel()
+        val armedAt = android.os.SystemClock.elapsedRealtime()
+        watchdog = watchdogScope.launch {
+            while (isActive) {
+                delay(2_000)
+                val waiting = player.playbackState == Player.STATE_BUFFERING || player.playbackState == Player.STATE_IDLE
+                if (!waiting) continue
+                if (android.os.SystemClock.elapsedRealtime() - armedAt > STALL_TIMEOUT_MS) {
+                    stopWatchdog()
+                    onStalled?.invoke()
+                    return@launch
+                }
+            }
+        }
+    }
+
+    fun stopWatchdog() {
+        watchdog?.cancel()
+        watchdog = null
+    }
+
+    val player: ExoPlayer = run {
+        val low = tier == DeviceTier.LOW
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                if (low) minOf(2_500, PlatformProfile.MIN_BUFFER_MS) else PlatformProfile.MIN_BUFFER_MS,
+                if (low) minOf(8_000, PlatformProfile.MAX_BUFFER_MS) else PlatformProfile.MAX_BUFFER_MS,
+                PlatformProfile.START_BUFFER_MS,
+                PlatformProfile.REBUFFER_MS,
+            )
+            .setTargetBufferBytes(if (low) 6 * 1024 * 1024 else 20 * 1024 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .build()
+
+        ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+            .setLoadControl(loadControl)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                /* handleAudioFocus = */ true,
+            )
+            .build()
+            .also { it.addListener(listener) }
+    }
+
+    fun play(link: LiveLink, quality: StreamQuality) {
+        applyQuality(quality)
+
+        val drmHeaders = buildMap {
+            put("User-Agent", userAgent)
+            if (!link.authToken.isNullOrBlank()) {
+                put("Authorization", "Bearer ${link.authToken}")
+                put("X-User-Token", link.authToken)
+            }
+        }
+
+        val item = MediaItem.Builder()
+            .setUri(link.streamUrl)
+            .setMimeType(link.mimeType ?: MimeTypes.APPLICATION_MPD)
+            .apply {
+                if (link.licenseUrl != null) {
+                    setDrmConfiguration(
+                        MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID)
+                            .setLicenseUri(link.licenseUrl)
+                            .setLicenseRequestHeaders(drmHeaders)
+                            .setMultiSession(false)
+                            .setForceDefaultLicenseUri(true)
+                            .build()
+                    )
+                }
+            }
+            .build()
+
+        val drmProvider = DefaultDrmSessionManagerProvider().apply {
+            setDrmHttpDataSourceFactory(httpFactory)
+        }
+
+        val mediaSource = DashMediaSource.Factory(httpFactory)
+            .setDrmSessionManagerProvider(drmProvider)
+            .createMediaSource(item)
+
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .build()
+
+        player.setMediaSource(mediaSource)
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    fun applyQuality(q: StreamQuality) {
+        val dm = appContext.resources.displayMetrics
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setMaxVideoSize(q.maxWidth, minOf(q.maxHeight, maxHeightCap))
+            .setMaxVideoBitrate(q.maxBitrate)
+            .setViewportSize(dm.widthPixels, dm.heightPixels, true)
+            .build()
+    }
+
+    fun selectAudio(option: AudioOption) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(option.group, option.index))
+            .build()
+    }
+
+    fun restartLive() {
+        player.seekToDefaultPosition()
+        player.prepare()
+    }
+
+    /** Playback speed (0.5x–4x). Live streams at the live edge ignore >1x. */
+    fun setPlaybackSpeed(speed: Float) {
+        player.playbackParameters = player.playbackParameters.withSpeed(speed.coerceIn(0.5f, 4f))
+    }
+
+    /** Relative seek inside the current window (works for the live DVR window and for VOD). */
+    fun seekBy(deltaMs: Long) {
+        val dur = player.duration
+        var target = player.currentPosition + deltaMs
+        target = if (dur != C.TIME_UNSET) target.coerceIn(0, dur) else target.coerceAtLeast(0)
+        player.seekTo(target)
+    }
+
+    /**
+     * Seek to a wall-clock instant (e.g. the start of the current programme) inside a live DVR window.
+     * ExoPlayer positions are window-relative, NOT epoch millis — the old code seeked to epoch ms.
+     * Returns false if the window doesn't reach that far back.
+     */
+    fun seekToEpoch(epochMs: Long): Boolean {
+        val tl = player.currentTimeline
+        if (tl.isEmpty) return false
+        val w = tl.getWindow(player.currentMediaItemIndex, Timeline.Window())
+        if (w.windowStartTimeMs == C.TIME_UNSET) return false
+        val pos = epochMs - w.windowStartTimeMs
+        if (pos < 0) return false
+        player.seekTo(pos)
+        return true
+    }
+
+    fun togglePause() {
+        if (player.isPlaying) player.pause() else player.play()
+    }
+
+    fun pause() = player.pause()
+    fun resume() = player.play()
+    fun stopPlayback() {
+        stopWatchdog()
+        player.stop()
+    }
+
+    class Snapshot(val positionMs: Long, val durationMs: Long, val liveOffsetMs: Long, val playing: Boolean)
+
+    /** Main-thread only. liveOffsetMs = -1 when the stream isn't live. */
+    fun snapshot(): Snapshot {
+        val dur = player.duration
+        val off = player.currentLiveOffset
+        return Snapshot(
+            positionMs = player.currentPosition.coerceAtLeast(0),
+            durationMs = if (dur == C.TIME_UNSET) 0 else dur,
+            liveOffsetMs = if (off == C.TIME_UNSET) -1 else off,
+            playing = player.isPlaying,
+        )
+    }
+
+    fun release() {
+        stopWatchdog()
+        watchdogScope.cancel()
+        player.removeListener(listener)
+        player.release()
+    }
+
+    private fun audioOptions(tracks: Tracks): List<AudioOption> = buildList {
+        tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }.forEach { g ->
+            for (i in 0 until g.length) {
+                val f = g.getTrackFormat(i)
+                val label = f.label
+                    ?: f.language?.let { Locale.forLanguageTag(it).displayLanguage.takeIf { l -> l.isNotBlank() } }
+                    ?: "Audio ${size + 1}"
+                add(AudioOption(label, g.isTrackSelected(i), g.mediaTrackGroup, i))
+            }
+        }
+    }
+}

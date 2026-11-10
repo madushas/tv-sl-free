@@ -1,0 +1,437 @@
+package dev.madusha.sltv.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.core.data.Availability
+import dev.madusha.sltv.core.data.CatchUp
+import dev.madusha.sltv.core.data.Channel
+import dev.madusha.sltv.core.data.EpgEntry
+import dev.madusha.sltv.core.data.ImageUrls
+import dev.madusha.sltv.ui.appViewModel
+import dev.madusha.sltv.ui.components.Badge
+import dev.madusha.sltv.ui.components.ToastBubble
+import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.Dimens
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private val DP_PER_MINUTE = 4.dp
+private val CHANNEL_COL = 176.dp
+private val ROW_HEIGHT = 64.dp
+private val RULER_HEIGHT = 28.dp
+private const val HOUR_MS = 3_600_000L
+
+data class GuideState(
+    val channels: List<Channel> = emptyList(),
+    val shows: Map<Long, List<EpgEntry>> = emptyMap(),
+    val windowStartMs: Long = 0,
+    val windowEndMs: Long = 0,
+    val selected: Selected? = null,
+)
+
+/** The programme under focus (drives the detail panel). */
+data class Selected(val channel: Channel, val entry: EpgEntry)
+
+class GuideViewModel(private val c: AppContainer) : ViewModel() {
+    private val _state = MutableStateFlow(GuideState())
+    val state: StateFlow<GuideState> = _state.asStateFlow()
+    private val requested = HashSet<Long>()
+    private var selectJob: Job? = null
+    private var lineup = emptyList<Long>()
+
+    init {
+        viewModelScope.launch {
+            val list = c.channels.channels.filterNotNull().first()
+            lineup = list.map { it.id }
+            val (start, end) = c.epg.gridWindow()
+            // Cache only: the grid opens instantly; rows fetch themselves as they scroll into view.
+            _state.value = GuideState(list, group(c.epg.window(lineup, start, end)), start, end)
+        }
+    }
+
+    /** Ids of visible rows (+ a few ahead). Fetches the deterministic 25-channel chunks that contain them. */
+    fun onVisible(ids: List<Long>) {
+        val todo = ids.filter { requested.add(it) }
+        if (todo.isEmpty()) return
+        viewModelScope.launch {
+            val s = _state.value
+            c.epg.ensure(lineup, todo)
+            c.epg.ensureInfoSoon(todo, hoursAhead = 3)
+            val fresh = group(c.epg.window(todo, s.windowStartMs, s.windowEndMs))
+            _state.update { it.copy(shows = it.shows + fresh) }
+        }
+    }
+
+    /** Debounced: skimming across blocks must not fire a request per block. */
+    fun select(channel: Channel, entry: EpgEntry) {
+        selectJob?.cancel()
+        selectJob = viewModelScope.launch {
+            delay(140)
+            var e = entry
+            val id = entry.showId
+            if (!entry.infoLoaded && id != null) {
+                c.epg.ensureInfo(listOf(id)) // immutable per show id → fetched once, ever
+                e = c.epg.byShowId(id) ?: entry
+                _state.update { st -> st.copy(shows = st.shows.mapValues { (_, l) -> l.map { if (it.showId == id) e else it } }) }
+            }
+            _state.update { it.copy(selected = Selected(channel, e)) }
+        }
+    }
+
+    private fun group(entries: List<EpgEntry>) = entries.groupBy { it.channelId }
+}
+
+@OptIn(FlowPreview::class)
+@Composable
+fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Unit) {
+    val vm = appViewModel { GuideViewModel(it) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val nowMs by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(60_000)
+            value = System.currentTimeMillis()
+        }
+    }
+    var toast by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(toast) {
+        if (toast != null) {
+            delay(1_800)
+            toast = null
+        }
+    }
+
+    if (state.windowEndMs == 0L) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading guide…") }
+        return
+    }
+
+    val density = LocalDensity.current
+    val scroll = rememberScrollState()
+    val listState = rememberLazyListState()
+    val totalWidth = DP_PER_MINUTE * ((state.windowEndMs - state.windowStartMs) / 60_000f)
+    val pxPerMs = with(density) { DP_PER_MINUTE.toPx() } / 60_000f
+
+    // Open scrolled to "now" once the content is measured.
+    LaunchedEffect(state.windowStartMs) {
+        snapshotFlow { scroll.maxValue }.first { it > 0 }
+        val x = ((System.currentTimeMillis() - state.windowStartMs) * pxPerMs).toInt() - with(density) { 120.dp.roundToPx() }
+        scroll.scrollTo(x.coerceAtLeast(0))
+    }
+    // Rows request their own EPG as they become visible.
+    LaunchedEffect(state.channels) {
+        snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }
+            .distinctUntilChanged()
+            .collect { idx ->
+                val all = vm.state.value.channels
+                val lo = idx.minOrNull() ?: 0
+                val hi = minOf((idx.maxOrNull() ?: 0) + 8, all.size - 1)
+                if (lo <= hi) vm.onVisible(all.subList(lo, hi + 1).map { it.id })
+            }
+    }
+
+    // Horizontal virtualisation: only blocks within ±1 viewport of the scroll position are composed.
+    // Quantised to 30 min so scrolling doesn't recompose every row on every pixel.
+    val slot = 30 * 60_000L
+    val visFrom by remember {
+        derivedStateOf { Math.floorDiv(state.windowStartMs + (scroll.value / pxPerMs).toLong() - 3 * HOUR_MS, slot) * slot }
+    }
+    val visTo = visFrom + 9 * HOUR_MS
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
+            DetailPanel(state.selected, nowMs, Modifier.fillMaxWidth().height(132.dp))
+            Spacer(Modifier.height(10.dp))
+
+            // ONE horizontal scroller around the whole grid: focus-driven scrolling, row alignment and
+            // the time ruler all come for free (the old per-row scroll sync made every row scroll on every change).
+            Box(Modifier.fillMaxSize().horizontalScroll(scroll)) {
+                Column(Modifier.width(totalWidth)) {
+                    Ruler(state.windowStartMs, state.windowEndMs)
+                    LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
+                        items(state.channels, key = { it.id }, contentType = { "row" }) { channel ->
+                            GuideRow(
+                                channel = channel,
+                                shows = state.shows[channel.id].orEmpty(),
+                                windowStartMs = state.windowStartMs,
+                                visFrom = visFrom,
+                                visTo = visTo,
+                                nowMs = nowMs,
+                                scrollX = { scroll.value },
+                                onFocused = { vm.select(channel, it) },
+                                onClick = { show ->
+                                    when {
+                                        show.isLive(nowMs) || show.startMs > nowMs -> onWatchLive(channel)
+                                        else -> when (CatchUp.availability(channel, show, nowMs)) {
+                                            Availability.Available -> onCatchup(channel, show.startMs)
+                                            Availability.Unsupported -> toast = "${channel.name} has no catch-up"
+                                            Availability.Expired -> toast = "No longer available (archive is ${channel.tsHours} h)"
+                                            Availability.Blocked -> toast = "This programme isn't available for replay"
+                                            Availability.NotFinished -> onWatchLive(channel)
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+                // "Now" marker, drawn above the rows; reads scroll position in the draw phase only.
+                Box(
+                    Modifier
+                        .fillMaxHeight()
+                        .width(totalWidth)
+                        .drawBehind {
+                            val x = (nowMs - state.windowStartMs) * pxPerMs
+                            drawRect(AppColors.Live.copy(alpha = 0.85f), Offset(x, 0f), Size(2.dp.toPx(), size.height))
+                        },
+                )
+            }
+        }
+        toast?.let { ToastBubble(it, Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp)) }
+    }
+}
+
+@Composable
+private fun Ruler(startMs: Long, endMs: Long) {
+    val hours = ((endMs - startMs) / HOUR_MS).toInt()
+    Row(Modifier.height(RULER_HEIGHT)) {
+        repeat(hours) { i ->
+            Text(
+                clock(startMs + i * HOUR_MS),
+                modifier = Modifier.width(DP_PER_MINUTE * 60).padding(start = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GuideRow(
+    channel: Channel,
+    shows: List<EpgEntry>,
+    windowStartMs: Long,
+    visFrom: Long,
+    visTo: Long,
+    nowMs: Long,
+    scrollX: () -> Int,
+    onFocused: (EpgEntry) -> Unit,
+    onClick: (EpgEntry) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val liveShow = shows.firstOrNull { it.isLive(nowMs) }
+    Box(Modifier.height(ROW_HEIGHT).fillMaxWidth()) {
+        // Programme blocks, absolutely positioned by time; only the visible slice is composed.
+        Row(Modifier.fillMaxSize()) {
+            var cursor = windowStartMs
+            var first = true
+            for (show in shows) {
+                if (show.endMs <= visFrom || show.startMs >= visTo) continue
+                val start = maxOf(show.startMs, if (first) windowStartMs else cursor)
+                val gapFrom = if (first) windowStartMs else cursor
+                if (start > gapFrom) Spacer(Modifier.width(DP_PER_MINUTE * ((start - gapFrom) / 60_000f)))
+                first = false
+                androidx.compose.runtime.key(show.startMs) {
+                    ProgrammeBlock(channel, show, nowMs, widthMs = show.endMs - start, onFocused = { onFocused(show) }, onClick = { onClick(show) })
+                }
+                cursor = show.endMs
+            }
+        }
+        // Sticky channel label: pinned to the viewport's left edge by offsetting with the scroll value
+        // (read in the layout phase → no recomposition while scrolling).
+        Surface(
+            onClick = { if (liveShow != null) onClick(liveShow) },
+            modifier = Modifier
+                .offset { IntOffset(scrollX(), 0) }
+                .width(CHANNEL_COL)
+                .fillMaxHeight()
+                .padding(end = 4.dp),
+            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+            colors = ClickableSurfaceDefaults.colors(containerColor = scheme.surface, focusedContainerColor = scheme.surfaceVariant),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        ) {
+            Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    listOfNotNull(channel.number?.toString(), channel.name).joinToString("  "),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgrammeBlock(
+    channel: Channel,
+    show: EpgEntry,
+    nowMs: Long,
+    widthMs: Long,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val live = show.isLive(nowMs)
+    val past = show.endMs <= nowMs
+    val availability = if (past) CatchUp.availability(channel, show, nowMs) else null
+    val replayable = availability == Availability.Available
+    val textAlpha = if (past && !replayable) 0.45f else 1f
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .width(DP_PER_MINUTE * (widthMs / 60_000f))
+            .fillMaxHeight()
+            .padding(horizontal = 1.5.dp, vertical = 2.dp)
+            .onFocusChanged { if (it.isFocused) onFocused() },
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (live) scheme.secondary.copy(alpha = 0.18f) else scheme.surface,
+            focusedContainerColor = scheme.surfaceVariant,
+        ),
+        border = ClickableSurfaceDefaults.border(
+            border = if (live) Border(BorderStroke(1.5.dp, scheme.secondary), shape = RoundedCornerShape(8.dp)) else Border.None,
+            focusedBorder = Border(BorderStroke(2.dp, scheme.primary), shape = RoundedCornerShape(8.dp)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    show.title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurface.copy(alpha = textAlpha),
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (replayable) Icon(Icons.Filled.Refresh, "Catch-up", Modifier.padding(start = 4.dp).size(14.dp), tint = scheme.secondary)
+            }
+            Text(
+                clock(show.startMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant.copy(alpha = textAlpha),
+            )
+        }
+    }
+}
+
+/** What's under focus: still image, title/subtitle, time, description, and what OK will do. */
+@Composable
+private fun DetailPanel(sel: Selected?, nowMs: Long, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier.background(scheme.surface.copy(alpha = 0.8f), RoundedCornerShape(14.dp)).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (sel == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                Text("Move over a programme for details · OK plays it", color = scheme.onSurfaceVariant)
+            }
+            return@Row
+        }
+        val e = sel.entry
+        Box(Modifier.width(184.dp).fillMaxHeight().background(Color(0x14FFFFFF), RoundedCornerShape(8.dp))) {
+            e.imageId?.let { id ->
+                val context = LocalContext.current
+                val req = remember(id) { ImageRequest.Builder(context).data(ImageUrls.show(id)).size(278, 156).build() }
+                AsyncImage(req, e.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${sel.channel.name} · ${clock(e.startMs)}–${clock(e.endMs)} · ${(e.endMs - e.startMs) / 60_000} min",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                when {
+                    e.isLive(nowMs) -> Badge("LIVE")
+                    e.endMs <= nowMs -> when (CatchUp.availability(sel.channel, e, nowMs)) {
+                        Availability.Available -> Badge("CATCH-UP", AppColors.Live)
+                        Availability.Expired -> Badge("EXPIRED", AppColors.Warn)
+                        else -> Unit
+                    }
+                }
+            }
+            e.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Text(
+                e.description ?: if (e.infoLoaded) "No description." else "Loading details…",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private val clockFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private fun clock(ms: Long): String = clockFormat.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))

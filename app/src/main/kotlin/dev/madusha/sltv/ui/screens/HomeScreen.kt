@@ -1,0 +1,177 @@
+package dev.madusha.sltv.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Icon
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import dev.madusha.sltv.core.data.Channel
+import dev.madusha.sltv.ui.nav.Tab
+import dev.madusha.sltv.ui.theme.Dimens
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private fun Tab.icon(): ImageVector = when (this) {
+    Tab.Live -> Icons.Filled.PlayArrow
+    Tab.Guide -> Icons.Filled.DateRange
+    Tab.Search -> Icons.Filled.Search
+    Tab.Settings -> Icons.Filled.Settings
+}
+
+/**
+ * Collapsing icon rail (leanback pattern). The rail OVERLAYS the content instead of resizing it, so
+ * the grid never reflows when focus moves between rail and content. Focusing a rail entry switches
+ * tab (debounced); Back from content returns to the rail.
+ */
+@Composable
+fun HomeScreen(
+    tab: Tab,
+    onTabChange: (Tab) -> Unit,
+    onChannelSelected: (Channel) -> Unit,
+    onCatchup: (Channel, Long) -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    onOpenHidden: () -> Unit,
+    onOpenParental: () -> Unit,
+    onSignedOut: () -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    val railFocus = remember { FocusRequester() }
+    val contentFocus = remember { FocusRequester() }
+    var railHasFocus by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var switchJob by remember { mutableStateOf<Job?>(null) }
+
+    // Land in the content first (leanback): the rail is one Left-press away.
+    LaunchedEffect(Unit) { runCatching { contentFocus.requestFocus() } }
+    BackHandler(enabled = !railHasFocus) { runCatching { railFocus.requestFocus() } }
+
+    val railWidth by animateDpAsState(
+        if (railHasFocus) Dimens.RailExpanded else Dimens.RailCollapsed,
+        animationSpec = tween(160),
+        label = "rail",
+    )
+
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(start = Dimens.RailCollapsed + 8.dp)
+                .focusRequester(contentFocus)
+                .focusRestorer(),
+        ) {
+            when (tab) {
+                Tab.Live -> LiveScreen(onChannelSelected = onChannelSelected, onOpenParental = onOpenParental)
+                Tab.Guide -> GuideScreen(onWatchLive = onChannelSelected, onCatchup = onCatchup)
+                Tab.Search -> SearchScreen(onChannelSelected = onChannelSelected)
+                Tab.Settings -> SettingsScreen(onOpenDiagnostics, onOpenHidden, onOpenParental, onSignedOut)
+            }
+        }
+
+        // Rail (drawn over the content; widens on focus with a scrim so text stays readable).
+        Column(
+            modifier = Modifier
+                .width(railWidth)
+                .fillMaxHeight()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xF2090E18), if (railHasFocus) Color(0xE6090E18) else Color(0xF2090E18), Color.Transparent),
+                    ),
+                )
+                .padding(vertical = Dimens.SafeV, horizontal = 10.dp)
+                .focusRequester(railFocus)
+                .onFocusChanged { railHasFocus = it.hasFocus }
+                .focusRestorer(),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            Tab.entries.forEach { t ->
+                RailItem(
+                    tab = t,
+                    selected = t == tab,
+                    expanded = railHasFocus,
+                    onFocused = {
+                        switchJob?.cancel()
+                        switchJob = scope.launch {
+                            delay(200) // skimming past tabs must not instantiate each one
+                            onTabChange(t)
+                        }
+                    },
+                    onClick = {
+                        switchJob?.cancel()
+                        onTabChange(t)
+                        focusManager.moveFocus(FocusDirection.Right)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RailItem(tab: Tab, selected: Boolean, expanded: Boolean, onFocused: () -> Unit, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .onFocusChanged { if (it.isFocused) onFocused() },
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(26.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) scheme.primary.copy(alpha = 0.20f) else Color.Transparent,
+            contentColor = if (selected) scheme.primary else scheme.onSurfaceVariant,
+            focusedContainerColor = scheme.onSurface,
+            focusedContentColor = scheme.surface,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(tab.icon(), contentDescription = tab.label, modifier = Modifier.size(24.dp))
+            if (expanded) {
+                Spacer(Modifier.width(14.dp))
+                Text(tab.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            }
+        }
+    }
+}

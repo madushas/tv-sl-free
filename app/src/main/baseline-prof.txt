@@ -1,0 +1,5 @@
+# Hand-written wildcard baseline profile: pre-compiles the app's own startup + list/zap paths.
+# (Compose/Media3/OkHttp ship their own profiles; ProfileInstaller applies them all.)
+# Regenerate with a Macrobenchmark BaselineProfileRule later for a tighter, measured profile.
+Ldev/madusha/sltv/**;
+HSPLdev/madusha/sltv/**->**(**)**

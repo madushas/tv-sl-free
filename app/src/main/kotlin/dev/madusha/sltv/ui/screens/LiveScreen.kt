@@ -1,0 +1,283 @@
+package dev.madusha.sltv.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.core.data.Channel
+import dev.madusha.sltv.core.data.NowInfo
+import dev.madusha.sltv.ui.appViewModel
+import dev.madusha.sltv.ui.components.ChannelActionsDialog
+import dev.madusha.sltv.ui.components.ChannelCard
+import dev.madusha.sltv.ui.components.ErrorRetry
+import dev.madusha.sltv.ui.components.FilterChip
+import dev.madusha.sltv.ui.components.ScreenHeader
+import dev.madusha.sltv.ui.components.ToastBubble
+import dev.madusha.sltv.ui.theme.Dimens
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class LiveFilter { All, Favorites }
+
+data class LiveState(
+    val channels: List<Channel>? = null,
+    /** Favourites, newest first (§5). */
+    val favorites: List<Channel> = emptyList(),
+    val lastChannel: Channel? = null,
+    val now: Map<Long, NowInfo> = emptyMap(),
+    val lockedIds: Set<Long> = emptySet(),
+    val hasPin: Boolean = false,
+    val filter: LiveFilter = LiveFilter.All,
+    val error: String? = null,
+    val toast: String? = null,
+) {
+    val favoriteIds: Set<Long> get() = favorites.mapTo(HashSet()) { it.id }
+}
+
+private data class Base(
+    val channels: List<Channel>?,
+    val favoriteOrder: List<Long>,
+    val lastId: Long?,
+    val now: Map<Long, NowInfo>,
+    val parental: dev.madusha.sltv.core.parental.ParentalState,
+)
+
+private data class Bits(val filter: LiveFilter = LiveFilter.All, val error: String? = null, val toast: String? = null)
+
+class LiveViewModel(private val c: AppContainer) : ViewModel() {
+    private val bits = MutableStateFlow(Bits())
+    private var toastJob: Job? = null
+
+    private val base = combine(
+        c.channels.channels,
+        c.favorites.orderedIds,
+        c.settings.settings.map { it.lastChannelId },
+        c.epg.airingNow(),
+        c.parental.state,
+    ) { list, favs, lastId, now, parental -> Base(list, favs, lastId, now, parental) }
+
+    val state: StateFlow<LiveState> = combine(base, bits) { b, u ->
+        val byId = b.channels?.associateBy { it.id }.orEmpty()
+        LiveState(
+            channels = b.channels,
+            favorites = b.favoriteOrder.mapNotNull { byId[it] }, // hidden/removed channels drop out automatically
+            lastChannel = b.lastId?.let { byId[it] },
+            now = b.now,
+            lockedIds = b.parental.lockedChannelIds,
+            hasPin = b.parental.hasPin,
+            filter = u.filter,
+            error = u.error,
+            toast = u.toast,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LiveState())
+
+    init {
+        refresh(force = false)
+        viewModelScope.launch {
+            // Titles + progress for the first screen of cards; the rest comes from the guide/player on demand.
+            val lineup = c.channels.channels.filterNotNull().first { it.isNotEmpty() }.map { it.id }
+            delay(600)
+            c.epg.ensure(lineup, lineup.take(25))
+        }
+    }
+
+    fun refresh(force: Boolean) {
+        viewModelScope.launch {
+            bits.update { it.copy(error = null) }
+            val result = if (force) c.channels.refresh(force = true) else c.channels.refreshIfStale()
+            result?.onFailure { e ->
+                if (c.channels.channels.value.isNullOrEmpty()) bits.update { it.copy(error = e.message ?: "Couldn't load channels") }
+            }
+        }
+    }
+
+    fun setFilter(f: LiveFilter) = bits.update { it.copy(filter = f) }
+
+    fun toggleFavorite(channel: Channel) {
+        val fav = channel.id in state.value.favoriteIds
+        viewModelScope.launch { c.favorites.set(channel.id, !fav) }
+        toast(if (fav) "Removed from Favourites" else "Added to Favourites")
+    }
+
+    fun hide(channel: Channel) {
+        viewModelScope.launch { c.hidden.hide(channel.id) }
+        toast("${channel.name} hidden — restore it in Settings")
+    }
+
+    fun toggleLock(channel: Channel) {
+        val locked = channel.id in state.value.lockedIds
+        viewModelScope.launch { c.parental.setChannelLocked(channel.id, !locked) }
+        toast(if (locked) "PIN lock removed" else "Locked with PIN")
+    }
+
+    private fun toast(text: String) {
+        bits.update { it.copy(toast = text) }
+        toastJob?.cancel()
+        toastJob = viewModelScope.launch {
+            delay(1_600)
+            bits.update { it.copy(toast = null) }
+        }
+    }
+}
+
+@Composable
+fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit) {
+    val vm = appViewModel { LiveViewModel(it) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    var options by remember { mutableStateOf<Channel?>(null) }
+    val nowMs by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(30_000)
+            value = System.currentTimeMillis()
+        }
+    }
+
+    val all = state.channels
+    Box(Modifier.fillMaxSize()) {
+        when {
+            all == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading channels…") }
+            all.isEmpty() && state.error != null -> ErrorRetry(state.error.orEmpty(), onRetry = { vm.refresh(force = true) })
+            all.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No channels in your lineup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            else -> ChannelGrid(state, nowMs, vm, onChannelSelected, onOptions = { options = it })
+        }
+
+        state.toast?.let {
+            ToastBubble(it, Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp))
+        }
+    }
+
+    options?.let { ch ->
+        val fav = ch.id in state.favoriteIds
+        ChannelActionsDialog(
+            channel = ch,
+            isFavorite = fav,
+            isLocked = if (state.hasPin) ch.id in state.lockedIds else null,
+            onPlay = { options = null; onChannelSelected(ch) },
+            onToggleFavorite = { vm.toggleFavorite(ch); options = null },
+            onToggleLock = { vm.toggleLock(ch); options = null },
+            onHide = { vm.hide(ch); options = null },
+            onDismiss = { options = null },
+        )
+    }
+}
+
+@Composable
+private fun ChannelGrid(
+    state: LiveState,
+    nowMs: Long,
+    vm: LiveViewModel,
+    onChannelSelected: (Channel) -> Unit,
+    onOptions: (Channel) -> Unit,
+) {
+    val all = state.channels.orEmpty()
+    val favIds = state.favoriteIds
+    val shown = if (state.filter == LiveFilter.Favorites) state.favorites else all
+
+    @Composable
+    fun card(ch: Channel, modifier: Modifier = Modifier) = ChannelCard(
+        channel = ch,
+        now = state.now[ch.id],
+        nowMs = nowMs,
+        isFavorite = ch.id in favIds,
+        locked = ch.id in state.lockedIds,
+        onClick = { onChannelSelected(ch) },
+        onToggleFavorite = { vm.toggleFavorite(ch) },
+        onOptions = { onOptions(ch) },
+        modifier = modifier,
+    )
+
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 200.dp),
+        modifier = Modifier.fillMaxSize().focusRestorer(),
+        contentPadding = PaddingValues(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.Gap),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Gap),
+    ) {
+        item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                ScreenHeader("Live TV", subtitle = "Hold OK to favourite · MENU for options")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilterChip("All  ${all.size}", state.filter == LiveFilter.All, { vm.setFilter(LiveFilter.All) })
+                    FilterChip("Favourites  ${state.favorites.size}", state.filter == LiveFilter.Favorites, { vm.setFilter(LiveFilter.Favorites) })
+                }
+            }
+        }
+
+        if (state.filter == LiveFilter.All) {
+            val resume = state.lastChannel
+            if (resume != null) {
+                item(key = "resume", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Continue watching", style = MaterialTheme.typography.titleMedium)
+                        card(resume, Modifier.width(220.dp))
+                    }
+                }
+            }
+            if (state.favorites.isNotEmpty()) {
+                item(key = "favRow", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Favourites", style = MaterialTheme.typography.titleMedium)
+                        LazyRow(
+                            modifier = Modifier.focusRestorer(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.Gap),
+                            contentPadding = PaddingValues(vertical = 8.dp),
+                        ) {
+                            items(state.favorites, key = { it.id }) { ch -> card(ch, Modifier.width(220.dp)) }
+                        }
+                    }
+                }
+            }
+            item(key = "allTitle", span = { GridItemSpan(maxLineSpan) }) {
+                Text("All channels", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+            }
+        } else if (shown.isEmpty()) {
+            item(key = "noFav", span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    "No favourites yet. Hold OK on any channel to add it — favourites are stored on this device.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 24.dp),
+                )
+            }
+        }
+
+        items(shown, key = { it.id }, contentType = { "channel" }) { ch -> card(ch) }
+    }
+}
