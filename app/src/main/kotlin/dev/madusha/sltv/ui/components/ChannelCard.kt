@@ -1,5 +1,6 @@
 package dev.madusha.sltv.ui.components
 
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -48,8 +48,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.NowInfo
+import dev.madusha.sltv.core.player.DeviceTier
 import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.theme.Dimens
+
 
 private const val LOGO_W = 320
 private const val LOGO_H = 180
@@ -89,7 +91,7 @@ fun ChannelCard(
         modifier = modifier
             .height(150.dp)
             .onPreviewKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown && e.key == Key.Menu) {
+                if (e.type == KeyEventType.KeyDown && e.key.keyCode.toInt() == AndroidKeyEvent.KEYCODE_MENU) {
                     onOptions()
                     true
                 } else {
@@ -105,7 +107,7 @@ fun ChannelCard(
                 if (channel.logoUrl != null) {
                     val context = LocalContext.current
                     val request = remember(channel.logoUrl) {
-                        ImageRequest.Builder(context).data(channel.logoUrl).size(LOGO_W, LOGO_H).crossfade(true).build()
+                        ImageRequest.Builder(context).data(channel.logoUrl).size(LOGO_W, LOGO_H).crossfade(DeviceTier.of(context) == DeviceTier.NORMAL).build()
                     }
                     AsyncImage(
                         model = request,

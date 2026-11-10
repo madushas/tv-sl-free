@@ -3,6 +3,7 @@ package dev.madusha.sltv.core.network
 import okhttp3.Interceptor
 import okhttp3.Response
 
+
 /** What the HTTP cache may do with a response. Pure data so the rules are unit-testable. */
 sealed interface CacheRule {
     data object NoStore : CacheRule

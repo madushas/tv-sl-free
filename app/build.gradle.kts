@@ -20,12 +20,11 @@ android {
     defaultConfig {
         applicationId = "dev.madusha.sltv"
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.3.1"
 
-        // Device uid used for "Mac" sign-in. Set per machine in ~/.gradle/gradle.properties:
-        //   DIALOGTV_DEVICE_ID=<LOCAL_ONLY_VALUE>
-        // (never committed). Empty = a random per-install id, which the backend only
+        // Device uid used for "Mac" sign-in. Set per machine in ~/.gradle/gradle.properties.
+        // The property is never committed. Empty = a random per-install id, which the backend only
         // accepts after the device has been paired via the official app's flow.
         val seededId = (project.findProperty("DIALOGTV_DEVICE_ID") as String?) ?: ""
         buildConfigField("String", "DEFAULT_DEVICE_ID", "\"$seededId\"")
@@ -72,6 +71,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true // java.time on API 24/25
+    }
+
+    // English-only UI: drops every other locale's strings that AndroidX/Compose/Media3 ship (smaller APK, faster install/dex).
+    androidResources {
+        localeFilters += "en"
     }
 
     buildFeatures {

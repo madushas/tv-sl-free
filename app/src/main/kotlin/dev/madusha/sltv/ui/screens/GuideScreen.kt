@@ -67,6 +67,7 @@ import dev.madusha.sltv.ui.components.Badge
 import dev.madusha.sltv.ui.components.ToastBubble
 import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.theme.Dimens
+import dev.madusha.sltv.ui.util.clock
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -77,10 +78,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.update
+
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 private val DP_PER_MINUTE = 4.dp
 private val CHANNEL_COL = 176.dp
@@ -109,7 +109,7 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
     init {
         viewModelScope.launch {
             val list = c.channels.channels.filterNotNull().first()
-            lineup = list.map { it.id }
+            lineup = c.channels.lineupIds
             val (start, end) = c.epg.gridWindow()
             // Cache only: the grid opens instantly; rows fetch themselves as they scroll into view.
             _state.value = GuideState(list, group(c.epg.window(lineup, start, end)), start, end)
@@ -139,7 +139,10 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
             if (!entry.infoLoaded && id != null) {
                 c.epg.ensureInfo(listOf(id)) // immutable per show id → fetched once, ever
                 e = c.epg.byShowId(id) ?: entry
-                _state.update { st -> st.copy(shows = st.shows.mapValues { (_, l) -> l.map { if (it.showId == id) e else it } }) }
+                _state.update { st ->
+                    val row = st.shows[e.channelId] ?: return@update st
+                    st.copy(shows = st.shows + (e.channelId to row.map { if (it.showId == id) e else it }))
+                }
             }
             _state.update { it.copy(selected = Selected(channel, e)) }
         }
@@ -213,7 +216,7 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
             // the time ruler all come for free (the old per-row scroll sync made every row scroll on every change).
             Box(Modifier.fillMaxSize().horizontalScroll(scroll)) {
                 Column(Modifier.width(totalWidth)) {
-                    Ruler(state.windowStartMs, state.windowEndMs)
+                    Ruler(state.windowStartMs, state.windowEndMs, visFrom, visTo)
                     LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
                         items(state.channels, key = { it.id }, contentType = { "row" }) { channel ->
                             GuideRow(
@@ -258,10 +261,13 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
 }
 
 @Composable
-private fun Ruler(startMs: Long, endMs: Long) {
-    val hours = ((endMs - startMs) / HOUR_MS).toInt()
+private fun Ruler(startMs: Long, endMs: Long, visFrom: Long, visTo: Long) {
+    // 102 hourly labels would be 102 Text nodes measured up front; compose only the ones near the viewport.
+    val firstHour = ((maxOf(visFrom, startMs) - startMs) / HOUR_MS).toInt()
+    val lastHour = ((minOf(visTo, endMs) - startMs) / HOUR_MS).toInt().coerceAtMost(((endMs - startMs) / HOUR_MS).toInt() - 1)
     Row(Modifier.height(RULER_HEIGHT)) {
-        repeat(hours) { i ->
+        Spacer(Modifier.width(DP_PER_MINUTE * 60 * firstHour))
+        for (i in firstHour..lastHour) {
             Text(
                 clock(startMs + i * HOUR_MS),
                 modifier = Modifier.width(DP_PER_MINUTE * 60).padding(start = 8.dp),
@@ -432,6 +438,3 @@ private fun DetailPanel(sel: Selected?, nowMs: Long, modifier: Modifier) {
         }
     }
 }
-
-private val clockFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-private fun clock(ms: Long): String = clockFormat.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))

@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+
 @Dao
 interface ChannelDao {
     @Query("SELECT * FROM channels ORDER BY CASE WHEN number IS NULL THEN 1 ELSE 0 END, number, name")
@@ -27,6 +28,10 @@ interface EpgDao {
 
     @Query("SELECT * FROM epg_entries WHERE channelId = :id AND endMs > :fromMs ORDER BY startMs LIMIT :limit")
     fun upcoming(id: Long, fromMs: Long, limit: Int): Flow<List<EpgEntity>>
+
+    /** Rows that already carry shows/info — the only ones a grid refresh must preserve. */
+    @Query("SELECT * FROM epg_entries WHERE channelId IN (:ids) AND infoLoaded = 1 AND startMs >= :fromMs AND startMs < :toMs")
+    suspend fun enriched(ids: List<Long>, fromMs: Long, toMs: Long): List<EpgEntity>
 
     /** Latest known programme end per channel — how far ahead the cache reaches. */
     @Query("SELECT channelId, MAX(endMs) AS maxEnd FROM epg_entries WHERE channelId IN (:ids) GROUP BY channelId")

@@ -26,6 +26,7 @@ import dev.madusha.sltv.core.data.StorageUsage
 import dev.madusha.sltv.core.parental.ParentalState
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.core.prefs.UserSettings
+import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.platform.PlatformProfile
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.ScreenHeader
@@ -33,21 +34,20 @@ import dev.madusha.sltv.ui.components.SettingsRow
 import dev.madusha.sltv.ui.components.ToastBubble
 import dev.madusha.sltv.ui.theme.Dimens
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
 
 class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     val settings: StateFlow<UserSettings> =
-        c.settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserSettings())
+        c.settings.settings.stateInUi(viewModelScope, UserSettings())
 
     val hidden: StateFlow<List<Channel>> =
-        c.channels.hiddenChannels.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        c.channels.hiddenChannels.stateInUi(viewModelScope, emptyList())
 
     val parental: StateFlow<ParentalState> =
-        c.parental.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ParentalState())
+        c.parental.state.stateInUi(viewModelScope, ParentalState())
 
     private val _status = MutableStateFlow<String?>(null)
     val status: StateFlow<String?> = _status.asStateFlow()

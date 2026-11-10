@@ -2,6 +2,8 @@ package dev.madusha.sltv
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
@@ -28,7 +30,6 @@ import dev.madusha.sltv.ui.screens.LoginScreen
 import dev.madusha.sltv.ui.screens.ParentalScreen
 import dev.madusha.sltv.ui.screens.PlayerScreen
 import dev.madusha.sltv.ui.theme.FreeTvTheme
-import androidx.activity.compose.BackHandler
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as App).container }

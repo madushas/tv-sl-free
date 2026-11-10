@@ -26,21 +26,21 @@ import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.parental.ParentalState
 import dev.madusha.sltv.core.parental.VerifyResult
+import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.PinOverlay
 import dev.madusha.sltv.ui.components.ScreenHeader
 import dev.madusha.sltv.ui.components.SettingsRow
 import dev.madusha.sltv.ui.theme.Dimens
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
 
 enum class ParentalStep { Enter, Menu, SetNew, SetConfirm, ChangeCurrent, ChangeNew, ChangeConfirm, Channels, ConfirmForgot }
 
@@ -59,13 +59,13 @@ class ParentalViewModel(private val c: AppContainer) : ViewModel() {
     val ui: StateFlow<ParentalUi> = _ui.asStateFlow()
 
     val state: StateFlow<ParentalState> =
-        c.parental.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ParentalState())
+        c.parental.state.stateInUi(viewModelScope, ParentalState())
     val channels: StateFlow<List<Channel>> =
-        c.channels.channels.map { it.orEmpty() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        c.channels.channels.map { it.orEmpty() }.stateInUi(viewModelScope, emptyList())
     /** Distinct min_age values from age_ratings (fallback list until the first fetch lands). */
     val ratingChoices: StateFlow<List<Int>> = c.parental.ageRatings
         .map { l -> l.map { it.minAge }.distinct().sorted().ifEmpty { listOf(0, 7, 12, 16, 18) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), listOf(0, 7, 12, 16, 18))
+        .stateInUi(viewModelScope, listOf(0, 7, 12, 16, 18))
 
     private var pending: String? = null
     private var currentPin: String? = null

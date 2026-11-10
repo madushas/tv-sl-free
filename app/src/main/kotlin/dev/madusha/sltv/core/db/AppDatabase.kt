@@ -6,6 +6,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
+
 @Database(
     entities = [
         ChannelEntity::class, EpgEntity::class, FavoriteEntity::class, HiddenChannelEntity::class,

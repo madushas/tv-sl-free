@@ -11,11 +11,11 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
-import okio.Path.Companion.toOkioPath
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import dev.madusha.sltv.core.player.DeviceTier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import okio.Path.Companion.toOkioPath
 
 @OptIn(markerClass = [UnstableApi::class])
 class App : Application(), SingletonImageLoader.Factory {

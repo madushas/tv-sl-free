@@ -1,5 +1,11 @@
 package dev.madusha.sltv.core.util
 
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
+
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -7,10 +13,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Response
-import java.io.IOException
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /** Like runCatching, but never swallows coroutine cancellation. */
 inline fun <T> catching(block: () -> T): Result<T> = try {

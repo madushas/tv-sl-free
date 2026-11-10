@@ -1,5 +1,6 @@
 package dev.madusha.sltv.ui.components
 
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +24,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+
 
 /**
  * 4-digit PIN entry for D-pad remotes: an on-screen keypad AND hardware digit/backspace keys.
@@ -60,9 +61,11 @@ fun PinPad(
     Column(
         modifier.onKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-            digitOfKey(e.key)?.let { push(it); return@onKeyEvent true }
-            when (e.key) {
-                Key.Backspace, Key.Delete -> { pin = pin.dropLast(1); true }
+            val code = e.key.keyCode.toInt()
+            when (code) {
+                in AndroidKeyEvent.KEYCODE_0..AndroidKeyEvent.KEYCODE_9 -> { push(code - AndroidKeyEvent.KEYCODE_0); true }
+                in AndroidKeyEvent.KEYCODE_NUMPAD_0..AndroidKeyEvent.KEYCODE_NUMPAD_9 -> { push(code - AndroidKeyEvent.KEYCODE_NUMPAD_0); true }
+                AndroidKeyEvent.KEYCODE_DEL -> { pin = pin.dropLast(1); true }
                 else -> false
             }
         },
@@ -131,12 +134,4 @@ fun PinOverlay(
             PinPad(title, onSubmit, subtitle = subtitle, error = error, busy = busy, onCancel = onCancel)
         }
     }
-}
-
-private fun digitOfKey(k: Key): Int? = when (k) {
-    Key.Zero -> 0; Key.One -> 1; Key.Two -> 2; Key.Three -> 3; Key.Four -> 4
-    Key.Five -> 5; Key.Six -> 6; Key.Seven -> 7; Key.Eight -> 8; Key.Nine -> 9
-    Key.NumPad0 -> 0; Key.NumPad1 -> 1; Key.NumPad2 -> 2; Key.NumPad3 -> 3; Key.NumPad4 -> 4
-    Key.NumPad5 -> 5; Key.NumPad6 -> 6; Key.NumPad7 -> 7; Key.NumPad8 -> 8; Key.NumPad9 -> 9
-    else -> null
 }

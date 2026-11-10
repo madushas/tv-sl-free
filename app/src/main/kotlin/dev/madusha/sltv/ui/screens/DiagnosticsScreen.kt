@@ -29,24 +29,24 @@ import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.network.ApiCallRecord
 import dev.madusha.sltv.core.network.ApiConfig
 import dev.madusha.sltv.core.util.await
+import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.platform.PlatformProfile
 import dev.madusha.sltv.ui.appViewModel
+import java.io.IOException
+
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import okhttp3.Request
-import java.io.IOException
 
 data class HostProbe(val host: String, val reachable: Boolean, val ms: Long, val detail: String)
 
 class DiagnosticsViewModel(private val c: AppContainer) : ViewModel() {
     val calls: StateFlow<List<ApiCallRecord>> = c.diagnostics.records
         .map { it.values.sortedBy(ApiCallRecord::label) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateInUi(viewModelScope, emptyList())
 
     private val _probes = MutableStateFlow<List<HostProbe>>(emptyList())
     val probes: StateFlow<List<HostProbe>> = _probes.asStateFlow()

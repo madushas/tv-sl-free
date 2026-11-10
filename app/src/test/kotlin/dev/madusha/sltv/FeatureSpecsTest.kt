@@ -12,6 +12,9 @@ import dev.madusha.sltv.core.network.parse.EpgMapper
 import dev.madusha.sltv.core.network.parse.LiveLinkMapper
 import dev.madusha.sltv.core.network.parse.ShowInfoMapper
 import dev.madusha.sltv.core.security.Pbkdf2
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,8 +22,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
 
 class FeatureSpecsTest {
     private fun parse(s: String) = Json.parseToJsonElement(s)

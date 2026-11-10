@@ -18,13 +18,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
 
 class LoginViewModel(
     private val auth: AuthRepository,
@@ -103,9 +104,9 @@ class LoginViewModel(
  *  - "Sign in with a device ID instead" — the VERIFIED working flow: `login_type:"Mac"`
  *    with a 16-hex device uid already paired to the Dialog account (empty credentials).
  *
- * The device field pre-fills with the store's resolved device id — on builds seeded via
- * gradle.properties (DIALOGTV_DEVICE_ID) that's the registered uid, so sign-in is one
- * D-pad press. On unseeded installs it shows the random per-install id that the backend
+ * The device field pre-fills with the store's resolved device id — on locally seeded
+ * builds that's the registered uid, so sign-in is one D-pad press. On unseeded installs it
+ * shows the random per-install id that the backend
  * will reject until a real uid is entered.
  */
 @Composable

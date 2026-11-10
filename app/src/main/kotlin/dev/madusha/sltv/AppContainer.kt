@@ -7,31 +7,32 @@ import dev.madusha.sltv.core.auth.TokenStore
 import dev.madusha.sltv.core.data.ChannelRepository
 import dev.madusha.sltv.core.data.EpgRepository
 import dev.madusha.sltv.core.data.FavoritesRepository
-import dev.madusha.sltv.core.data.StorageManager
-import dev.madusha.sltv.core.parental.ParentalRepository
-import dev.madusha.sltv.core.network.CacheControlInterceptor
-import dev.madusha.sltv.core.network.ImmutableImageInterceptor
-import okhttp3.Cache
-import java.io.File
 import dev.madusha.sltv.core.data.HiddenRepository
+import dev.madusha.sltv.core.data.StorageManager
 import dev.madusha.sltv.core.db.AppDatabase
 import dev.madusha.sltv.core.network.ApiClient
 import dev.madusha.sltv.core.network.ApiConfig
 import dev.madusha.sltv.core.network.AuthInterceptor
+import dev.madusha.sltv.core.network.CacheControlInterceptor
 import dev.madusha.sltv.core.network.ConnectivityObserver
 import dev.madusha.sltv.core.network.DiagnosticsStore
-import dev.madusha.sltv.core.network.ResilientDns
 import dev.madusha.sltv.core.network.HostFailoverInterceptor
+import dev.madusha.sltv.core.network.ImmutableImageInterceptor
+import dev.madusha.sltv.core.network.ResilientDns
 import dev.madusha.sltv.core.network.TokenAuthenticator
 import dev.madusha.sltv.core.network.UserAgentInterceptor
+import dev.madusha.sltv.core.parental.ParentalRepository
 import dev.madusha.sltv.core.prefs.SettingsRepository
+import java.io.File
+import java.net.InetAddress
+import java.util.concurrent.TimeUnit
+
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
+import okhttp3.Cache
 import okhttp3.OkHttpClient
-import java.net.InetAddress
-import java.util.concurrent.TimeUnit
 
 /** Hand-rolled DI: everything lazy, one OkHttp connection pool shared by API, Coil and Media3. */
 class AppContainer(val app: Application) {

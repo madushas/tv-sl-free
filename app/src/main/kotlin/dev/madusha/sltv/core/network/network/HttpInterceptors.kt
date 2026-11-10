@@ -2,6 +2,11 @@ package dev.madusha.sltv.core.network
 
 import dev.madusha.sltv.core.auth.SessionManager
 import dev.madusha.sltv.core.auth.TokenStore
+import java.io.IOException
+import java.net.ConnectException
+import java.net.InetAddress
+import java.net.UnknownHostException
+
 import kotlinx.coroutines.runBlocking
 import okhttp3.Authenticator
 import okhttp3.Dns
@@ -10,10 +15,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.Route
-import java.io.IOException
-import java.net.InetAddress
-import java.net.ConnectException
-import java.net.UnknownHostException
 
 /** Reads the in-memory token snapshot — never blocks on disk. */
 class AuthInterceptor(private val tokens: TokenStore) : Interceptor {
@@ -93,7 +94,7 @@ class ResilientDns(private val pinned: Map<String, List<InetAddress>>) : Dns {
                         .build()
                 ).execute().use { resp ->
                     if (!resp.isSuccessful) return@use
-                    val body = resp.body?.string() ?: return@use
+                    val body = resp.body.string()
                     val addrs = regexA.findAll(body).mapNotNull { m ->
                         runCatching { InetAddress.getByName(m.groupValues[1]) }.getOrNull()
                     }.toList()

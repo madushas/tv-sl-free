@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Cache
 
+
 data class StorageUsage(val httpBytes: Long, val imageBytes: Long) {
     val totalBytes get() = httpBytes + imageBytes
 }

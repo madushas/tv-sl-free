@@ -17,11 +17,11 @@ import dev.madusha.sltv.core.player.DeviceTier
 import dev.madusha.sltv.core.player.PlayerController
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.core.util.catching
+import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.core.util.ticker
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -29,9 +29,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
 
 enum class Panel { None, Channels, Menu }
 
@@ -86,7 +86,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     val player: StateFlow<ExoPlayer?> = _player.asStateFlow()
 
     val channelList: StateFlow<List<Channel>?> = c.channels.channels
-    val airing = c.epg.airingNow().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+    val airing = c.epg.airingNow().stateInUi(viewModelScope, emptyMap())
 
     private var controller: PlayerController? = null
     private var current: Channel? = null
@@ -190,11 +190,14 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 // Only do work (and recompose) when something on screen shows the numbers.
                 if (!st.overlay && st.isLive) return@collect
                 val snap = controller?.snapshot() ?: return@collect
+                val behind = if (snap.liveOffsetMs > LIVE_EDGE_SLACK_MS) snap.liveOffsetMs - LIVE_EDGE_SLACK_MS else 0L
                 _state.update {
+                    // Live shows no clock, so don't change position every tick (that recomposed the banner twice a second).
+                    // Behind-live is bucketed to 5 s for the same reason.
                     it.copy(
-                        positionMs = snap.positionMs,
-                        durationMs = snap.durationMs,
-                        behindLiveMs = if (snap.liveOffsetMs > LIVE_EDGE_SLACK_MS) snap.liveOffsetMs - LIVE_EDGE_SLACK_MS else 0,
+                        positionMs = if (it.isLive) 0 else snap.positionMs,
+                        durationMs = if (it.isLive) 0 else snap.durationMs,
+                        behindLiveMs = behind / 5_000 * 5_000,
                         paused = !snap.playing && !it.loading,
                     )
                 }
@@ -403,7 +406,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         epgJob = viewModelScope.launch {
             launch {
                 delay(500)
-                val lineup = c.channels.channels.value.orEmpty().map { it.id }
+                val lineup = c.channels.lineupIds
                 c.epg.ensureOne(lineup, channel.id)
                 c.epg.ensureInfoSoon(listOf(channel.id), hoursAhead = 2) // description/rating/image for now + next
             }

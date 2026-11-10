@@ -1,7 +1,9 @@
 package dev.madusha.sltv.core.network
 
 import okhttp3.HttpUrl
+
 import okhttp3.HttpUrl.Companion.toHttpUrl
+
 
 object ApiConfig {
     /** Documented as interchangeable; HostFailoverInterceptor tries the next one on connect failure. */

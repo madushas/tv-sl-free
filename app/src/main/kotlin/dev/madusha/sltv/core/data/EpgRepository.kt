@@ -11,18 +11,20 @@ import dev.madusha.sltv.core.network.parse.EpgMapper
 import dev.madusha.sltv.core.network.parse.ShowInfoMapper
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.core.util.ticker
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Guide data, built for "never refetch what can't have changed" (FEATURE_SPECS §7):
@@ -53,6 +55,7 @@ class EpgRepository(private val api: ApiClient, private val db: AppDatabase) {
     fun airingNow(): Flow<Map<Long, NowInfo>> =
         ticker(60_000).flatMapLatest { now -> dao.airing(now) }
             .map { l -> l.associate { it.channelId to NowInfo(it.title, it.startMs, it.endMs) } }
+            .distinctUntilChanged() // most minute-ticks change nothing; don't wake the UI for them
 
     /** Searches the cached 3-day window. */
     suspend fun search(query: String): List<EpgEntry> =
@@ -97,7 +100,7 @@ class EpgRepository(private val api: ApiClient, private val db: AppDatabase) {
         val fresh = withContext(Dispatchers.Default) { EpgMapper.parse(body) }
         // Keep show/info enrichment already stored for rows that are still in the schedule.
         db.withTransaction {
-            val old = dao.window(ids, start, end).associateBy { it.channelId to it.startMs }
+            val old = dao.enriched(ids, start, end).associateBy { it.channelId to it.startMs } // not the whole window
             val merged = fresh.map { s ->
                 val o = old[s.channelId to s.startMs]
                 EpgEntity(

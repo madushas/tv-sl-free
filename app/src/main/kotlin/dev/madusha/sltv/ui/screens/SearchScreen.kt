@@ -23,19 +23,18 @@ import androidx.tv.material3.Text
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.ChannelRepository
 import dev.madusha.sltv.core.data.EpgRepository
+import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.TvTextField
+import dev.madusha.sltv.ui.util.dayTime
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.combine
+
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.SharingStarted
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 data class ProgramHit(val channel: Channel, val title: String, val startMs: Long)
 data class SearchResults(val channels: List<Channel> = emptyList(), val programs: List<ProgramHit> = emptyList())
@@ -56,7 +55,7 @@ class SearchViewModel(private val channels: ChannelRepository, private val epg: 
                 SearchResults(byName, programs)
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchResults())
+        .stateInUi(viewModelScope, SearchResults())
 }
 
 @Composable
@@ -92,12 +91,9 @@ fun SearchScreen(onChannelSelected: (Channel) -> Unit) {
                     selected = false,
                     onClick = { onChannelSelected(hit.channel) },
                     headlineContent = { Text(hit.title) },
-                    supportingContent = { Text("${hit.channel.name} · ${clock(hit.startMs)}") },
+                    supportingContent = { Text("${hit.channel.name} · ${dayTime(hit.startMs)}") },
                 )
             }
         }
     }
 }
-
-private val clockFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE HH:mm")
-private fun clock(ms: Long): String = clockFormat.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))

@@ -9,9 +9,10 @@ import dev.madusha.sltv.core.network.dto.DeviceMetadata
 import dev.madusha.sltv.core.network.dto.LoginEnvelope
 import dev.madusha.sltv.core.network.dto.LoginRequest
 import dev.madusha.sltv.core.network.dto.RefreshRequest
-import kotlinx.serialization.json.Json
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
+
+import kotlinx.serialization.json.Json
 
 sealed interface AuthResult {
     data object Success : AuthResult

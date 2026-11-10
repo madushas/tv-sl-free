@@ -20,7 +20,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +32,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+
 import kotlinx.serialization.json.contentOrNull
+
 
 /**
  * Room is the single source of truth. The network only ever writes to Room, and every screen
@@ -57,19 +58,27 @@ class ChannelRepository(
     /** Entitled, not locally hidden, in lineup order. null = Room hasn't answered yet. */
     val channels: StateFlow<List<Channel>?> = _channels.asStateFlow()
 
+    private val _hidden = MutableStateFlow<List<Channel>>(emptyList())
+
     /** Locally hidden channels, for the "manage hidden" screen. */
-    val hiddenChannels: Flow<List<Channel>> =
-        combine(dao.observeAll(), db.hiddenDao().observeIds()) { all, hidden ->
-            val h = hidden.toSet()
-            all.filter { it.id in h }.map { it.toDomain() }
-        }
+    val hiddenChannels: StateFlow<List<Channel>> = _hidden.asStateFlow()
+
+    /** Ids of [channels] in lineup order — cached so zapping/EPG paths never rebuild the list. */
+    @Volatile var lineupIds: List<Long> = emptyList()
+        private set
 
     init {
+        // ONE Room observer for both views of the table (was two identical combine() collectors).
         scope.launch {
             combine(dao.observeAll(), db.hiddenDao().observeIds()) { all, hidden ->
                 val h = hidden.toSet()
-                all.filter { it.isEntitled && it.id !in h }.map { it.toDomain() }
-            }.collect { _channels.value = it }
+                val (hid, vis) = all.partition { it.id in h }
+                vis.filter { it.isEntitled }.map { it.toDomain() } to hid.map { it.toDomain() }
+            }.collect { (visible, hiddenList) ->
+                lineupIds = visible.map { it.id }
+                _hidden.value = hiddenList
+                _channels.value = visible
+            }
         }
     }
 
@@ -121,7 +130,7 @@ class ChannelRepository(
     suspend fun refreshIfStale(maxAgeMs: Long = LINEUP_TTL_MS): Result<Int>? {
         val last = settings.current().channelsRefreshedAt
         // Self-heal: rows written before the images-accessKey fix carry URLs that 404.
-        val needsHeal = _channels.value.orEmpty().any { it.logoUrl != null && it.logoUrl?.contains("accessKey=") != true }
+        val needsHeal = _channels.value.orEmpty().any { it.logoUrl != null && !it.logoUrl.contains("accessKey=") }
         val noCatchupMeta = _channels.value.orEmpty().let { l -> l.isNotEmpty() && l.none { it.tsHours > 0 } && last < SCHEMA_V4_MARK }
         val stale = needsHeal || noCatchupMeta || _channels.value.isNullOrEmpty() || System.currentTimeMillis() - last > maxAgeMs
         return if (stale) refresh() else null
@@ -164,11 +173,13 @@ class ChannelRepository(
 
     /** Fire-and-forget: warm the links of the channels the user is most likely to zap to next. */
     suspend fun prefetch(channels: List<Channel>) {
-        for (ch in channels) {
-            val fresh = linkLock.withLock { linkCache[ch.uid]?.let { System.currentTimeMillis() - it.at < LINK_TTL_MS } == true }
-            if (fresh) continue
-            catching { fetchSingle(ch) }.onSuccess { link ->
-                linkLock.withLock { linkCache[ch.uid] = CachedLink(System.currentTimeMillis(), link, "OK") }
+        coroutineScope {
+            for (ch in channels) launch { // neighbours are independent: fetch them in parallel
+                val fresh = linkLock.withLock { linkCache[ch.uid]?.let { System.currentTimeMillis() - it.at < LINK_TTL_MS } == true }
+                if (fresh) return@launch
+                catching { fetchSingle(ch) }.onSuccess { link ->
+                    linkLock.withLock { linkCache[ch.uid] = CachedLink(System.currentTimeMillis(), link, "OK") }
+                }
             }
         }
     }

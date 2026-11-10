@@ -20,6 +20,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.madusha.sltv.ui.theme.AppColors
 
+
 @Composable
 fun ScreenHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null, trailing: @Composable (() -> Unit)? = null) {
     Row(

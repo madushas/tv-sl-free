@@ -2,6 +2,7 @@ package dev.madusha.sltv.core.network
 
 import dev.madusha.sltv.core.network.ApiConfig.OPERATOR
 
+
 /**
  * Every endpoint the app calls, in one place (and one test asserts the list: e.g. no `favorites*`,
  * no server PIN endpoints — favourites and parental control are local by design).

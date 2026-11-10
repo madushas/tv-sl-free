@@ -3,6 +3,7 @@ package dev.madusha.sltv.core.network.dto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+
 /** Login request — field names confirmed from observed traffic. Needs Json.encodeDefaults = true.
  *  For device ("Mac") sign-in, username/password are sent as EMPTY strings (verified live). */
 @Serializable
@@ -44,15 +45,6 @@ data class LoginData(
 data class RefreshRequest(@SerialName("refresh_token") val refreshToken: String)
 
 // Plain (non-serializable) results of the tolerant mappers.
-data class ChannelDto(
-    val id: Long,
-    val name: String,
-    val logoUrl: String?,
-    val number: Int?,
-    val purchased: Boolean,
-    val parentalHidden: Boolean,
-)
-
 data class EpgShowDto(
     val channelId: Long,
     val title: String,

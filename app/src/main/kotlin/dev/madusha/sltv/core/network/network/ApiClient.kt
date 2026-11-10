@@ -1,7 +1,10 @@
 package dev.madusha.sltv.core.network
 
 import android.os.SystemClock
+import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.util.await
+import java.io.IOException
+
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -10,17 +13,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
-import dev.madusha.sltv.BuildConfig
+import kotlinx.serialization.json.decodeFromStream
 import okhttp3.CacheControl
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
 
 class ApiException(val code: Int, message: String) : IOException(message)
 
@@ -68,13 +72,25 @@ class ApiClient(
         try {
             client.newCall(request).await().use { response ->
                 val ms = SystemClock.elapsedRealtime() - start
-                val text = response.body.string()
+                val body = response.body // non-null in OkHttp 5
                 if (!response.isSuccessful) {
                     if (BuildConfig.DEBUG) android.util.Log.w("StreamHttp", "API ${request.method} ${request.url.encodedPath} -> ${response.code} (${ms}ms)")
                     diagnostics.recordFailure(label, request.method, request.url, response.code, ms, "HTTP ${response.code}")
                     throw ApiException(response.code, "HTTP ${response.code}")
                 }
-                val element = if (text.isBlank()) JsonNull else json.parseToJsonElement(text)
+                // Decode straight from the byte stream: a 600 KB EPG page no longer exists as byte[] + String + tree at once.
+                val source = body.source()
+                @OptIn(ExperimentalSerializationApi::class)
+                val element: JsonElement = if (source.exhausted()) {
+                    JsonNull // 204 / empty 2xx: "no data"
+                } else {
+                    try {
+                        json.decodeFromStream(JsonElement.serializer(), source.inputStream())
+                    } catch (e: SerializationException) {
+                        diagnostics.recordFailure(label, request.method, request.url, response.code, ms, "Malformed JSON")
+                        throw IOException("Malformed JSON in the response from ${request.url.host}", e)
+                    }
+                }
                 val via = when { response.networkResponse == null -> "cache"; response.cacheResponse != null -> "304"; else -> "net" }
                 diagnostics.record(label, request.method, request.url, response.code, ms, element, via)
                 element

@@ -2,9 +2,9 @@ package dev.madusha.sltv.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -32,6 +32,7 @@ import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.NowInfo
+import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.ChannelActionsDialog
 import dev.madusha.sltv.ui.components.ChannelCard
@@ -43,15 +44,16 @@ import dev.madusha.sltv.ui.theme.Dimens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.combine
+
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
 
 enum class LiveFilter { All, Favorites }
 
@@ -63,12 +65,11 @@ data class LiveState(
     val now: Map<Long, NowInfo> = emptyMap(),
     val lockedIds: Set<Long> = emptySet(),
     val hasPin: Boolean = false,
+    val favoriteIds: Set<Long> = emptySet(),
     val filter: LiveFilter = LiveFilter.All,
     val error: String? = null,
     val toast: String? = null,
-) {
-    val favoriteIds: Set<Long> get() = favorites.mapTo(HashSet()) { it.id }
-}
+)
 
 private data class Base(
     val channels: List<Channel>?,
@@ -97,6 +98,7 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         LiveState(
             channels = b.channels,
             favorites = b.favoriteOrder.mapNotNull { byId[it] }, // hidden/removed channels drop out automatically
+            favoriteIds = b.favoriteOrder.toHashSet(),
             lastChannel = b.lastId?.let { byId[it] },
             now = b.now,
             lockedIds = b.parental.lockedChannelIds,
@@ -105,7 +107,7 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
             error = u.error,
             toast = u.toast,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LiveState())
+    }.stateInUi(viewModelScope, LiveState())
 
     init {
         refresh(force = false)
@@ -163,7 +165,7 @@ fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit)
     var options by remember { mutableStateOf<Channel?>(null) }
     val nowMs by produceState(System.currentTimeMillis()) {
         while (true) {
-            delay(30_000)
+            delay(60_000)
             value = System.currentTimeMillis()
         }
     }

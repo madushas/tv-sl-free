@@ -1,5 +1,6 @@
 package dev.madusha.sltv.ui.screens
 
+import android.view.KeyEvent as AKey
 import androidx.annotation.OptIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
@@ -37,7 +37,6 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
@@ -73,9 +72,10 @@ import dev.madusha.sltv.ui.components.SettingsRow
 import dev.madusha.sltv.ui.components.ThinProgress
 import dev.madusha.sltv.ui.components.ToastBubble
 import dev.madusha.sltv.ui.theme.AppColors
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import dev.madusha.sltv.ui.util.clock
+import dev.madusha.sltv.ui.util.dayTime
+import dev.madusha.sltv.ui.util.fmtDuration
+
 
 /*
  * Remote map (Google TV remotes lack CH+/-, INFO, MENU, so everything is reachable by D-pad):
@@ -113,7 +113,7 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
             .focusRequester(rootFocus)
             .focusable()
             .onKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) false else handleKey(e.key, vm, state)
+                if (e.type != KeyEventType.KeyDown) false else handleKey(e.key.keyCode.toInt(), vm, state)
             },
     ) {
         AndroidView(
@@ -178,39 +178,37 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
     }
 }
 
-private fun handleKey(key: Key, vm: PlayerViewModel, s: PlayerState): Boolean {
+private fun handleKey(code: Int, vm: PlayerViewModel, s: PlayerState): Boolean {
     if (s.gate != null) return false // the PIN pad owns the keys
     val panelOpen = s.panel != Panel.None
-    if (!panelOpen) digitOf(key)?.let { vm.digit(it); return true }
-    when (key) {
-        Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { vm.onSelect(); return true }
-        Key.MediaRewind -> { vm.seekBy(-30_000); return true }
-        Key.MediaFastForward -> { vm.seekBy(30_000); return true }
-        Key.ChannelUp -> { vm.zap(+1); return true }
-        Key.ChannelDown -> { vm.zap(-1); return true }
-        Key.LastChannel -> { vm.toggleLast(); return true }
-        Key.Info -> { vm.toggleExpanded(); return true }
-        Key.Menu, Key.Settings -> { vm.openMenu(); return true }
-        Key.Guide -> { vm.openChannels(); return true }
+    if (!panelOpen) digitOf(code)?.let { vm.digit(it); return true }
+    when (code) {
+        AKey.KEYCODE_MEDIA_PLAY_PAUSE, AKey.KEYCODE_MEDIA_PLAY, AKey.KEYCODE_MEDIA_PAUSE -> { vm.onSelect(); return true }
+        AKey.KEYCODE_MEDIA_REWIND -> { vm.seekBy(-30_000); return true }
+        AKey.KEYCODE_MEDIA_FAST_FORWARD -> { vm.seekBy(30_000); return true }
+        AKey.KEYCODE_CHANNEL_UP -> { vm.zap(+1); return true }
+        AKey.KEYCODE_CHANNEL_DOWN -> { vm.zap(-1); return true }
+        AKey.KEYCODE_LAST_CHANNEL -> { vm.toggleLast(); return true }
+        AKey.KEYCODE_INFO -> { vm.toggleExpanded(); return true }
+        AKey.KEYCODE_MENU, AKey.KEYCODE_SETTINGS -> { vm.openMenu(); return true }
+        AKey.KEYCODE_GUIDE -> { vm.openChannels(); return true }
     }
     if (panelOpen) return false // D-pad belongs to the open panel
     val live = s.isLive
-    when (key) {
-        Key.DirectionUp -> if (live) vm.zap(+1) else vm.openMenu()
-        Key.DirectionDown -> if (live) vm.zap(-1) else vm.openChannels()
-        Key.DirectionLeft -> if (live) vm.openChannels() else vm.seekBy(-10_000)
-        Key.DirectionRight -> if (live) vm.openMenu() else vm.seekBy(10_000)
-        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> vm.onSelect()
+    when (code) {
+        AKey.KEYCODE_DPAD_UP -> if (live) vm.zap(+1) else vm.openMenu()
+        AKey.KEYCODE_DPAD_DOWN -> if (live) vm.zap(-1) else vm.openChannels()
+        AKey.KEYCODE_DPAD_LEFT -> if (live) vm.openChannels() else vm.seekBy(-10_000)
+        AKey.KEYCODE_DPAD_RIGHT -> if (live) vm.openMenu() else vm.seekBy(10_000)
+        AKey.KEYCODE_DPAD_CENTER, AKey.KEYCODE_ENTER, AKey.KEYCODE_NUMPAD_ENTER -> vm.onSelect()
         else -> return false
     }
     return true
 }
 
-private fun digitOf(key: Key): Int? = when (key) {
-    Key.Zero -> 0; Key.One -> 1; Key.Two -> 2; Key.Three -> 3; Key.Four -> 4
-    Key.Five -> 5; Key.Six -> 6; Key.Seven -> 7; Key.Eight -> 8; Key.Nine -> 9
-    Key.NumPad0 -> 0; Key.NumPad1 -> 1; Key.NumPad2 -> 2; Key.NumPad3 -> 3; Key.NumPad4 -> 4
-    Key.NumPad5 -> 5; Key.NumPad6 -> 6; Key.NumPad7 -> 7; Key.NumPad8 -> 8; Key.NumPad9 -> 9
+private fun digitOf(code: Int): Int? = when (code) {
+    in AKey.KEYCODE_0..AKey.KEYCODE_9 -> code - AKey.KEYCODE_0
+    in AKey.KEYCODE_NUMPAD_0..AKey.KEYCODE_NUMPAD_9 -> code - AKey.KEYCODE_NUMPAD_0
     else -> null
 }
 
@@ -235,7 +233,7 @@ private fun PlayerBanner(s: PlayerState) {
                 color = Color.White,
             )
             when (val m = s.mode) {
-                PlayMode.Live -> if (s.behindLiveMs > 0) Badge("−${fmt(s.behindLiveMs)} behind live", AppColors.Warn) else Badge("LIVE")
+                PlayMode.Live -> if (s.behindLiveMs > 0) Badge("−${fmtDuration(s.behindLiveMs)} behind live", AppColors.Warn) else Badge("LIVE")
                 is PlayMode.CatchUp -> Badge("CATCH-UP · ${dayTime(m.entry.startMs)}", AppColors.Warn)
             }
             if (s.paused) Badge("PAUSED", Color.White)
@@ -253,7 +251,7 @@ private fun PlayerBanner(s: PlayerState) {
                 ThinProgress(now.progress(t))
             } else {
                 ThinProgress(if (s.durationMs > 0) s.positionMs.toFloat() / s.durationMs else 0f)
-                Text("${fmt(s.positionMs)} / ${fmt(s.durationMs)}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                Text("${fmtDuration(s.positionMs)} / ${fmtDuration(s.durationMs)}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
             if (s.expanded) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 6.dp)) {
@@ -375,19 +373,4 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
 @Composable
 private fun Header(text: String) {
     Text(text, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-}
-
-// ---- formatting ------------------------------------------------------------------------------
-
-private val clockFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-private val dayFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE HH:mm")
-private fun clock(ms: Long): String = clockFormat.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
-private fun dayTime(ms: Long): String = dayFormat.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
-
-private fun fmt(ms: Long): String {
-    val total = ms / 1000
-    val h = total / 3600
-    val m = (total % 3600) / 60
-    val sec = total % 60
-    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }

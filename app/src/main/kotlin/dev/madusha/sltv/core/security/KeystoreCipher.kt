@@ -9,6 +9,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+
 /**
  * AES-256-GCM using a non-exportable AndroidKeyStore key (API 23+).
  * Output format: Base64(iv[12] || ciphertext || tag). No extra dependency.

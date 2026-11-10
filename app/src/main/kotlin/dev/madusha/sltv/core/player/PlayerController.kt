@@ -24,11 +24,11 @@ import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.data.LiveLink
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.platform.PlatformProfile
-import okhttp3.OkHttpClient
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 import java.util.Locale
 
 data class AudioOption(val label: String, val selected: Boolean, val group: TrackGroup, val index: Int)
