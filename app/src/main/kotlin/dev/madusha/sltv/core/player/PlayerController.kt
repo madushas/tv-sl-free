@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.session.MediaSession
 import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.data.LiveLink
@@ -34,7 +35,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
-data class AudioOption(val label: String, val selected: Boolean, val group: TrackGroup, val index: Int)
+data class AudioOption(
+    val label: String,
+    val selected: Boolean,
+    val group: TrackGroup,
+    val index: Int,
+    val language: String? = null,
+)
 
 @OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceTier) {
@@ -48,6 +55,10 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
     private val maxHeightCap = if (tier == DeviceTier.LOW) minOf(720, PlatformProfile.MAX_VIDEO_HEIGHT) else PlatformProfile.MAX_VIDEO_HEIGHT
 
     private val userAgent = "FreeTV/${BuildConfig.VERSION_NAME}"
+    private val bitratePrefs = appContext.getSharedPreferences("player", Context.MODE_PRIVATE)
+    private val bandwidthMeter = DefaultBandwidthMeter.Builder(context).apply {
+        bitratePrefs.getLong("bitrate", 0L).takeIf { it > 0 }?.let { setInitialBitrateEstimate(it) }
+    }.build()
 
     private companion object {
         const val STALL_TIMEOUT_MS = 20_000L
@@ -120,6 +131,7 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
             .build()
 
         ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+            .setBandwidthMeter(bandwidthMeter)
             .setLoadControl(loadControl)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
@@ -197,6 +209,12 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
             .build()
     }
 
+    fun preferAudio(language: String?) {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(language)
+            .build()
+    }
+
     fun selectAudio(option: AudioOption) {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setOverrideForType(TrackSelectionOverride(option.group, option.index))
@@ -265,6 +283,9 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
     fun release() {
         stopWatchdog()
         watchdogScope.cancel()
+        bandwidthMeter.bitrateEstimate.takeIf { it > 0 }?.let {
+            bitratePrefs.edit().putLong("bitrate", it * 4 / 5).apply()
+        }
         mediaSession.release()
         player.removeListener(listener)
         player.release()
@@ -277,7 +298,7 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
                 val label = f.label
                     ?: f.language?.let { Locale.forLanguageTag(it).displayLanguage.takeIf { l -> l.isNotBlank() } }
                     ?: "Audio ${size + 1}"
-                add(AudioOption(label, g.isTrackSelected(i), g.mediaTrackGroup, i))
+                add(AudioOption(label, g.isTrackSelected(i), g.mediaTrackGroup, i, f.language))
             }
         }
     }

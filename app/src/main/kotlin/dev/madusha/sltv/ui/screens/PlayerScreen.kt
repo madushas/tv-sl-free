@@ -106,6 +106,7 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
         if (state.panel == Panel.None && state.gate == null) runCatching { rootFocus.requestFocus() }
     }
     BackHandler { if (!vm.onBack()) onExit() }
+    LaunchedEffect(state.sleepFired) { if (state.sleepFired) onExit() }
 
     Box(
         Modifier
@@ -363,6 +364,7 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
         add(MenuItem.Action("Rewind 30 s", { vm.seekBy(-30_000) }))
         add(MenuItem.Action("Forward 30 s", { vm.seekBy(30_000) }))
         add(MenuItem.Action("Speed", vm::cycleSpeed, value = "${s.playbackSpeed}x"))
+        add(MenuItem.Action("Sleep timer", vm::cycleSleepTimer, value = if (s.sleepMinutes == 0) "Off" else "${s.sleepMinutes} min", supporting = "Stops playback and closes the player"))
         if (ch != null) add(MenuItem.Action(if (fav) "Remove from favourites" else "Add to favourites", { vm.toggleFavorite(ch) }))
         add(MenuItem.Section("Video quality"))
         StreamQuality.entries.forEach { q ->

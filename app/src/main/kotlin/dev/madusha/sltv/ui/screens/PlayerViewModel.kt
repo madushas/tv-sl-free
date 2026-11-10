@@ -13,8 +13,11 @@ import dev.madusha.sltv.core.parental.BlockReason
 import dev.madusha.sltv.core.parental.ParentalState
 import dev.madusha.sltv.core.parental.VerifyResult
 import dev.madusha.sltv.core.player.AudioOption
+import dev.madusha.sltv.core.player.AudioLanguagePrefs
 import dev.madusha.sltv.core.player.DeviceTier
+import dev.madusha.sltv.core.player.NumberEntry
 import dev.madusha.sltv.core.player.PlayerController
+import dev.madusha.sltv.core.player.RetryPolicy
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.core.util.stateInUi
@@ -68,6 +71,8 @@ data class PlayerState(
     val pinBusy: Boolean = false,
     val favoriteIds: Set<Long> = emptySet(),
     val favoritesOnly: Boolean = false,
+    val sleepMinutes: Int = 0,
+    val sleepFired: Boolean = false,
 ) {
     val isLive get() = mode is PlayMode.Live
     val canWatchFromStart get() = isLive && channel?.timeshiftable == true && now?.showId != null
@@ -99,6 +104,8 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private var progressJob: Job? = null
     private var heartbeatJob: Job? = null
     private var zapStartedAtMs = 0L
+    private var sleepJob: Job? = null
+    private val audioPrefs = AudioLanguagePrefs(c.app)
     private var playbackRetries = 0
     private var quality = StreamQuality.AUTO
     private var playbackSpeed = 1f
@@ -156,6 +163,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     /** Leaving the player screen entirely — also re-locks every PIN-unlocked channel (§6). */
     fun leave() {
+        sleepJob?.cancel()
         releasePlayer()
         c.parental.relockAll()
         current = null
@@ -271,11 +279,12 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     private suspend fun playWithRetry(channel: Channel) {
         var lastError: Throwable? = null
-        repeat(LINK_ATTEMPTS) { attempt ->
+        repeat(RetryPolicy.LINK_ATTEMPTS) { attempt ->
             val link = catching { c.channels.liveLink(channel, allowCached = attempt == 0 && playbackRetries == 0) }
             if (link.isSuccess) {
                 val l = link.getOrThrow()
                 controller?.nowPlayingTitle = channel.name
+                controller?.preferAudio(audioPrefs.get(channel.id))
                 controller?.armWatchdog()
                 controller?.play(l, quality)
                 startHeartbeat(l.limitToken)
@@ -287,7 +296,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 fail(err.message)
                 return
             }
-            delay(800L * (attempt + 1))
+            delay(RetryPolicy.linkBackoffMs(attempt))
         }
         fail("Couldn't start this channel (${lastError?.message ?: "unknown error"}).")
     }
@@ -404,14 +413,14 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             return
         }
         // Expired pre-signed URL, licence hiccup, network blip: fetch a FRESH link and re-prepare.
-        if (++playbackRetries > MAX_PLAYBACK_RETRIES) {
+        if (RetryPolicy.exhausted(++playbackRetries)) {
             _state.update { it.copy(loading = false, error = describe(e)) }
             return
         }
         _state.update { it.copy(loading = true) }
         tuneJob?.cancel()
         tuneJob = viewModelScope.launch {
-            delay(700L * playbackRetries)
+            delay(RetryPolicy.playbackBackoffMs(playbackRetries))
             val mode = _state.value.mode
             if (mode is PlayMode.CatchUp) {
                 val link = catching { c.channels.catchupLink(channel, mode.entry.showId ?: return@launch) }
@@ -472,12 +481,12 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     // ---- number entry ------------------------------------------------------------------------
 
     fun digit(d: Int) {
-        val entry = ((_state.value.numberEntry ?: "") + d).takeLast(4)
+        val entry = NumberEntry.append(_state.value.numberEntry, d)
         _state.update { it.copy(numberEntry = entry, overlay = true) }
         numberJob?.cancel()
         numberJob = viewModelScope.launch {
             delay(NUMBER_COMMIT_MS)
-            val target = entry.toIntOrNull()?.let { c.channels.byNumber(it) }
+            val target = NumberEntry.toChannelNumber(entry)?.let { c.channels.byNumber(it) }
             _state.update { it.copy(numberEntry = null) }
             if (target != null) tune(target) else notice("No channel $entry")
         }
@@ -547,6 +556,29 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     fun selectAudio(option: AudioOption) {
         controller?.selectAudio(option)
+        val id = current?.id
+        val lang = option.language
+        if (id != null && lang != null) audioPrefs.set(id, lang)
+    }
+
+    /** Cycles Off -> 30 -> 60 -> 90 minutes and closes the player when it expires. */
+    fun cycleSleepTimer() {
+        val next = when (_state.value.sleepMinutes) {
+            0 -> 30
+            30 -> 60
+            60 -> 90
+            else -> 0
+        }
+        sleepJob?.cancel()
+        _state.update { it.copy(sleepMinutes = next, sleepFired = false) }
+        if (next > 0) {
+            sleepJob = viewModelScope.launch {
+                delay(next * 60_000L)
+                controller?.stopPlayback()
+                _state.update { it.copy(sleepFired = true) }
+            }
+        }
+        notice(if (next == 0) "Sleep timer off" else "Sleep timer: $next min")
     }
 
     /** Cycle playback speed: 1x → 1.5x → 2x → 4x → 0.5x → 1x. */
@@ -593,8 +625,6 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         const val ZAP_DEBOUNCE_MS = 150L
         const val NUMBER_COMMIT_MS = 1_500L
         const val OVERLAY_MS = 4_500L
-        const val LINK_ATTEMPTS = 3
-        const val MAX_PLAYBACK_RETRIES = 3
         const val LIVE_EDGE_SLACK_MS = 20_000L
         const val HEARTBEAT_MS = 60_000L
     }
