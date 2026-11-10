@@ -51,7 +51,6 @@ import dev.madusha.sltv.ui.nav.Tab
 import dev.madusha.sltv.ui.theme.Dimens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.delay
 
 import kotlinx.coroutines.launch
 

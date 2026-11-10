@@ -11,7 +11,7 @@ entitlements, DRM, or app-integrity protections.
 
 ## Current status
 
-- **Version:** `0.3.1` (`versionCode 4`)
+- **Version:** `0.3.2` (`versionCode 5`)
 - **Current engine:** Dialog Play / UniqTV
 - **Platforms:** Android TV 7+ (`universal`) and Android TV 12+ (`modern`)
 - **Playback:** Media3 ExoPlayer with DASH/Widevine for the current engine
