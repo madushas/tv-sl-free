@@ -69,4 +69,16 @@ class ParsingTest {
         assertEquals(3L, l.neighborOf(1, -1)?.id)
         assertEquals(1L, l.neighborOf(null, +1)?.id)
     }
+
+    @Test fun time_offsetWithoutColon_andSpaceSeparator() {
+        assertEquals(TimeParser.parse("2026-11-01T10:00:00Z"), TimeParser.parse("2026-11-01 15:30:00+0530"))
+        assertNull(TimeParser.parse("12345")) // an id, not a timestamp
+    }
+
+    @Test fun epg_unknownKeyNames_stillRecognised() {
+        val root = parse("""{"data":{"7":[{"programme_title":"Late News","starts_at":"2026-11-01 15:30:00+0530","stop_time":"2026-11-01T11:00:00Z"}]}}""")
+        val show = EpgMapper.parse(root).single()
+        assertEquals(7L, show.channelId)
+        assertEquals("Late News", show.title)
+    }
 }

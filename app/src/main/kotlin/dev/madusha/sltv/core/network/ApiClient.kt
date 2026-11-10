@@ -4,7 +4,6 @@ import android.os.SystemClock
 import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.util.await
 import java.io.IOException
-
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -61,10 +60,10 @@ class ApiClient(
         return call.await()
     }
 
-    suspend fun post(label: String, path: String, body: JsonElement): JsonElement {
+    suspend fun post(label: String, path: String, body: JsonElement, bearer: String? = null): JsonElement {
         val url = base.newBuilder().addPathSegments(path).build()
         val payload = json.encodeToString(JsonElement.serializer(), body).toRequestBody(JSON)
-        return execute(label, Request.Builder().url(url).post(payload).build())
+        return execute(label, Request.Builder().url(url).post(payload).apply { bearer?.let { header("Authorization", "Bearer $it") } }.build())
     }
 
     private suspend fun execute(label: String, request: Request): JsonElement = withContext(Dispatchers.IO) {

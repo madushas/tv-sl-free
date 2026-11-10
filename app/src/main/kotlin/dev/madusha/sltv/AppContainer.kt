@@ -4,6 +4,7 @@ import android.app.Application
 import dev.madusha.sltv.core.auth.AuthRepository
 import dev.madusha.sltv.core.auth.SessionManager
 import dev.madusha.sltv.core.auth.TokenStore
+import dev.madusha.sltv.core.data.AccountRepository
 import dev.madusha.sltv.core.data.ChannelRepository
 import dev.madusha.sltv.core.data.EpgRepository
 import dev.madusha.sltv.core.data.FavoritesRepository
@@ -26,7 +27,6 @@ import dev.madusha.sltv.core.prefs.SettingsRepository
 import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
-
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -110,9 +110,10 @@ class AppContainer(val app: Application) {
     }
 
     val channels by lazy { ChannelRepository(api, tokenStore, database, settings, appScope) }
-    val epg by lazy { EpgRepository(api, database) }
+    val epg by lazy { EpgRepository(api, database, diagnostics) }
     val favorites by lazy { FavoritesRepository(database.favoriteDao()) }
     val hidden by lazy { HiddenRepository(database.hiddenDao()) }
+    val account by lazy { AccountRepository(api, tokenStore) }
     val parental by lazy { ParentalRepository(database, api, settings) }
     val storage by lazy { StorageManager(app, httpCache, database, settings) }
 }

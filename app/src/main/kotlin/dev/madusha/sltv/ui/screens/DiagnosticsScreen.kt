@@ -33,7 +33,6 @@ import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.platform.PlatformProfile
 import dev.madusha.sltv.ui.appViewModel
 import java.io.IOException
-
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

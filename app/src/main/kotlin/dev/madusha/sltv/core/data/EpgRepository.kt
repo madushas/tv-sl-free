@@ -6,19 +6,24 @@ import androidx.room.withTransaction
 import dev.madusha.sltv.core.db.AppDatabase
 import dev.madusha.sltv.core.db.EpgEntity
 import dev.madusha.sltv.core.network.ApiClient
+import dev.madusha.sltv.core.network.ApiException
+import dev.madusha.sltv.core.network.DiagnosticsStore
 import dev.madusha.sltv.core.network.ApiPaths
 import dev.madusha.sltv.core.network.parse.EpgMapper
 import dev.madusha.sltv.core.network.parse.ShowInfoMapper
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.core.util.ticker
+import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
-
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -33,10 +38,34 @@ import kotlinx.coroutines.withContext
  *  - per-channel TTL ≈ 24 h, persisted: a channel is fresh while Room already reaches ≥ now+54 h
  *  - rows older than 96 h are pruned; shows/info is stored once per show id and never refetched
  */
-class EpgRepository(private val api: ApiClient, private val db: AppDatabase) {
+class EpgRepository(
+    private val api: ApiClient,
+    private val db: AppDatabase,
+    private val diagnostics: DiagnosticsStore,
+) {
     private val dao = db.epgDao()
     private val gate = Semaphore(2)
     private val attempted = ConcurrentHashMap<Int, Long>() // chunk index -> last attempt (failure back-off)
+
+    private val _lastError = MutableStateFlow<String?>(null)
+
+    /** Why the last guide fetch failed (null = fine). Shown by the Guide instead of an empty grid with no explanation. */
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    /**
+     * Request shapes, widest first. If the server answers 4xx (range too wide / too many ids for this endpoint)
+     * we step down and remember what worked for the rest of the session.
+     */
+    private data class Tier(val backH: Long, val aheadH: Long, val perRequest: Int, val snapMs: Long)
+
+    private val tiers = listOf(
+        Tier(PAST_H, AHEAD_H + 6, 25, SNAP), // −24 h … +78 h, snapped to 6 h so URLs repeat (HTTP-cache friendly)
+        Tier(2, 26, 25, H),
+        Tier(2, 10, 8, H),
+        Tier(1, 6, 4, H),
+    )
+
+    @Volatile private var tierIdx = 0
 
     /** The grid window every call uses (also what the Guide draws). */
     fun gridWindow(now: Long = System.currentTimeMillis()): Pair<Long, Long> {
@@ -75,6 +104,15 @@ class EpgRepository(private val api: ApiClient, private val db: AppDatabase) {
             chunks.map { ci -> async { gate.withPermit { fetchChunk(lineup, ci, now, force) } } }.awaitAll()
         }
         dao.prune(now - PRUNE_H * H)
+    }.also { r ->
+        r.onSuccess { _lastError.value = null }
+        r.onFailure { _lastError.value = describe(it) }
+    }
+
+    private fun describe(e: Throwable): String = when (e) {
+        is ApiException -> "the server answered HTTP ${e.code}"
+        is IOException -> "network error (${e.javaClass.simpleName})"
+        else -> e.message ?: e.javaClass.simpleName
     }
 
     private suspend fun fetchChunk(lineup: List<Long>, chunk: Int, now: Long, force: Boolean) {
@@ -85,36 +123,60 @@ class EpgRepository(private val api: ApiClient, private val db: AppDatabase) {
             if (now - (attempted[chunk] ?: 0L) < RETRY_MS) return
         }
         attempted[chunk] = now
-        val (start, end) = gridWindow(now)
-        val body = api.get(
-            label = "epg",
-            path = ApiPaths.EPG_GRID,
-            query = mapOf(
-                "start_date" to Instant.ofEpochMilli(start).toString(),
-                "end_date" to Instant.ofEpochMilli(end).toString(),
-                "channels" to ids.sorted().joinToString(","),
-                "translation" to "en",
-            ),
-            forceRefresh = force,
-        )
-        val fresh = withContext(Dispatchers.Default) { EpgMapper.parse(body) }
-        // Keep show/info enrichment already stored for rows that are still in the schedule.
-        db.withTransaction {
-            val old = dao.enriched(ids, start, end).associateBy { it.channelId to it.startMs } // not the whole window
-            val merged = fresh.map { s ->
-                val o = old[s.channelId to s.startMs]
-                EpgEntity(
-                    channelId = s.channelId, startMs = s.startMs, endMs = s.endMs, title = s.title,
-                    description = if (o?.infoLoaded == true) o.description else s.description,
-                    showId = s.showId ?: o?.showId,
-                    showUid = o?.showUid, imageId = o?.imageId, ageRatingId = o?.ageRatingId,
-                    subtitle = o?.subtitle, blocked = o?.blocked ?: false,
-                    infoLoaded = o?.infoLoaded ?: false,
-                )
+        var idx = tierIdx
+        while (true) {
+            try {
+                fetchWith(tiers[idx], idx, ids, now, force)
+                tierIdx = idx // remember what the server accepts
+                return
+            } catch (e: ApiException) {
+                // 4xx (not auth/throttle) = the server dislikes this request shape: retry with a smaller one.
+                val shapeRejected = e.code in 400..499 && e.code != 401 && e.code != 403 && e.code != 429
+                if (shapeRejected && idx < tiers.lastIndex) idx++ else throw e
             }
-            dao.deleteWindow(ids, start, end)
-            dao.upsertAll(merged)
         }
+    }
+
+    private suspend fun fetchWith(t: Tier, tierNo: Int, ids: List<Long>, now: Long, force: Boolean) {
+        val start = Math.floorDiv(now - t.backH * H, t.snapMs) * t.snapMs
+        val end = start + (t.backH + t.aheadH) * H
+        var programmes = 0
+        for (sub in ids.chunked(t.perRequest)) {
+            val body = api.get(
+                label = "epg",
+                path = ApiPaths.EPG_GRID,
+                query = mapOf(
+                    "start_date" to Instant.ofEpochMilli(start).toString(),
+                    "end_date" to Instant.ofEpochMilli(end).toString(),
+                    "channels" to sub.sorted().joinToString(","),
+                    "translation" to "en",
+                ),
+                forceRefresh = force,
+            )
+            val fresh = withContext(Dispatchers.Default) { EpgMapper.parse(body) }
+            programmes += fresh.size
+            // Keep show/info enrichment already stored for rows that are still in the schedule.
+            db.withTransaction {
+                val old = dao.enriched(sub, start, end).associateBy { it.channelId to it.startMs }
+                val merged = fresh.map { s ->
+                    val o = old[s.channelId to s.startMs]
+                    EpgEntity(
+                        channelId = s.channelId, startMs = s.startMs, endMs = s.endMs, title = s.title,
+                        description = if (o?.infoLoaded == true) o.description else s.description,
+                        showId = s.showId ?: o?.showId,
+                        showUid = o?.showUid, imageId = o?.imageId, ageRatingId = o?.ageRatingId,
+                        subtitle = o?.subtitle, blocked = o?.blocked ?: false,
+                        infoLoaded = o?.infoLoaded ?: false,
+                    )
+                }
+                if (merged.isNotEmpty()) {
+                    dao.deleteWindow(sub, start, end)
+                    dao.upsertAll(merged)
+                }
+            }
+        }
+        diagnostics.note("epg-parse", "request tier ${tierNo + 1}/${tiers.size} (−${t.backH}h…+${t.aheadH}h, ≤${t.perRequest} ch/request): ${ids.size} channels → $programmes programmes recognised")
+        check(programmes > 0) { "the guide response contained no programmes this app recognises (see Diagnostics → epg for its shape)" }
     }
 
     // ---- shows/info (§4) ---------------------------------------------------------------------

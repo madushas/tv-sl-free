@@ -2,7 +2,6 @@ package dev.madusha.sltv.core.player
 
 import android.app.ActivityManager
 import android.content.Context
-
 import dev.madusha.sltv.core.player.DeviceTier
 
 /** Runtime memory tier. 2 GB sticks land in LOW: smaller buffers, 720p cap, smaller image cache, no fades. */

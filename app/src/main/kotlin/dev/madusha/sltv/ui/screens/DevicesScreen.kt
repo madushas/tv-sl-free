@@ -1,0 +1,71 @@
+package dev.madusha.sltv.ui.screens
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.core.network.dto.DeviceInfoDto
+import dev.madusha.sltv.ui.appViewModel
+import dev.madusha.sltv.ui.components.ScreenHeader
+import dev.madusha.sltv.ui.components.SettingsRow
+import dev.madusha.sltv.ui.theme.Dimens
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class DevicesUi(val loading: Boolean = true, val devices: List<DeviceInfoDto> = emptyList(), val error: String? = null, val myId: String = "")
+
+class DevicesViewModel(private val c: AppContainer) : ViewModel() {
+    private val _ui = MutableStateFlow(DevicesUi())
+    val ui: StateFlow<DevicesUi> = _ui.asStateFlow()
+
+    fun load() {
+        viewModelScope.launch {
+            _ui.value = DevicesUi(loading = true, myId = c.tokenStore.deviceId())
+            c.account.devices().fold(
+                onSuccess = { list -> _ui.value = _ui.value.copy(loading = false, devices = list) },
+                onFailure = { e -> _ui.value = _ui.value.copy(loading = false, error = e.message ?: "Couldn't load devices") },
+            )
+        }
+    }
+}
+
+/** Read-only on purpose: removing a device would also sign that box out of the account. */
+@Composable
+fun DevicesScreen() {
+    val vm = appViewModel { DevicesViewModel(it) }
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.load() }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV)) {
+        ScreenHeader("Registered devices", subtitle = "Boxes signed in to this account. Manage or remove them in the official app.")
+        when {
+            ui.loading -> Text("Loading…")
+            ui.error != null -> Text(ui.error.orEmpty(), color = MaterialTheme.colorScheme.primary)
+            ui.devices.isEmpty() -> Text("No devices returned.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> LazyColumn(Modifier.focusRestorer()) {
+                itemsIndexed(ui.devices, key = { i, _ -> i }) { _, d ->
+                    val mine = ui.myId.isNotBlank() && d.uid?.contains(ui.myId, ignoreCase = true) == true
+                    SettingsRow(
+                        title = d.label ?: "Device ${d.id ?: ""}".trim(),
+                        onClick = {},
+                        value = if (mine) "This device" else null,
+                        supporting = listOfNotNull(d.deviceClass, d.uid?.take(12)).joinToString(" · ").ifBlank { null },
+                    )
+                }
+            }
+        }
+    }
+}

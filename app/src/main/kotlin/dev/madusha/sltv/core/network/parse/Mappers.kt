@@ -2,6 +2,8 @@ package dev.madusha.sltv.core.network.parse
 
 import dev.madusha.sltv.core.network.dto.AgeRatingDto
 import dev.madusha.sltv.core.network.dto.BatchLinkDto
+import dev.madusha.sltv.core.network.dto.CategoryDto
+import dev.madusha.sltv.core.network.dto.DeviceInfoDto
 import dev.madusha.sltv.core.network.dto.EpgShowDto
 import dev.madusha.sltv.core.network.dto.LiveLinkDto
 import dev.madusha.sltv.core.network.dto.ShowInfoDto
@@ -9,8 +11,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 
 
 object EpgMapper {
@@ -39,13 +41,26 @@ object EpgMapper {
         }
     }
 
-    private fun time(o: JsonObject, vararg keys: String): Long? =
-        keys.firstNotNullOfOrNull { k -> (o[k] as? JsonPrimitive)?.contentOrNull?.let(TimeParser::parse) }
+    private val START_RE = Regex("^(start|begin)", RegexOption.IGNORE_CASE)
+    private val END_RE = Regex("^(end|stop)", RegexOption.IGNORE_CASE)
+    private val START_KEYS = listOf("start_time", "start", "start_date", "begin", "start_at", "startTime")
+    private val END_KEYS = listOf("end_time", "end", "end_date", "stop", "end_at", "endTime")
+
+    private fun text(v: JsonElement?): String? = (v as? JsonPrimitive)?.contentOrNull
+
+    /** Documented key names first; otherwise ANY key that looks like start/end and holds a parseable time. */
+    private fun timeOf(o: JsonObject, exact: List<String>, re: Regex): Long? =
+        exact.firstNotNullOfOrNull { k -> text(o[k])?.let(TimeParser::parse) }
+            ?: o.entries.firstNotNullOfOrNull { (k, v) -> if (re.containsMatchIn(k)) text(v)?.let(TimeParser::parse) else null }
+
+    private fun titleOf(o: JsonObject): String? =
+        o.string("title", "name", "program_title", "show_title", "programme")
+            ?: o.entries.firstNotNullOfOrNull { (k, v) -> if (k.contains("title", ignoreCase = true)) text(v)?.takeIf { it.isNotBlank() } else null }
 
     private fun toShow(o: JsonObject, ctx: Long?): EpgShowDto? {
-        val title = o.string("title", "name", "program_title") ?: return null
-        val start = time(o, "start_time", "start", "start_date", "begin") ?: return null
-        val end = time(o, "end_time", "end", "end_date", "stop") ?: return null
+        val title = titleOf(o) ?: return null
+        val start = timeOf(o, START_KEYS, START_RE) ?: return null
+        val end = timeOf(o, END_KEYS, END_RE) ?: return null
         val channel = o.long("channel_id", "channelId", "channel") ?: ctx ?: return null
         if (end <= start) return null
         return EpgShowDto(channel, title, o.string("description", "desc", "synopsis", "short_description"), start, end, o.long("show_id", "id"))
@@ -139,5 +154,57 @@ object AgeRatingMapper {
             val o = el as? JsonObject ?: return@mapNotNull null
             AgeRatingDto(o.long("id") ?: return@mapNotNull null, o.string("system") ?: "", o.string("value") ?: "", o.int("min_age") ?: 0)
         }
+    }
+}
+
+object DeviceMapper {
+    fun parse(root: JsonElement): List<DeviceInfoDto> {
+        val arr = (root.findKey("data") as? JsonArray) ?: (root as? JsonArray) ?: return emptyList()
+        return arr.mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            DeviceInfoDto(
+                id = o.string("id", "device_id"),
+                uid = o.string("uid", "device_uid", "serial_no", "device"),
+                label = o.string("name", "device_name", "model", "alias", "device_type"),
+                deviceClass = o.string("device_class", "class", "type"),
+            )
+        }
+    }
+}
+
+/**
+ * categories/channels shape is unconfirmed. Accepts any nesting where an object has a name/title AND a list of
+ * channel ids (numbers or {id}) under channels/channel_ids/items; leaf-level groupings win. Unknown shape → empty
+ * (the Live screen then simply shows no category chips).
+ */
+object CategoryMapper {
+    private val LIST_KEYS = listOf("channels", "channel_ids", "channel_list", "items")
+
+    fun parse(root: JsonElement): List<CategoryDto> {
+        val out = mutableListOf<CategoryDto>()
+        fun visit(el: JsonElement, depth: Int) {
+            if (depth > 6) return
+            when (el) {
+                is JsonArray -> el.forEach { visit(it, depth + 1) }
+                is JsonObject -> {
+                    val name = el.string("name", "title", "uid")
+                    val ids = idsOf(el)
+                    if (name != null && ids.isNotEmpty()) out += CategoryDto(name, ids)
+                    el.values.forEach { v -> if (v is JsonArray || v is JsonObject) visit(v, depth + 1) }
+                }
+                else -> Unit
+            }
+        }
+        visit(root, 0)
+        return out.distinctBy { it.name }
+    }
+
+    private fun idsOf(o: JsonObject): Set<Long> {
+        for (k in LIST_KEYS) {
+            val arr = o[k] as? JsonArray ?: continue
+            val ids = arr.mapNotNull { e -> (e as? JsonPrimitive)?.longOrNull ?: (e as? JsonObject)?.long("id", "channel_id") }
+            if (ids.isNotEmpty()) return ids.toSet()
+        }
+        return emptySet()
     }
 }

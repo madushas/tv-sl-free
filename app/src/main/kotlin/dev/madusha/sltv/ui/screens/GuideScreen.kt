@@ -78,7 +78,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-
 import kotlinx.coroutines.launch
 
 private val DP_PER_MINUTE = 4.dp
@@ -93,6 +92,8 @@ data class GuideState(
     val windowStartMs: Long = 0,
     val windowEndMs: Long = 0,
     val selected: Selected? = null,
+    /** Why guide data is missing (HTTP code / unrecognised response), or null. */
+    val epgError: String? = null,
 )
 
 /** The programme under focus (drives the detail panel). */
@@ -104,8 +105,10 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
     private val requested = HashSet<Long>()
     private var selectJob: Job? = null
     private var lineup = emptyList<Long>()
+    private var lastVisible = emptyList<Long>()
 
     init {
+        viewModelScope.launch { c.epg.lastError.collect { e -> _state.update { it.copy(epgError = e) } } }
         viewModelScope.launch {
             val list = c.channels.channels.filterNotNull().first()
             lineup = c.channels.lineupIds
@@ -116,17 +119,21 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     /** Ids of visible rows (+ a few ahead). Fetches the deterministic 25-channel chunks that contain them. */
-    fun onVisible(ids: List<Long>) {
-        val todo = ids.filter { requested.add(it) }
+    fun onVisible(ids: List<Long>, force: Boolean = false) {
+        lastVisible = ids
+        val todo = if (force) ids else ids.filter { requested.add(it) }
         if (todo.isEmpty()) return
         viewModelScope.launch {
             val s = _state.value
-            c.epg.ensure(lineup, todo)
+            c.epg.ensure(lineup, todo, force)
             c.epg.ensureInfoSoon(todo, hoursAhead = 3)
             val fresh = group(c.epg.window(todo, s.windowStartMs, s.windowEndMs))
             _state.update { it.copy(shows = it.shows + fresh) }
         }
     }
+
+    /** Retry button: bypass freshness checks and the 15-minute failure back-off. */
+    fun retry() = onVisible(lastVisible, force = true)
 
     /** Debounced: skimming across blocks must not fire a request per block. */
     fun select(channel: Channel, entry: EpgEntry) {
@@ -208,6 +215,7 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
+            state.epgError?.let { ErrorBanner(it, vm::retry) }
             DetailPanel(state.selected, nowMs, Modifier.fillMaxWidth().height(132.dp))
             Spacer(Modifier.height(10.dp))
 
@@ -384,6 +392,24 @@ private fun ProgrammeBlock(
                 color = scheme.onSurfaceVariant.copy(alpha = textAlpha),
             )
         }
+    }
+}
+
+@Composable
+private fun ErrorBanner(error: String, onRetry: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            "Guide data couldn't load: $error. Settings → Diagnostics → epg shows the raw response shape.",
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        androidx.tv.material3.Button(onClick = onRetry) { Text("Retry") }
     }
 }
 

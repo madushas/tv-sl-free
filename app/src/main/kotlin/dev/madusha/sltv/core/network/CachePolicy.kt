@@ -24,7 +24,7 @@ object CachePolicy {
         val p = encodedPath
         return when {
             "/live/channels" in p || "/vod/channels/" in p || "/event/channels/" in p ||
-                "content_device_concurrency" in p || p.endsWith("/global/login") || p.endsWith("/global/refresh") -> CacheRule.NoStore
+                "content_device_concurrency" in p || p.endsWith("/global/login") || p.endsWith("/global/refresh") || p.endsWith("/devices") -> CacheRule.NoStore
             "/global/images/" in p -> CacheRule.MaxAge(30 * D, immutable = true)
             p.endsWith("/shows/grid") || p.endsWith("/channel_hash") -> CacheRule.MaxAge(6 * H)
             p.endsWith("/shows/info") || p.endsWith("/age_ratings") || p.endsWith("/genres") ||

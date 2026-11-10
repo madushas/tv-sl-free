@@ -3,7 +3,6 @@ package dev.madusha.sltv
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
@@ -23,6 +22,7 @@ import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.components.OfflineBanner
 import dev.madusha.sltv.ui.nav.AppViewModel
 import dev.madusha.sltv.ui.nav.Screen
+import dev.madusha.sltv.ui.screens.DevicesScreen
 import dev.madusha.sltv.ui.screens.DiagnosticsScreen
 import dev.madusha.sltv.ui.screens.HiddenChannelsScreen
 import dev.madusha.sltv.ui.screens.HomeScreen
@@ -69,11 +69,13 @@ private fun AppRoot(vm: AppViewModel) {
                     onOpenDiagnostics = { vm.push(Screen.Diagnostics) },
                     onOpenHidden = { vm.push(Screen.HiddenChannels) },
                     onOpenParental = { vm.push(Screen.Parental) },
+                    onOpenDevices = { vm.push(Screen.Devices) },
                     onSignedOut = { vm.reset(Screen.Login) },
                 )
                 is Screen.Player -> PlayerScreen(channelId = screen.channelId, catchupStartMs = screen.catchupStartMs, onExit = vm::pop)
                 Screen.Diagnostics -> DiagnosticsScreen()
                 Screen.HiddenChannels -> HiddenChannelsScreen()
+                Screen.Devices -> DevicesScreen()
                 Screen.Parental -> ParentalScreen(onSignedOut = { vm.reset(Screen.Login) })
             }
             if (!online && screen !is Screen.Player) OfflineBanner(Modifier.align(Alignment.TopCenter))

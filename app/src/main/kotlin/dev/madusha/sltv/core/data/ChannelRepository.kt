@@ -32,7 +32,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-
 import kotlinx.serialization.json.contentOrNull
 
 
@@ -130,7 +129,7 @@ class ChannelRepository(
     suspend fun refreshIfStale(maxAgeMs: Long = LINEUP_TTL_MS): Result<Int>? {
         val last = settings.current().channelsRefreshedAt
         // Self-heal: rows written before the images-accessKey fix carry URLs that 404.
-        val needsHeal = _channels.value.orEmpty().any { it.logoUrl != null && !it.logoUrl.contains("accessKey=") }
+        val needsHeal = _channels.value.orEmpty().any { val u = it.logoUrl; u != null && !u.contains("accessKey=") }
         val noCatchupMeta = _channels.value.orEmpty().let { l -> l.isNotEmpty() && l.none { it.tsHours > 0 } && last < SCHEMA_V4_MARK }
         val stale = needsHeal || noCatchupMeta || _channels.value.isNullOrEmpty() || System.currentTimeMillis() - last > maxAgeMs
         return if (stale) refresh() else null
@@ -210,6 +209,11 @@ class ChannelRepository(
         }
         val dto = LiveLinkMapper.parse(root) ?: throw StreamUnavailableException("This programme isn't available for catch-up.")
         return dto.toLink(session.accessToken, live = false)
+    }
+
+    /** One stream-slot ping (the official app calls this with the link's limit_token). */
+    suspend fun heartbeat(limitToken: String): Result<Unit> = catching {
+        api.get("heartbeat", ApiPaths.concurrency(limitToken)).let { return@catching Unit }
     }
 
     private fun LiveLinkDto.toLink(token: String, live: Boolean = true) = LiveLink(

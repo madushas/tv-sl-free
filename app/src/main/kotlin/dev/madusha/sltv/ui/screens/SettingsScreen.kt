@@ -106,7 +106,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 private fun mb(bytes: Long) = if (bytes < 1_000_000) "${bytes / 1000} KB" else "%.1f MB".format(bytes / 1_000_000.0)
 
 @Composable
-fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOpenParental: () -> Unit, onSignedOut: () -> Unit) {
+fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOpenParental: () -> Unit, onOpenDevices: () -> Unit, onSignedOut: () -> Unit) {
     val vm = appViewModel { SettingsViewModel(it) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val hidden by vm.hidden.collectAsStateWithLifecycle()
@@ -165,6 +165,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
                     supporting = "This app's sign-in identity (login_type “Mac”). Sign-in only succeeds when this ID is already paired with the Dialog account.",
                 )
             }
+            item { SettingsRow("Registered devices", onOpenDevices, supporting = "Boxes signed in to this account (read-only)") }
             item { SettingsRow("Diagnostics", onOpenDiagnostics) }
             item { SettingsRow("Sign out", { vm.signOut(onSignedOut) }) }
 

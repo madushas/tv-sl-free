@@ -79,3 +79,9 @@ data class ShowInfoDto(
 )
 
 data class AgeRatingDto(val id: Long, val system: String, val value: String, val minAge: Int)
+
+/** One entry of GET users/{uid}/devices (field names unconfirmed → tolerant mapper). */
+data class DeviceInfoDto(val id: String?, val uid: String?, val label: String?, val deviceClass: String?)
+
+/** A channel grouping from categories/channels (news, sports, kids …). */
+data class CategoryDto(val name: String, val channelIds: Set<Long>)

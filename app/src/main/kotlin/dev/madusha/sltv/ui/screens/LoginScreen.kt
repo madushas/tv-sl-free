@@ -104,9 +104,9 @@ class LoginViewModel(
  *  - "Sign in with a device ID instead" — the VERIFIED working flow: `login_type:"Mac"`
  *    with a 16-hex device uid already paired to the Dialog account (empty credentials).
  *
- * The device field pre-fills with the store's resolved device id — on locally seeded
- * builds that's the registered uid, so sign-in is one D-pad press. On unseeded installs it
- * shows the random per-install id that the backend
+ * The device field pre-fills with the store's resolved device id — on builds seeded via
+ * gradle.properties (DIALOGTV_DEVICE_ID) that's the registered uid, so sign-in is one
+ * D-pad press. On unseeded installs it shows the random per-install id that the backend
  * will reject until a real uid is entered.
  */
 @Composable

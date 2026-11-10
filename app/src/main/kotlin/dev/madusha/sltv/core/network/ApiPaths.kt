@@ -18,6 +18,13 @@ object ApiPaths {
         "api/client/v1/$OPERATOR/users/$uid/vod/channels/$channelUid/shows/$showId"
     const val EPG_GRID = "api/client/v2/$OPERATOR/shows/grid"
     const val SHOWS_INFO = "api/client/v2/$OPERATOR/shows/info"
+    const val LOGOUT = "api/client/v1/global/logout"
+    const val CATEGORIES = "api/client/v1/$OPERATOR/categories/channels"
+    fun devices(uid: Long) = "api/client/v1/$OPERATOR/users/$uid/devices"
+
+    /** Stream-slot heartbeat: the live/catch-up link carries `limit_token`; the official app pings this with it. */
+    fun concurrency(limitToken: String) = "api/client/v1/global/content_device_concurrency/$limitToken"
+
     const val AGE_RATINGS = "api/client/v1/$OPERATOR/age_ratings"
 
     /** Public image endpoint; the access key is the credential. */
@@ -27,6 +34,6 @@ object ApiPaths {
 
     val all: List<String> = listOf(
         packages(0), profiles(0), CHANNELS, userChannels(0), liveBatch(0), liveSingle(0, "x"),
-        catchup(0, "x", 0), EPG_GRID, SHOWS_INFO, AGE_RATINGS, ApiConfig.LOGIN_PATH, ApiConfig.REFRESH_PATH,
+        catchup(0, "x", 0), EPG_GRID, SHOWS_INFO, AGE_RATINGS, LOGOUT, CATEGORIES, devices(0), concurrency("x"), ApiConfig.LOGIN_PATH, ApiConfig.REFRESH_PATH,
     )
 }

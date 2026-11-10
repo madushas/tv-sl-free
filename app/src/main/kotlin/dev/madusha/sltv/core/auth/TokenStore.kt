@@ -8,7 +8,6 @@ import androidx.datastore.preferences.preferencesDataStore
 import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.security.KeystoreCipher
 import java.util.UUID
-
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -70,7 +69,8 @@ class TokenStore(private val context: Context) {
      *
      * Resolution order:
      *  1. an explicit override saved from Settings / device-ID sign-in (setDeviceId)
-     *  2. BuildConfig.DEFAULT_DEVICE_ID — optional per-machine seed from local Gradle properties
+     *  2. BuildConfig.DEFAULT_DEVICE_ID — per-machine seed from gradle.properties
+     *     (DIALOGTV_DEVICE_ID), e.g. the uid of a TV already registered to the account
      *  3. a fresh random 16-hex id, persisted
      *
      * VERIFIED: only a REGISTERED uid passes Mac login; a random one gets 401/3010.

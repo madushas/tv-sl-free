@@ -30,6 +30,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.core.data.Category
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.NowInfo
 import dev.madusha.sltv.core.util.stateInUi
@@ -46,7 +47,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -66,6 +66,9 @@ data class LiveState(
     val hasPin: Boolean = false,
     val favoriteIds: Set<Long> = emptySet(),
     val filter: LiveFilter = LiveFilter.All,
+    /** Selected category chip (null = no category filter). */
+    val category: String? = null,
+    val categories: List<Category> = emptyList(),
     val error: String? = null,
     val toast: String? = null,
 )
@@ -78,7 +81,12 @@ private data class Base(
     val parental: dev.madusha.sltv.core.parental.ParentalState,
 )
 
-private data class Bits(val filter: LiveFilter = LiveFilter.All, val error: String? = null, val toast: String? = null)
+private data class Bits(
+    val filter: LiveFilter = LiveFilter.All,
+    val category: String? = null,
+    val error: String? = null,
+    val toast: String? = null,
+)
 
 class LiveViewModel(private val c: AppContainer) : ViewModel() {
     private val bits = MutableStateFlow(Bits())
@@ -92,7 +100,9 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         c.parental.state,
     ) { list, favs, lastId, now, parental -> Base(list, favs, lastId, now, parental) }
 
-    val state: StateFlow<LiveState> = combine(base, bits) { b, u ->
+    private val categories = MutableStateFlow<List<Category>>(emptyList())
+
+    val state: StateFlow<LiveState> = combine(base, bits, categories) { b, u, cats ->
         val byId = b.channels?.associateBy { it.id }.orEmpty()
         LiveState(
             channels = b.channels,
@@ -103,6 +113,8 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
             lockedIds = b.parental.lockedChannelIds,
             hasPin = b.parental.hasPin,
             filter = u.filter,
+            category = u.category,
+            categories = cats,
             error = u.error,
             toast = u.toast,
         )
@@ -115,6 +127,7 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
             val lineup = c.channels.channels.filterNotNull().first { it.isNotEmpty() }.map { it.id }
             delay(600)
             c.epg.ensure(lineup, lineup.take(25))
+            c.account.categories(lineup.toSet()).onSuccess { categories.value = it } // chips appear only if the tree parses
         }
     }
 
@@ -128,7 +141,8 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
-    fun setFilter(f: LiveFilter) = bits.update { it.copy(filter = f) }
+    fun setFilter(f: LiveFilter) = bits.update { it.copy(filter = f, category = null) }
+    fun setCategory(name: String?) = bits.update { it.copy(filter = LiveFilter.All, category = name) }
 
     fun toggleFavorite(channel: Channel) {
         val fav = channel.id in state.value.favoriteIds
@@ -210,7 +224,13 @@ private fun ChannelGrid(
 ) {
     val all = state.channels.orEmpty()
     val favIds = state.favoriteIds
-    val shown = if (state.filter == LiveFilter.Favorites) state.favorites else all
+    val categoryIds = state.categories.firstOrNull { it.name == state.category }?.channelIds
+    val shown = when {
+        state.filter == LiveFilter.Favorites -> state.favorites
+        categoryIds != null -> all.filter { it.id in categoryIds }
+        else -> all
+    }
+    val plain = state.filter == LiveFilter.All && categoryIds == null
 
     @Composable
     fun card(ch: Channel, modifier: Modifier = Modifier) = ChannelCard(
@@ -235,14 +255,21 @@ private fun ChannelGrid(
         item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 ScreenHeader("Live TV", subtitle = "Hold OK to favourite · MENU for options")
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip("All  ${all.size}", state.filter == LiveFilter.All, { vm.setFilter(LiveFilter.All) })
-                    FilterChip("Favourites  ${state.favorites.size}", state.filter == LiveFilter.Favorites, { vm.setFilter(LiveFilter.Favorites) })
+                LazyRow(
+                    modifier = Modifier.focusRestorer(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(vertical = 2.dp),
+                ) {
+                    item(key = "all") { FilterChip("All  ${all.size}", plain, { vm.setFilter(LiveFilter.All) }) }
+                    item(key = "fav") { FilterChip("Favourites  ${state.favorites.size}", state.filter == LiveFilter.Favorites, { vm.setFilter(LiveFilter.Favorites) }) }
+                    items(state.categories, key = { "cat-${it.name}" }) { cat ->
+                        FilterChip("${cat.name}  ${cat.channelIds.size}", state.category == cat.name, { vm.setCategory(cat.name) })
+                    }
                 }
             }
         }
 
-        if (state.filter == LiveFilter.All) {
+        if (plain) {
             val resume = state.lastChannel
             if (resume != null) {
                 item(key = "resume", span = { GridItemSpan(maxLineSpan) }) {

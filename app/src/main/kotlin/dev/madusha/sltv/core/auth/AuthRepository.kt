@@ -5,14 +5,17 @@ import dev.madusha.sltv.core.db.AppDatabase
 import dev.madusha.sltv.core.network.ApiClient
 import dev.madusha.sltv.core.network.ApiConfig
 import dev.madusha.sltv.core.network.ApiException
+import dev.madusha.sltv.core.network.ApiPaths
 import dev.madusha.sltv.core.network.dto.DeviceMetadata
 import dev.madusha.sltv.core.network.dto.LoginEnvelope
 import dev.madusha.sltv.core.network.dto.LoginRequest
 import dev.madusha.sltv.core.network.dto.RefreshRequest
+import dev.madusha.sltv.core.util.catching
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
-
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
 
 sealed interface AuthResult {
     data object Success : AuthResult
@@ -107,6 +110,10 @@ class AuthRepository(
     }
 
     suspend fun logout() {
+        // Best effort: also revoke the session server-side (the official app does). Never blocks sign-out for long.
+        tokens.current?.accessToken?.let { token ->
+            withTimeoutOrNull(3_000) { catching { api.post("logout", ApiPaths.LOGOUT, buildJsonObject { }, bearer = token) } }
+        }
         tokens.clear()
         wipeAccountCaches()
     }

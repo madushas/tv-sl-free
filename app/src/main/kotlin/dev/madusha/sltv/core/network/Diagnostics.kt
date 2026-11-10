@@ -34,6 +34,10 @@ class DiagnosticsStore {
     fun recordFailure(label: String, method: String, url: HttpUrl, status: Int?, ms: Long, error: String) =
         put(ApiCallRecord(label, method, shape(url), status, ms, error, null, now()))
 
+    /** A non-HTTP diagnostic line (e.g. how many programmes the guide parser recognised). */
+    fun note(label: String, text: String) =
+        put(ApiCallRecord(label, "NOTE", "-", 200, 0, text, null, now(), "note"))
+
     private fun put(r: ApiCallRecord) = _records.update { it + (r.label to r) }
     private fun now() = System.currentTimeMillis()
 

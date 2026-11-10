@@ -160,3 +160,15 @@ fun TvTextField(
         }
     }
 }
+
+
+/**
+ * Requests focus once the target is actually attached. A bare requestFocus() right after a panel appears can run
+ * before lazy-list items exist; it then throws and focus stays on the previous owner (the panel looks "dead").
+ */
+suspend fun FocusRequester.requestFocusWithRetry(attempts: Int = 6) {
+    repeat(attempts) {
+        if (runCatching { requestFocus() }.isSuccess) return
+        kotlinx.coroutines.delay(40)
+    }
+}

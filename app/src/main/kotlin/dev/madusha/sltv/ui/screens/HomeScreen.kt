@@ -51,7 +51,6 @@ import dev.madusha.sltv.ui.nav.Tab
 import dev.madusha.sltv.ui.theme.Dimens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-
 import kotlinx.coroutines.launch
 
 
@@ -76,6 +75,7 @@ fun HomeScreen(
     onOpenDiagnostics: () -> Unit,
     onOpenHidden: () -> Unit,
     onOpenParental: () -> Unit,
+    onOpenDevices: () -> Unit,
     onSignedOut: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
@@ -107,7 +107,7 @@ fun HomeScreen(
                 Tab.Live -> LiveScreen(onChannelSelected = onChannelSelected, onOpenParental = onOpenParental)
                 Tab.Guide -> GuideScreen(onWatchLive = onChannelSelected, onCatchup = onCatchup)
                 Tab.Search -> SearchScreen(onChannelSelected = onChannelSelected)
-                Tab.Settings -> SettingsScreen(onOpenDiagnostics, onOpenHidden, onOpenParental, onSignedOut)
+                Tab.Settings -> SettingsScreen(onOpenDiagnostics, onOpenHidden, onOpenParental, onOpenDevices, onSignedOut)
             }
         }
 

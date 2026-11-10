@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import dev.madusha.sltv.AppContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -23,6 +22,7 @@ sealed interface Screen {
     data object Diagnostics : Screen
     data object HiddenChannels : Screen
     data object Parental : Screen
+    data object Devices : Screen
 }
 
 /** Tiny back stack held in a ViewModel so it survives config changes. Empty = still deciding (splash). */

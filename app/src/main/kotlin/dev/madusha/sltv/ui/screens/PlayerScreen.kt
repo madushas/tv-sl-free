@@ -71,6 +71,7 @@ import dev.madusha.sltv.ui.components.PinOverlay
 import dev.madusha.sltv.ui.components.SettingsRow
 import dev.madusha.sltv.ui.components.ThinProgress
 import dev.madusha.sltv.ui.components.ToastBubble
+import dev.madusha.sltv.ui.components.requestFocusWithRetry
 import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.util.clock
 import dev.madusha.sltv.ui.util.dayTime
@@ -304,7 +305,7 @@ private fun ChannelPanel(
     val index = shown.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (index - 3).coerceAtLeast(0))
     val currentFocus = remember { FocusRequester() }
-    LaunchedEffect(favoritesOnly) { runCatching { currentFocus.requestFocus() } }
+    LaunchedEffect(favoritesOnly) { currentFocus.requestFocusWithRetry() }
     Column(modifier.width(400.dp).fillMaxHeight().background(AppColors.Scrim)) {
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilterChip("All", !favoritesOnly, { if (favoritesOnly) onToggleFilter() })
@@ -331,40 +332,69 @@ private fun ChannelPanel(
     }
 }
 
+private sealed interface MenuItem {
+    data class Section(val title: String) : MenuItem
+    data class Action(
+        val title: String,
+        val onClick: () -> Unit,
+        val value: String? = null,
+        val supporting: String? = null,
+        val selected: Boolean = false,
+    ) : MenuItem
+}
+
 @Composable
 private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     val ch = s.channel
     val fav = ch != null && ch.id in s.favoriteIds
-    LazyColumn(
-        modifier = modifier.width(400.dp).fillMaxHeight().background(AppColors.Scrim).focusRestorer(),
-        contentPadding = PaddingValues(12.dp),
-    ) {
-        item { Header("Playback") }
+    // Built as data so the FIRST ACTION always gets the focus requester. Before, it was attached only to the
+    // optional "Back to live"/"Watch from the start" rows, so on a normal live channel nothing could take
+    // focus and the panel opened but the D-pad did nothing.
+    val items = buildList<MenuItem> {
+        add(MenuItem.Section("Playback"))
         if (!s.isLive) {
-            item { SettingsRow("Back to live", vm::backToLive, Modifier.focusRequester(first)) }
+            add(MenuItem.Action("Back to live", vm::backToLive))
         } else if (s.canWatchFromStart) {
-            item { SettingsRow("Watch from the start", vm::watchFromStart, Modifier.focusRequester(first), supporting = "Catch-up · ${s.now?.title}") }
+            add(MenuItem.Action("Watch from the start", vm::watchFromStart, supporting = "Catch-up · ${s.now?.title}"))
         }
         if (s.isLive && s.now != null) {
-            item { SettingsRow("Back to programme start", vm::rewindToProgrammeStart, supporting = "Uses the live buffer") }
+            add(MenuItem.Action("Back to programme start", vm::rewindToProgrammeStart, supporting = "Uses the live buffer"))
         }
-        item { SettingsRow("Rewind 30 s", { vm.seekBy(-30_000) }) }
-        item { SettingsRow("Forward 30 s", { vm.seekBy(30_000) }) }
-        item { SettingsRow("Speed", vm::cycleSpeed, value = "${s.playbackSpeed}x") }
-        if (ch != null) {
-            item { SettingsRow(if (fav) "Remove from favourites" else "Add to favourites", { vm.toggleFavorite(ch) }) }
-        }
-
-        item { Header("Video quality") }
-        itemsIndexed(StreamQuality.entries.toList(), key = { _, q -> q.name }) { _, q ->
-            SettingsRow(q.label, { vm.setQuality(q) }, selected = q == s.quality, value = if (q == s.quality) "●" else null)
+        add(MenuItem.Action("Rewind 30 s", { vm.seekBy(-30_000) }))
+        add(MenuItem.Action("Forward 30 s", { vm.seekBy(30_000) }))
+        add(MenuItem.Action("Speed", vm::cycleSpeed, value = "${s.playbackSpeed}x"))
+        if (ch != null) add(MenuItem.Action(if (fav) "Remove from favourites" else "Add to favourites", { vm.toggleFavorite(ch) }))
+        add(MenuItem.Section("Video quality"))
+        StreamQuality.entries.forEach { q ->
+            add(MenuItem.Action(q.label, { vm.setQuality(q) }, value = if (q == s.quality) "●" else null, selected = q == s.quality))
         }
         if (s.audio.size > 1) {
-            item { Header("Audio") }
-            itemsIndexed(s.audio, key = { i, _ -> "a$i" }) { _, opt ->
-                SettingsRow(opt.label, { vm.selectAudio(opt) }, selected = opt.selected, value = if (opt.selected) "●" else null)
+            add(MenuItem.Section("Audio"))
+            s.audio.forEach { opt -> add(MenuItem.Action(opt.label, { vm.selectAudio(opt) }, value = if (opt.selected) "●" else null, selected = opt.selected)) }
+        }
+    }
+    val firstAction = items.indexOfFirst { it is MenuItem.Action }
+    val listFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { listFocus.requestFocusWithRetry() }
+    LazyColumn(
+        modifier = modifier
+            .width(400.dp)
+            .fillMaxHeight()
+            .background(AppColors.Scrim)
+            .focusRequester(listFocus)
+            .focusRestorer(),
+        contentPadding = PaddingValues(12.dp),
+    ) {
+        itemsIndexed(items, key = { i, _ -> i }, contentType = { _, it -> it::class }) { i, item ->
+            when (item) {
+                is MenuItem.Section -> Header(item.title)
+                is MenuItem.Action -> SettingsRow(
+                    title = item.title,
+                    onClick = item.onClick,
+                    value = item.value,
+                    supporting = item.supporting,
+                    selected = item.selected,
+                )
             }
         }
     }

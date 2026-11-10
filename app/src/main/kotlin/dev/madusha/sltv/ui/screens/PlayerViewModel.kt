@@ -97,6 +97,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private var numberJob: Job? = null
     private var noticeJob: Job? = null
     private var progressJob: Job? = null
+    private var heartbeatJob: Job? = null
     private var playbackRetries = 0
     private var quality = StreamQuality.AUTO
     private var playbackSpeed = 1f
@@ -206,6 +207,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     private fun releasePlayer() {
+        heartbeatJob?.cancel()
         tuneJob?.cancel()
         epgJob?.cancel()
         progressJob?.cancel()
@@ -238,6 +240,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     private fun tune(channel: Channel, remember: Boolean = true) {
         tuneJob?.cancel()
+        heartbeatJob?.cancel()
         if (remember) current?.takeIf { it.id != channel.id }?.let { previous = it }
         current = channel
         _state.update {
@@ -261,8 +264,10 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         repeat(LINK_ATTEMPTS) { attempt ->
             val link = catching { c.channels.liveLink(channel, allowCached = attempt == 0 && playbackRetries == 0) }
             if (link.isSuccess) {
+                val l = link.getOrThrow()
                 controller?.armWatchdog()
-                controller?.play(link.getOrThrow(), quality)
+                controller?.play(l, quality)
+                startHeartbeat(l.limitToken)
                 return
             }
             val err = link.exceptionOrNull()
@@ -274,6 +279,18 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             delay(800L * (attempt + 1))
         }
         fail("Couldn't start this channel (${lastError?.message ?: "unknown error"}).")
+    }
+
+    /** Best-effort stream-slot heartbeat. The interval is a guess (60 s) — the backend doesn't document one. */
+    private fun startHeartbeat(token: String?) {
+        heartbeatJob?.cancel()
+        if (token.isNullOrBlank()) return
+        heartbeatJob = viewModelScope.launch {
+            while (true) {
+                delay(HEARTBEAT_MS)
+                c.channels.heartbeat(token)
+            }
+        }
     }
 
     private fun fail(message: String?) {
@@ -312,6 +329,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             link.onSuccess {
                 controller?.armWatchdog()
                 controller?.play(it, quality)
+                startHeartbeat(it.limitToken)
             }.onFailure { e -> fail((e as? StreamUnavailableException)?.message ?: "Couldn't start catch-up (${e.message}).") }
         }
     }
@@ -566,5 +584,6 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         const val LINK_ATTEMPTS = 3
         const val MAX_PLAYBACK_RETRIES = 3
         const val LIVE_EDGE_SLACK_MS = 20_000L
+        const val HEARTBEAT_MS = 60_000L
     }
 }
