@@ -26,7 +26,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
+import dev.madusha.sltv.ui.util.androidKeyCode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
@@ -96,7 +96,7 @@ fun ChannelCard(
         modifier = modifier
             .height(150.dp)
             .onPreviewKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown && e.key.keyCode.toInt() == AndroidKeyEvent.KEYCODE_MENU) {
+                if (e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_MENU) {
                     onOptions()
                     true
                 } else {

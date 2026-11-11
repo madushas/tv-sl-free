@@ -24,7 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
+import dev.madusha.sltv.ui.util.androidKeyCode
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
@@ -61,7 +61,7 @@ fun PinPad(
     Column(
         modifier.onKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
-            val code = e.key.keyCode.toInt()
+            val code = e.androidKeyCode
             when (code) {
                 in AndroidKeyEvent.KEYCODE_0..AndroidKeyEvent.KEYCODE_9 -> { push(code - AndroidKeyEvent.KEYCODE_0); true }
                 in AndroidKeyEvent.KEYCODE_NUMPAD_0..AndroidKeyEvent.KEYCODE_NUMPAD_9 -> { push(code - AndroidKeyEvent.KEYCODE_NUMPAD_0); true }

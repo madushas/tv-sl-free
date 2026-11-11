@@ -37,7 +37,6 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
@@ -73,6 +72,7 @@ import dev.madusha.sltv.ui.components.ThinProgress
 import dev.madusha.sltv.ui.components.ToastBubble
 import dev.madusha.sltv.ui.components.requestFocusWithRetry
 import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.util.androidKeyCode
 import dev.madusha.sltv.ui.util.clock
 import dev.madusha.sltv.ui.util.dayTime
 import dev.madusha.sltv.ui.util.fmtDuration
@@ -115,7 +115,7 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
             .focusRequester(rootFocus)
             .focusable()
             .onKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) false else handleKey(e.key.keyCode.toInt(), vm, state)
+                if (e.type != KeyEventType.KeyDown) false else handleKey(e.androidKeyCode, vm, state)
             },
     ) {
         AndroidView(
