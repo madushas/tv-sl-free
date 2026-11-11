@@ -35,6 +35,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -62,6 +64,7 @@ import dev.madusha.sltv.core.data.CatchUp
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.ImageUrls
+import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.Badge
 import dev.madusha.sltv.ui.components.ToastBubble
@@ -159,9 +162,11 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
 
 @OptIn(FlowPreview::class)
 @Composable
-fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Unit) {
+fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Unit, entryFocus: FocusRequester) {
     val vm = appViewModel { GuideViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val diagnostics = LocalContainer.current.diagnostics
+    val trace = remember(diagnostics) { { tag: String -> diagnostics.focus(tag) } }
     val nowMs by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(60_000)
@@ -212,6 +217,7 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
         derivedStateOf { Math.floorDiv(state.windowStartMs + (scroll.value / pxPerMs).toLong() - 3 * HOUR_MS, slot) * slot }
     }
     val visTo = visFrom + 9 * HOUR_MS
+    val firstChannelId = state.channels.firstOrNull()?.id // the rail's Right/OK lands on this row's "now" block
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
@@ -234,6 +240,8 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
                                 visTo = visTo,
                                 nowMs = nowMs,
                                 scrollX = { scroll.value },
+                                entry = if (channel.id == firstChannelId) entryFocus else null,
+                                trace = trace,
                                 onFocused = { vm.select(channel, it) },
                                 onClick = { show ->
                                     when {
@@ -294,6 +302,8 @@ private fun GuideRow(
     visTo: Long,
     nowMs: Long,
     scrollX: () -> Int,
+    entry: FocusRequester?,
+    trace: (String) -> Unit,
     onFocused: (EpgEntry) -> Unit,
     onClick: (EpgEntry) -> Unit,
 ) {
@@ -311,7 +321,13 @@ private fun GuideRow(
                 if (start > gapFrom) Spacer(Modifier.width(DP_PER_MINUTE * ((start - gapFrom) / 60_000f)))
                 first = false
                 androidx.compose.runtime.key(show.startMs) {
-                    ProgrammeBlock(channel, show, nowMs, widthMs = show.endMs - start, onFocused = { onFocused(show) }, onClick = { onClick(show) })
+                    ProgrammeBlock(
+                        channel, show, nowMs, widthMs = show.endMs - start,
+                        entry = if (entry != null && show.startMs == liveShow?.startMs) entry else null,
+                        trace = trace,
+                        onFocused = { onFocused(show) },
+                        onClick = { onClick(show) },
+                    )
                 }
                 cursor = show.endMs
             }
@@ -324,7 +340,9 @@ private fun GuideRow(
                 .offset { IntOffset(scrollX(), 0) }
                 .width(CHANNEL_COL)
                 .fillMaxHeight()
-                .padding(end = 4.dp),
+                .padding(end = 4.dp)
+                .then(if (entry != null && liveShow == null) Modifier.focusRequester(entry) else Modifier)
+                .onFocusChanged { trace("guide label ${channel.name} ${if (it.isFocused) "+" else "−"}") },
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
             colors = ClickableSurfaceDefaults.colors(containerColor = scheme.surface, focusedContainerColor = scheme.surfaceVariant),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
@@ -347,6 +365,8 @@ private fun ProgrammeBlock(
     show: EpgEntry,
     nowMs: Long,
     widthMs: Long,
+    entry: FocusRequester?,
+    trace: (String) -> Unit,
     onFocused: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -362,7 +382,11 @@ private fun ProgrammeBlock(
             .width(DP_PER_MINUTE * (widthMs / 60_000f))
             .fillMaxHeight()
             .padding(horizontal = 1.5.dp, vertical = 2.dp)
-            .onFocusChanged { if (it.isFocused) onFocused() },
+            .then(if (entry != null) Modifier.focusRequester(entry) else Modifier)
+            .onFocusChanged {
+                trace("guide block ${channel.name} ${clock(show.startMs)} ${if (it.isFocused) "+" else "−"}")
+                if (it.isFocused) onFocused()
+            },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (live) scheme.secondary.copy(alpha = 0.18f) else scheme.surface,

@@ -104,6 +104,8 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private var progressJob: Job? = null
     private var heartbeatJob: Job? = null
     private var zapStartedAtMs = 0L
+    private var zapPlayAtMs = 0L
+    private var zapReadyAtMs = 0L
     private var sleepJob: Job? = null
     private val audioPrefs = AudioLanguagePrefs(c.app)
     private var playbackRetries = 0
@@ -177,11 +179,24 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             pc.onReady = {
                 playbackRetries = 0
                 if (zapStartedAtMs != 0L) {
-                    c.diagnostics.recordZap(android.os.SystemClock.elapsedRealtime() - zapStartedAtMs)
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    c.diagnostics.recordZap(now - zapStartedAtMs)
+                    if (zapPlayAtMs != 0L) {
+                        c.diagnostics.recordZapPhases(linkMs = zapPlayAtMs - zapStartedAtMs, loadMs = now - zapPlayAtMs)
+                        zapReadyAtMs = now
+                    }
                     zapStartedAtMs = 0L
+                    zapPlayAtMs = 0L
+                    noteLiveWindow()
                 }
                 _state.update { it.copy(loading = false, error = null) }
                 if (_state.value.isLive) prefetchNeighbours()
+            }
+            pc.onFirstFrame = {
+                if (zapReadyAtMs != 0L) {
+                    c.diagnostics.recordFirstFrame(android.os.SystemClock.elapsedRealtime() - zapReadyAtMs)
+                    zapReadyAtMs = 0L
+                }
             }
             pc.onError = ::onPlaybackError
             pc.onStalled = {
@@ -286,6 +301,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 controller?.nowPlayingTitle = channel.name
                 controller?.preferAudio(audioPrefs.get(channel.id))
                 controller?.armWatchdog()
+                if (zapStartedAtMs != 0L) zapPlayAtMs = android.os.SystemClock.elapsedRealtime()
                 controller?.play(l, quality)
                 startHeartbeat(l.limitToken)
                 return
@@ -299,6 +315,19 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             delay(RetryPolicy.linkBackoffMs(attempt))
         }
         fail("Couldn't start this channel (${lastError?.message ?: "unknown error"}).")
+    }
+
+    /** Diagnostics: how far back this live stream can be rewound, and how far behind live playback started. */
+    private fun noteLiveWindow() {
+        val pc = controller ?: return
+        if (!_state.value.isLive) return
+        val window = pc.liveWindowMs()
+        if (window < 0) return
+        val behind = pc.snapshot().liveOffsetMs
+        c.diagnostics.note(
+            "live-window",
+            "${current?.name}: rewind window ${window / 1000} s" + if (behind >= 0) " · started ${behind / 1000} s behind live" else "",
+        )
     }
 
     /** Best-effort stream-slot heartbeat. The interval is a guess (60 s) — the backend doesn't document one. */

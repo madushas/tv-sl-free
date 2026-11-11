@@ -49,6 +49,7 @@ class DiagnosticsViewModel(private val c: AppContainer) : ViewModel() {
         .map { it.values.sortedBy(ApiCallRecord::label) }
         .stateInUi(viewModelScope, emptyList())
     val perf: StateFlow<PerfSnapshot> = c.diagnostics.perf
+    val focusTrace: StateFlow<List<String>> = c.diagnostics.focusTrace
 
     private val _storage = MutableStateFlow("Storage: calculating…")
     val storage: StateFlow<String> = _storage.asStateFlow()
@@ -93,6 +94,7 @@ fun DiagnosticsScreen() {
     val calls by vm.calls.collectAsStateWithLifecycle()
     val probes by vm.probes.collectAsStateWithLifecycle()
     val perf by vm.perf.collectAsStateWithLifecycle()
+    val focusTrace by vm.focusTrace.collectAsStateWithLifecycle()
     val storage by vm.storage.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val record = calls.firstOrNull { it.label == selected }
@@ -115,8 +117,12 @@ fun DiagnosticsScreen() {
                 )
                 Text(
                     perf.medianZapMs?.let {
-                        "Zap to first frame: median ${it} ms · p90 ${perf.p90ZapMs} ms · last ${perf.zapMs.last()} ms"
-                    } ?: "Zap to first frame: no zaps yet",
+                        "Zap to ready: median ${it} ms · p90 ${perf.p90ZapMs} ms · last ${perf.zapMs.last()} ms"
+                    } ?: "Zap to ready: no zaps yet",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    "Zap phases (median): link+debounce ${perf.medianLinkMs ?: "—"} ms · load→ready ${perf.medianLoadMs ?: "—"} ms · ready→frame ${perf.medianFrameMs ?: "—"} ms",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text(storage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -146,6 +152,14 @@ fun DiagnosticsScreen() {
             // One Text per line: a single huge Text would be slow to lay out on a weak TV box.
             items((record?.shape ?: "").lines()) { line ->
                 Text(line, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            }
+            if (record == null) {
+                item {
+                    Text("Focus trace (newest first; + gained, − lost)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+                }
+                items(focusTrace.asReversed().take(24)) { line ->
+                    Text(line, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                }
             }
         }
     }

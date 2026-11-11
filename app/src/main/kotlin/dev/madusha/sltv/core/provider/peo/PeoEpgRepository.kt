@@ -45,6 +45,8 @@ class PeoEpgRepository(
     private val gate = Semaphore(2)
     private val fetchedAt = ConcurrentHashMap<Long, Long>()
     private val _lastError = MutableStateFlow<String?>(null)
+    private val replayProbed = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var probeCandidate: Triple<String, String, String>? = null // channel, title, replay manifest URL
 
     override val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
@@ -86,6 +88,7 @@ class PeoEpgRepository(
         // One channel without guide data is normal; only report an error when EVERY channel failed.
         if (results.all { it.isFailure }) throw results.first().exceptionOrNull() ?: IllegalStateException("guide fetch failed")
         dao.prune(now - PRUNE_H * H)
+        probeReplayOnce()
     }.also { r ->
         r.onSuccess { _lastError.value = null }
         r.onFailure { _lastError.value = describe(it) }
@@ -98,7 +101,12 @@ class PeoEpgRepository(
         }
         val shows = withContext(Dispatchers.Default) { PeoMappers.epg(root) }
         fetchedAt[channelId] = now
-        diagnostics.note("peo-epg-parse", "${channel.uid}: ${shows.size} programmes recognised")
+        diagnostics.note("peo-epg-parse", "${channel.uid}: ${shows.size} programmes recognised, ${shows.count { it.replayUrl != null }} with a replay URL")
+        if (probeCandidate == null && !replayProbed.get()) {
+            shows.lastOrNull { it.replayUrl != null && it.endMs < now }?.let { s ->
+                s.replayUrl?.let { probeCandidate = Triple(channel.name, s.title, it) }
+            }
+        }
         check(shows.isNotEmpty()) { "no programmes recognised for ${channel.name}" }
         // replace this channel's span atomically (rows are keyed by channel + start)
         db.withTransaction {
@@ -112,6 +120,15 @@ class PeoEpgRepository(
                 },
             )
         }
+    }
+
+    /** Once per run: is a past programme's own manifest open to this guest session? Result shows in Diagnostics (peo-replay-probe). */
+    private suspend fun probeReplayOnce() {
+        val (name, title, url) = probeCandidate ?: return
+        if (!replayProbed.compareAndSet(false, true)) return
+        val anon = clients.probe(url, withGuestToken = false)
+        val guest = clients.probe(url, withGuestToken = true)
+        diagnostics.note("peo-replay-probe", "$name · $title: no token → $anon · guest token → $guest")
     }
 
     private fun describe(e: Throwable): String = when (e) {

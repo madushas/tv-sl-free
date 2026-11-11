@@ -1,5 +1,6 @@
 package dev.madusha.sltv.ui.screens
 
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -39,6 +40,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -49,8 +53,10 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.player.DeviceTier
+import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.nav.Tab
 import dev.madusha.sltv.ui.theme.Dimens
+import dev.madusha.sltv.ui.util.androidKeyCode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,9 +89,15 @@ fun HomeScreen(
     val focusManager = LocalFocusManager.current
     val railFocus = remember { FocusRequester() }
     val contentFocus = remember { FocusRequester() }
+    val guideEntry = remember { FocusRequester() }
+    val diagnostics = LocalContainer.current.diagnostics
     var railHasFocus by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var switchJob by remember { mutableStateOf<Job?>(null) }
+
+    // The Guide is a very wide scroller; relying on the geometric focus search to enter it lost focus straight back to the
+    // rail (Right/OK did nothing). Enter it explicitly, on the first row's "now" block. False = not ready, use normal search.
+    fun enterGuide(): Boolean = tab == Tab.Guide && runCatching { guideEntry.requestFocus() }.getOrDefault(false)
 
     // Land in the content first (leanback): the rail is one Left-press away.
     LaunchedEffect(Unit) { runCatching { contentFocus.requestFocus() } }
@@ -103,11 +115,12 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(start = Dimens.RailCollapsed + 8.dp)
                 .focusRequester(contentFocus)
+                .onFocusChanged { diagnostics.focus("content ${if (it.hasFocus) "+" else "−"} (${tab.label})") }
                 .focusRestorer(),
         ) {
             when (tab) {
                 Tab.Live -> LiveScreen(onChannelSelected = onChannelSelected, onOpenParental = onOpenParental)
-                Tab.Guide -> GuideScreen(onWatchLive = onChannelSelected, onCatchup = onCatchup)
+                Tab.Guide -> GuideScreen(onWatchLive = onChannelSelected, onCatchup = onCatchup, entryFocus = guideEntry)
                 Tab.Search -> SearchScreen(onChannelSelected = onChannelSelected)
                 Tab.Settings -> SettingsScreen(onOpenDiagnostics, onOpenHidden, onOpenParental, onOpenDevices, onSignedOut)
             }
@@ -141,10 +154,12 @@ fun HomeScreen(
                             onTabChange(t)
                         }
                     },
+                    onEnterRight = if (t == Tab.Guide) ({ enterGuide() }) else null,
+                    trace = diagnostics::focus,
                     onClick = {
                         switchJob?.cancel()
                         onTabChange(t)
-                        focusManager.moveFocus(FocusDirection.Right)
+                        if (!(t == Tab.Guide && enterGuide())) focusManager.moveFocus(FocusDirection.Right)
                     },
                 )
             }
@@ -153,14 +168,28 @@ fun HomeScreen(
 }
 
 @Composable
-private fun RailItem(tab: Tab, selected: Boolean, expanded: Boolean, onFocused: () -> Unit, onClick: () -> Unit) {
+private fun RailItem(
+    tab: Tab,
+    selected: Boolean,
+    expanded: Boolean,
+    onFocused: () -> Unit,
+    onEnterRight: (() -> Boolean)?,
+    trace: (String) -> Unit,
+    onClick: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp)
-            .onFocusChanged { if (it.isFocused) onFocused() },
+            .onPreviewKeyEvent { e ->
+                onEnterRight != null && e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT && onEnterRight()
+            }
+            .onFocusChanged {
+                trace("rail ${tab.label} ${if (it.isFocused) "+" else "−"}")
+                if (it.isFocused) onFocused()
+            },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(26.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) scheme.primary.copy(alpha = 0.20f) else Color.Transparent,

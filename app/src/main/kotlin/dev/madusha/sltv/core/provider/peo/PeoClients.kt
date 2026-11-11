@@ -99,12 +99,12 @@ class PeoHeadersInterceptor(private val session: PeoSession, private val userAge
 
 /** PEO's two API hosts on one OkHttp client (shared pool/cache/DNS with the rest of the app). */
 class PeoClients(
-    baseHttp: OkHttpClient,
+    private val baseHttp: OkHttpClient,
     cache: Cache,
     json: Json,
     diagnostics: DiagnosticsStore,
     deviceId: String,
-    userAgent: String,
+    private val userAgent: String,
 ) {
     val session = PeoSession(baseHttp, json, deviceId, userAgent)
 
@@ -117,6 +117,22 @@ class PeoClients(
 
     val screen = ApiClient(client, json, PeoApiConfig.SCREEN, diagnostics)
     val details = ApiClient(client, json, PeoApiConfig.DETAILS, diagnostics)
+
+    /**
+     * Diagnostics only: one GET of a stream manifest, reporting just the status ("HTTP 200") or the exception name.
+     * Used once per run to learn whether past-programme (replay) streams are open to this guest session. Never throws.
+     */
+    suspend fun probe(url: String, withGuestToken: Boolean): String = try {
+        val b = Request.Builder().url(url).header("User-Agent", userAgent)
+        if (withGuestToken) {
+            b.header("Authorization", "Bearer ${session.accessToken()}").header("X-Tenant-Id", PeoApiConfig.TENANT_ID)
+        }
+        baseHttp.newCall(b.build()).await().use { "HTTP ${it.code}" }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        e.javaClass.simpleName
+    }
 
     /** Refresh once on 403 and retry once — never loop. */
     suspend fun <T> retryOn403(block: suspend () -> T): T = try {

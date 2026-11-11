@@ -93,11 +93,9 @@ class PeoChannelRepository(
                 candidates.map { item ->
                     async {
                         gate.withPermit {
-                            val cdn = catching {
-                                clients.retryOn403 {
-                                    clients.details.get("peo-detail", "api/content-details/by-slug/${item.slug}", forceRefresh = force)
-                                }
-                            }.getOrNull()?.let(PeoMappers::cdnUrl)
+                            // Stream URLs are stable (24 h cache, seed-verified): a background refresh only resolves channels
+                            // it has never seen. An explicit "Refresh channel lineup" (force) re-resolves everything.
+                            val cdn = if (!force && previous.containsKey(item.slug)) null else resolveStream(item.slug, force)
                             val stream = cdn ?: previous[item.slug]?.streamUrl ?: PeoSeed.streamFor(item.slug)
                             if (stream != null && PeoMappers.isClearHls(stream)) PeoEntry(item.slug, item.name, item.posterUrl, stream) else null
                         }
@@ -119,8 +117,25 @@ class PeoChannelRepository(
     override suspend fun liveLink(channel: Channel, allowCached: Boolean): LiveLink {
         val entry = entries.value?.firstOrNull { it.slug == channel.uid }
             ?: throw StreamUnavailableException("This channel is no longer in the free lineup.")
+        // allowCached=false means the stored URL just failed: re-resolve THIS channel only, then remember the new URL.
+        if (!allowCached) {
+            resolveStream(entry.slug, force = true)?.takeIf { it != entry.streamUrl && PeoMappers.isClearHls(it) }?.let { fresh ->
+                val updated = entries.value.orEmpty().map { if (it.slug == entry.slug) it.copy(streamUrl = fresh) else it }
+                entries.value = updated
+                withContext(Dispatchers.IO) { writeFile(PeoLineupFile(fetchedAtMs, updated)) }
+                return LiveLink(streamUrl = fresh, licenseUrl = null, mimeType = HLS_MIME)
+            }
+        }
         return LiveLink(streamUrl = entry.streamUrl, licenseUrl = null, mimeType = HLS_MIME)
     }
+
+    /** `by-slug` → clear-HLS `cdnUrl`, or null (network error, missing, or a paid/DRM channel). */
+    private suspend fun resolveStream(slug: String, force: Boolean): String? =
+        catching {
+            clients.retryOn403 {
+                clients.details.get("peo-detail", "api/content-details/by-slug/$slug", forceRefresh = force)
+            }
+        }.getOrNull()?.let(PeoMappers::cdnUrl)
 
     override suspend fun catchupLink(channel: Channel, showId: Long): LiveLink =
         throw StreamUnavailableException("Catch-up isn't offered by PEO TV Free.")

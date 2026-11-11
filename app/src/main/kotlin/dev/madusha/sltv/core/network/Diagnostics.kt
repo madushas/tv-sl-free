@@ -28,11 +28,23 @@ data class PerfSnapshot(
     val requests: Int = 0,
     val fromCache: Int = 0,
     val notModified: Int = 0,
+    /** Zap start → player READY. */
     val zapMs: List<Long> = emptyList(),
+    /** Zap start → play() called (debounce + link). */
+    val linkMs: List<Long> = emptyList(),
+    /** play() called → READY (manifest, first segment, decoder). */
+    val loadMs: List<Long> = emptyList(),
+    /** READY → first rendered video frame. */
+    val frameMs: List<Long> = emptyList(),
 ) {
     val cacheHitPercent: Int get() = if (requests == 0) 0 else (100 * (fromCache + notModified)) / requests
-    val medianZapMs: Long? get() = zapMs.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+    val medianZapMs: Long? get() = median(zapMs)
     val p90ZapMs: Long? get() = zapMs.sorted().let { if (it.isEmpty()) null else it[(it.size * 9 / 10).coerceAtMost(it.size - 1)] }
+    val medianLinkMs: Long? get() = median(linkMs)
+    val medianLoadMs: Long? get() = median(loadMs)
+    val medianFrameMs: Long? get() = median(frameMs)
+
+    private fun median(l: List<Long>): Long? = l.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
 }
 
 /** In-memory only (never persisted). Holds the latest call per label for Settings -> Diagnostics. */
@@ -44,6 +56,18 @@ class DiagnosticsStore {
     val perf: StateFlow<PerfSnapshot> = _perf.asStateFlow()
 
     fun recordZap(ms: Long) = _perf.update { it.copy(zapMs = (it.zapMs + ms).takeLast(20)) }
+
+    /** Where a zap spends its time: [linkMs] before play(), [loadMs] from play() to READY. */
+    fun recordZapPhases(linkMs: Long, loadMs: Long) =
+        _perf.update { it.copy(linkMs = (it.linkMs + linkMs).takeLast(20), loadMs = (it.loadMs + loadMs).takeLast(20)) }
+
+    fun recordFirstFrame(ms: Long) = _perf.update { it.copy(frameMs = (it.frameMs + ms).takeLast(20)) }
+
+    // Rolling focus log (newest last) so "focus goes somewhere and bounces back" can be read off the Diagnostics screen.
+    private val _focusTrace = MutableStateFlow<List<String>>(emptyList())
+    val focusTrace: StateFlow<List<String>> = _focusTrace.asStateFlow()
+
+    fun focus(tag: String) = _focusTrace.update { (it + "${System.currentTimeMillis() % 100_000} $tag").takeLast(40) }
 
     fun record(label: String, method: String, url: HttpUrl, status: Int, ms: Long, body: JsonElement?, via: String = "net") =
         put(ApiCallRecord(label, method, shape(url), status, ms, null, body?.let { ShapeRedactor.skeleton(it) }, now(), via))

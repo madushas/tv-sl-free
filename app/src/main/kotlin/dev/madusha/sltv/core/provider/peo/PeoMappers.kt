@@ -11,7 +11,15 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 data class PeoCatalogItem(val id: Long, val slug: String, val name: String, val posterUrl: String?, val free: Boolean)
-data class PeoShow(val startMs: Long, val endMs: Long, val title: String, val synopsis: String?, val genre: String?)
+/** [replayUrl] = the programme's own VOD HLS (`cdnUrl` in the guide payload), present on past programmes when the token allows. */
+data class PeoShow(
+    val startMs: Long,
+    val endMs: Long,
+    val title: String,
+    val synopsis: String?,
+    val genre: String?,
+    val replayUrl: String? = null,
+)
 
 /** Pure parsing (no Android types), covered by provider response-shape tests. */
 object PeoMappers {
@@ -79,7 +87,8 @@ object PeoMappers {
                     val start = o.string("startDateTime")?.let(TimeParser::parse) ?: return@forEach
                     val end = o.string("endDateTime")?.let(TimeParser::parse) ?: return@forEach
                     val title = o.string("title") ?: return@forEach
-                    if (end > start) out += PeoShow(start, end, title, o.string("synopsis"), o.string("genre"))
+                    val replay = o.string("cdnUrl")?.takeIf { it.startsWith("http") }
+                    if (end > start) out += PeoShow(start, end, title, o.string("synopsis"), o.string("genre"), replay)
                 }
             }
         }

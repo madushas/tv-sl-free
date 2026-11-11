@@ -49,6 +49,7 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
     var onReady: (() -> Unit)? = null
     var onError: ((PlaybackException) -> Unit)? = null
     var onStalled: (() -> Unit)? = null
+    var onFirstFrame: (() -> Unit)? = null
     var onAudioOptions: ((List<AudioOption>) -> Unit)? = null
     var onVideoAspect: ((Float) -> Unit)? = null
     var nowPlayingTitle: String? = null
@@ -76,6 +77,10 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
         override fun onPlayerError(error: PlaybackException) {
             stopWatchdog()
             onError?.invoke(error)
+        }
+
+        override fun onRenderedFirstFrame() {
+            onFirstFrame?.invoke()
         }
 
         override fun onVideoSizeChanged(size: VideoSize) {
@@ -278,6 +283,14 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
             liveOffsetMs = if (off == C.TIME_UNSET) -1 else off,
             playing = player.isPlaying,
         )
+    }
+
+    /** Length of the seekable live window in ms (how far back a live stream can be rewound), or -1 if not live / unknown. */
+    fun liveWindowMs(): Long {
+        val tl = player.currentTimeline
+        if (tl.isEmpty) return -1
+        val w = tl.getWindow(player.currentMediaItemIndex, Timeline.Window())
+        return if (w.isLive() && w.durationMs != C.TIME_UNSET) w.durationMs else -1
     }
 
     fun release() {
