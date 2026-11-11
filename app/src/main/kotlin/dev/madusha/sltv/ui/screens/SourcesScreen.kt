@@ -1,0 +1,199 @@
+package dev.madusha.sltv.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.tv.material3.Button
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import dev.madusha.sltv.App
+import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.core.provider.TvProvider
+import dev.madusha.sltv.ui.appViewModel
+import dev.madusha.sltv.ui.components.ScreenHeader
+import dev.madusha.sltv.ui.theme.Dimens
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+class SourcesViewModel(private val c: AppContainer) : ViewModel() {
+    val active: TvProvider = c.provider
+
+    private val _dialogSignedIn = MutableStateFlow<Boolean?>(null)
+    val dialogSignedIn: StateFlow<Boolean?> = _dialogSignedIn.asStateFlow()
+
+    private val _deviceId = MutableStateFlow("")
+    val deviceId: StateFlow<String> = _deviceId.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _dialogSignedIn.value = c.tokenStore.load() != null
+            _deviceId.value = c.tokenStore.deviceId()
+        }
+    }
+
+    /** Persists the choice and restarts the process (the object graph is built per source). */
+    fun switchTo(next: TvProvider) = (c.app as App).switchProvider(next)
+
+    fun signOut(onDone: () -> Unit) {
+        viewModelScope.launch {
+            c.authRepository.logout()
+            onDone()
+        }
+    }
+}
+
+/**
+ * Both TV sources side by side, as equals. The active one is marked and offers its account actions;
+ * the other offers a switch (confirm + restart). Lives in the sidebar (bottom) so it is one press away from anywhere.
+ */
+@Composable
+fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit) {
+    val vm = appViewModel { SourcesViewModel(it) }
+    val signedIn by vm.dialogSignedIn.collectAsStateWithLifecycle()
+    val deviceId by vm.deviceId.collectAsStateWithLifecycle()
+    var confirm by remember { mutableStateOf<TvProvider?>(null) }
+
+    Column(
+        Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV),
+    ) {
+        ScreenHeader(
+            "Sources & accounts",
+            subtitle = "Two equal ways to watch. Switching restarts the app; favourites, hidden channels and parental settings are kept.",
+        )
+        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            val peoActive = vm.active == TvProvider.PEO_PUBLIC
+            val dialogActive = vm.active == TvProvider.DIALOG
+
+            SourceCard(
+                modifier = Modifier.weight(1f),
+                name = TvProvider.PEO_PUBLIC.displayName,
+                tagline = "Guest mode — just watch.",
+                facts = listOf("No account or sign-in", "About 17 free channels", "Works on any connection"),
+                status = null,
+                active = peoActive,
+            ) {
+                if (peoActive) {
+                    Text("You're watching this source.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Button(onClick = { confirm = TvProvider.PEO_PUBLIC }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Switch to ${TvProvider.PEO_PUBLIC.displayName}")
+                    }
+                }
+            }
+
+            SourceCard(
+                modifier = Modifier.weight(1f),
+                name = TvProvider.DIALOG.displayName,
+                tagline = "Your own Dialog subscription.",
+                facts = listOf("Full lineup with catch-up and age ratings", "Plays only on a Dialog connection"),
+                status = when (signedIn) {
+                    true -> "Signed in"
+                    false -> "Not signed in"
+                    null -> null
+                },
+                active = dialogActive,
+            ) {
+                if (!dialogActive) {
+                    Button(onClick = { confirm = TvProvider.DIALOG }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Switch to ${TvProvider.DIALOG.displayName}")
+                    }
+                    if (signedIn == false) {
+                        Text(
+                            "You'll be asked to sign in after the restart.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Button(onClick = onOpenDevices, modifier = Modifier.fillMaxWidth()) { Text("Registered devices") }
+                    Button(onClick = { vm.signOut(onSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+                    if (deviceId.isNotBlank()) {
+                        Text(
+                            "Advanced · device ID $deviceId",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    confirm?.let { next ->
+        Dialog(onDismissRequest = { confirm = null }) {
+            Surface(shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Switch to ${next.displayName}?", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "The app restarts. Favourites, hidden channels and parental settings are kept.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(onClick = { vm.switchTo(next) }) { Text("Switch and restart") }
+                    Button(onClick = { confirm = null }) { Text("Cancel") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceCard(
+    modifier: Modifier,
+    name: String,
+    tagline: String,
+    facts: List<String>,
+    status: String?,
+    active: Boolean,
+    actions: @Composable ColumnScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(Dimens.CardRadius + 4.dp)
+    Column(
+        modifier
+            .background(scheme.surfaceVariant.copy(alpha = 0.35f), shape)
+            .border(if (active) 2.dp else 1.dp, if (active) scheme.primary else scheme.onSurface.copy(alpha = 0.12f), shape)
+            .padding(28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(name, style = MaterialTheme.typography.headlineSmall)
+            if (active) {
+                Box(Modifier.background(scheme.primary.copy(alpha = 0.22f), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                    Text("ACTIVE", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                }
+            }
+        }
+        Text(tagline, style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            facts.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium) }
+        }
+        status?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = scheme.primary) }
+        Spacer(Modifier.weight(1f))
+        actions()
+    }
+}

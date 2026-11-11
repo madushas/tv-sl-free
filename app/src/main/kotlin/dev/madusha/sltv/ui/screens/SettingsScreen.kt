@@ -119,15 +119,13 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 private fun mb(bytes: Long) = if (bytes < 1_000_000) "${bytes / 1000} KB" else "%.1f MB".format(bytes / 1_000_000.0)
 
 @Composable
-fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOpenParental: () -> Unit, onOpenDevices: () -> Unit, onSignedOut: () -> Unit) {
+fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOpenParental: () -> Unit, onOpenSources: () -> Unit) {
     val vm = appViewModel { SettingsViewModel(it) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val hidden by vm.hidden.collectAsStateWithLifecycle()
     val parental by vm.parental.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
-    val deviceId by vm.deviceId.collectAsStateWithLifecycle()
-    var confirmSwitch by remember { mutableStateOf<TvProvider?>(null) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -139,10 +137,9 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
 
             item { Header("TV source") }
             item {
-                val other = TvProvider.entries.first { it != vm.provider }
                 SettingsRow(
-                    "Source", { confirmSwitch = other }, value = vm.provider.displayName,
-                    supporting = "${vm.provider.networkNote}. Press OK to switch to ${other.displayName}.",
+                    "Sources & accounts", onOpenSources, value = vm.provider.displayName,
+                    supporting = "Switch between PEO TV Free and Dialog Play, manage sign-in and devices",
                 )
             }
 
@@ -181,20 +178,8 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
             }
             item { SettingsRow("Clear cache", vm::clearCache, supporting = "Keeps favourites, parental settings and your sign-in") }
 
-            item { Header("Account & support") }
-            if (vm.provider.hasAccount) {
-                item {
-                    SettingsRow(
-                        "Device ID", {}, value = deviceId,
-                        supporting = "This app's sign-in identity (login_type “Mac”). Sign-in only succeeds when this ID is already paired with the Dialog account.",
-                    )
-                }
-                item { SettingsRow("Registered devices", onOpenDevices, supporting = "Boxes signed in to this account (read-only)") }
-            }
+            item { Header("Support") }
             item { SettingsRow("Diagnostics", onOpenDiagnostics) }
-            if (vm.provider.hasAccount) {
-                item { SettingsRow("Sign out", { vm.signOut(onSignedOut) }) }
-            }
 
             item { Header("About") }
             item {
@@ -210,22 +195,6 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-            }
-        }
-        confirmSwitch?.let { next ->
-            Dialog(onDismissRequest = { confirmSwitch = null }) {
-                Surface(shape = RoundedCornerShape(16.dp)) {
-                    Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Switch to ${next.displayName}?", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            "The app restarts. Favourites, hidden channels and parental settings are kept.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Button(onClick = { vm.switchProvider(next) }) { Text("Switch and restart") }
-                        Button(onClick = { confirmSwitch = null }) { Text("Cancel") }
-                    }
                 }
             }
         }

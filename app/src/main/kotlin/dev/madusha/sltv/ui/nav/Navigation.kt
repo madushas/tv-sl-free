@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 
-enum class Tab(val label: String) { Live("Live TV"), Guide("Guide"), Search("Search"), Settings("Settings") }
+enum class Tab(val label: String) { Live("Live TV"), Guide("Guide"), Search("Search"), Settings("Settings"), Sources("Sources") }
 
 sealed interface Screen {
     data object Login : Screen

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -67,6 +68,7 @@ private fun Tab.icon(): ImageVector = when (this) {
     Tab.Guide -> Icons.Filled.DateRange
     Tab.Search -> Icons.Filled.Search
     Tab.Settings -> Icons.Filled.Settings
+    Tab.Sources -> Icons.Filled.AccountCircle
 }
 
 /**
@@ -122,7 +124,8 @@ fun HomeScreen(
                 Tab.Live -> LiveScreen(onChannelSelected = onChannelSelected, onOpenParental = onOpenParental)
                 Tab.Guide -> GuideScreen(onWatchLive = onChannelSelected, onCatchup = onCatchup, entryFocus = guideEntry)
                 Tab.Search -> SearchScreen(onChannelSelected = onChannelSelected)
-                Tab.Settings -> SettingsScreen(onOpenDiagnostics, onOpenHidden, onOpenParental, onOpenDevices, onSignedOut)
+                Tab.Settings -> SettingsScreen(onOpenDiagnostics, onOpenHidden, onOpenParental, onOpenSources = { onTabChange(Tab.Sources) })
+                Tab.Sources -> SourcesScreen(onOpenDevices = onOpenDevices, onSignedOut = onSignedOut)
             }
         }
 
@@ -140,29 +143,32 @@ fun HomeScreen(
                 .focusRequester(railFocus)
                 .onFocusChanged { railHasFocus = it.hasFocus }
                 .focusRestorer(),
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         ) {
-            Tab.entries.forEach { t ->
-                RailItem(
-                    tab = t,
-                    selected = t == tab,
-                    expanded = railHasFocus,
-                    onFocused = {
-                        switchJob?.cancel()
-                        switchJob = scope.launch {
-                            delay(200) // skimming past tabs must not instantiate each one
-                            onTabChange(t)
-                        }
-                    },
-                    onEnterRight = if (t == Tab.Guide) ({ enterGuide() }) else null,
-                    trace = diagnostics::focus,
-                    onClick = {
-                        switchJob?.cancel()
+            @Composable
+            fun item(t: Tab) = RailItem(
+                tab = t,
+                selected = t == tab,
+                expanded = railHasFocus,
+                onFocused = {
+                    switchJob?.cancel()
+                    switchJob = scope.launch {
+                        delay(200) // skimming past tabs must not instantiate each one
                         onTabChange(t)
-                        if (!(t == Tab.Guide && enterGuide())) focusManager.moveFocus(FocusDirection.Right)
-                    },
-                )
+                    }
+                },
+                onEnterRight = if (t == Tab.Guide) ({ enterGuide() }) else null,
+                trace = diagnostics::focus,
+                onClick = {
+                    switchJob?.cancel()
+                    onTabChange(t)
+                    if (!(t == Tab.Guide && enterGuide())) focusManager.moveFocus(FocusDirection.Right)
+                },
+            )
+            // Main tabs centred; Sources (engine / account switching) pinned to the bottom.
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
+                Tab.entries.filter { it != Tab.Sources }.forEach { item(it) }
             }
+            item(Tab.Sources)
         }
     }
 }
