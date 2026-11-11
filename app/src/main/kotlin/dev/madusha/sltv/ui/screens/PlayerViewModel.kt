@@ -22,6 +22,7 @@ import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.core.util.ticker
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 
 enum class Panel { None, Channels, Menu }
@@ -106,6 +108,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private var zapStartedAtMs = 0L
     private var zapPlayAtMs = 0L
     private var zapReadyAtMs = 0L
+    private var firstFrame = CompletableDeferred<Unit>()
     private var sleepJob: Job? = null
     private val audioPrefs = AudioLanguagePrefs(c.app)
     private var playbackRetries = 0
@@ -193,6 +196,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 if (_state.value.isLive) prefetchNeighbours()
             }
             pc.onFirstFrame = {
+                firstFrame.complete(Unit)
                 if (zapReadyAtMs != 0L) {
                     c.diagnostics.recordFirstFrame(android.os.SystemClock.elapsedRealtime() - zapReadyAtMs)
                     zapReadyAtMs = 0L
@@ -283,6 +287,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             )
         }
         showOverlay()
+        firstFrame = CompletableDeferred()
         observeEpg(channel)
         tuneJob = viewModelScope.launch {
             delay(ZAP_DEBOUNCE_MS) // rapid Channel-Up presses collapse into one network round-trip
@@ -473,7 +478,9 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         epgJob?.cancel()
         epgJob = viewModelScope.launch {
             launch {
-                delay(500)
+                // Network for the guide waits until the picture is up (or 5 s, e.g. if the first frame never comes):
+                // it must not compete with the manifest/segment requests of the zap itself.
+                withTimeoutOrNull(EPG_AFTER_FRAME_TIMEOUT_MS) { firstFrame.await() }
                 val lineup = c.channels.lineupIds
                 c.epg.ensureOne(lineup, channel.id)
                 c.epg.ensureInfoSoon(listOf(channel.id), hoursAhead = 2) // description/rating/image for now + next
@@ -652,6 +659,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     private companion object {
         const val ZAP_DEBOUNCE_MS = 150L
+        const val EPG_AFTER_FRAME_TIMEOUT_MS = 5_000L
         const val NUMBER_COMMIT_MS = 1_500L
         const val OVERLAY_MS = 4_500L
         const val LIVE_EDGE_SLACK_MS = 20_000L

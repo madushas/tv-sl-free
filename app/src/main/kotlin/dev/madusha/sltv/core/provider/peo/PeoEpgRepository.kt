@@ -45,7 +45,9 @@ class PeoEpgRepository(
     private val gate = Semaphore(2)
     private val fetchedAt = ConcurrentHashMap<Long, Long>()
     private val _lastError = MutableStateFlow<String?>(null)
-    private val replayProbed = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val channelsFetched = java.util.concurrent.atomic.AtomicInteger()
+    private val channelsWithReplay = java.util.concurrent.atomic.AtomicInteger()
+    private val replayProbed =java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var probeCandidate: Triple<String, String, String>? = null // channel, title, replay manifest URL
 
     override val lastError: StateFlow<String?> = _lastError.asStateFlow()
@@ -102,6 +104,9 @@ class PeoEpgRepository(
         val shows = withContext(Dispatchers.Default) { PeoMappers.epg(root) }
         fetchedAt[channelId] = now
         diagnostics.note("peo-epg-parse", "${channel.uid}: ${shows.size} programmes recognised, ${shows.count { it.replayUrl != null }} with a replay URL")
+        val fetched = channelsFetched.incrementAndGet()
+        val withReplay = if (shows.any { it.replayUrl != null }) channelsWithReplay.incrementAndGet() else channelsWithReplay.get()
+        diagnostics.note("peo-replay-summary", "$withReplay of $fetched channels fetched so far carry replay URLs")
         if (probeCandidate == null && !replayProbed.get()) {
             shows.lastOrNull { it.replayUrl != null && it.endMs < now }?.let { s ->
                 s.replayUrl?.let { probeCandidate = Triple(channel.name, s.title, it) }

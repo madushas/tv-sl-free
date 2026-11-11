@@ -195,6 +195,8 @@ private fun handleKey(code: Int, vm: PlayerViewModel, s: PlayerState): Boolean {
         AKey.KEYCODE_MENU, AKey.KEYCODE_SETTINGS -> { vm.openMenu(); return true }
         AKey.KEYCODE_GUIDE -> { vm.openChannels(); return true }
     }
+    // The options panel hangs off the right edge and is a plain vertical list, so Left = "back out of it" (Back works too).
+    if (s.panel == Panel.Menu && code == AKey.KEYCODE_DPAD_LEFT) { vm.closePanel(); return true }
     if (panelOpen) return false // D-pad belongs to the open panel
     val live = s.isLive
     when (code) {
