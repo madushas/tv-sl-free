@@ -145,9 +145,11 @@ class ParentalViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     /** "Forgot PIN": sign the device out first, then wipe the parental settings (§6). */
+    val hasAccount: Boolean get() = c.provider.hasAccount
+
     fun forgotPin(onSignedOut: () -> Unit) {
         viewModelScope.launch {
-            c.authRepository.logout()
+            if (c.provider.hasAccount) c.authRepository.logout()
             c.parental.resetAll()
             onSignedOut()
         }
@@ -177,7 +179,7 @@ fun ParentalScreen(onSignedOut: () -> Unit) {
             ParentalStep.ChangeNew -> PinOverlay("New PIN", vm::onPin, error = ui.error, onCancel = { vm.goTo(ParentalStep.Menu) })
             ParentalStep.ChangeConfirm -> PinOverlay("Confirm new PIN", vm::onPin, busy = ui.busy, error = ui.error, onCancel = { vm.goTo(ParentalStep.Menu) })
             ParentalStep.Channels -> ChannelLocks(channels, st, vm)
-            ParentalStep.ConfirmForgot -> ForgotConfirm(onCancel = { vm.goTo(ParentalStep.Menu) }, onConfirm = { vm.forgotPin(onSignedOut) })
+            ParentalStep.ConfirmForgot -> ForgotConfirm(onCancel = { vm.goTo(ParentalStep.Menu) }, onConfirm = { vm.forgotPin(onSignedOut) }, hasAccount = vm.hasAccount)
             ParentalStep.Menu -> MenuList(vm, st, ui.error)
         }
     }
@@ -235,16 +237,17 @@ private fun ChannelLocks(channels: List<Channel>, st: ParentalState, vm: Parenta
 }
 
 @Composable
-private fun ForgotConfirm(onCancel: () -> Unit, onConfirm: () -> Unit) {
+private fun ForgotConfirm(onCancel: () -> Unit, onConfirm: () -> Unit, hasAccount: Boolean) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(48.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
             Text("Reset parental controls?", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "This signs the device out and removes the PIN, locked channels and age limit. You'll need to sign in again.",
+                if (hasAccount) "This signs the device out and removes the PIN, locked channels and age limit. You'll need to sign in again."
+                else "This removes the PIN, locked channels and age limit.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(onClick = onCancel) { Text("Cancel") }
-            Button(onClick = onConfirm) { Text("Sign out and reset") }
+            Button(onClick = onConfirm) { Text(if (hasAccount) "Sign out and reset" else "Reset") }
         }
     }
 }

@@ -82,7 +82,8 @@ private fun AppRoot(vm: AppViewModel) {
                 Screen.Diagnostics -> DiagnosticsScreen()
                 Screen.HiddenChannels -> HiddenChannelsScreen()
                 Screen.Devices -> DevicesScreen()
-                Screen.Parental -> ParentalScreen(onSignedOut = { vm.reset(Screen.Login) })
+                // Guest source has no account: after "Forgot PIN" go home, not to the Dialog login.
+                Screen.Parental -> ParentalScreen(onSignedOut = { vm.reset(if (app.container.provider.hasAccount) Screen.Login else Screen.Home()) })
             }
             if (!online && screen !is Screen.Player) OfflineBanner(Modifier.align(Alignment.TopCenter))
         }

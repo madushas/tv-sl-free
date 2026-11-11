@@ -40,8 +40,18 @@ enum class TvProvider(
 object ProviderStore {
     private const val FILE = "engine"
 
-    fun get(context: Context): TvProvider =
-        TvProvider.fromId(context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("provider", null))
+    /**
+     * No stored choice yet: a fresh install starts on the guest source (no sign-in needed); an install that already
+     * has Dialog sign-in data (the "auth" DataStore file) keeps Dialog so nobody is moved off their account. Decided once, then persisted.
+     */
+    fun get(context: Context): TvProvider {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        prefs.getString("provider", null)?.let { return TvProvider.fromId(it) }
+        val authFile = java.io.File(context.filesDir, "datastore/auth.preferences_pb")
+        val chosen = if (authFile.exists() && authFile.length() > 0) TvProvider.DIALOG else TvProvider.PEO_PUBLIC
+        prefs.edit().putString("provider", chosen.id).commit()
+        return chosen
+    }
 
     fun set(context: Context, provider: TvProvider) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("provider", provider.id).commit()
