@@ -200,7 +200,8 @@ class ChannelRepository(
     }
 
     /** §3: GET vod/channels/{slug}/shows/{showId} — same DRM/playback shape as a live link. */
-    override suspend fun catchupLink(channel: Channel, showId: Long): LiveLink {
+    override suspend fun catchupLink(channel: Channel, entry: EpgEntry): LiveLink {
+        val showId = entry.showId ?: throw StreamUnavailableException("This programme can't be replayed.")
         val session = tokens.current ?: error("Not signed in")
         val root = try {
             api.get("catchup", ApiPaths.catchup(session.userId, channel.uid, showId))

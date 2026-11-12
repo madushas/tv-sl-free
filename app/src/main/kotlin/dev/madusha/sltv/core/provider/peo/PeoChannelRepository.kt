@@ -2,6 +2,7 @@ package dev.madusha.sltv.core.provider.peo
 
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.ChannelSource
+import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.LiveLink
 import dev.madusha.sltv.core.data.StreamUnavailableException
 import dev.madusha.sltv.core.data.neighborOf
@@ -137,8 +138,11 @@ class PeoChannelRepository(
             }
         }.getOrNull()?.let(PeoMappers::cdnUrl)
 
-    override suspend fun catchupLink(channel: Channel, showId: Long): LiveLink =
-        throw StreamUnavailableException("Catch-up isn't offered by PEO TV Free.")
+    /** A past programme's own HLS manifest (from the guide payload). Only accounts that the server allows get one. */
+    override suspend fun catchupLink(channel: Channel, entry: EpgEntry): LiveLink {
+        val url = entry.replayUrl ?: throw StreamUnavailableException("This programme isn't available for replay.")
+        return LiveLink(streamUrl = url, licenseUrl = null, mimeType = HLS_MIME, isLive = false, startMs = entry.startMs, endMs = entry.endMs)
+    }
 
     override suspend fun prefetch(channels: List<Channel>) = Unit
     override suspend fun warmBatch(): Result<Int> = Result.success(0)

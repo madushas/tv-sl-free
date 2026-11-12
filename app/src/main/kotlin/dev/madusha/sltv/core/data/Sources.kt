@@ -21,7 +21,7 @@ interface ChannelSource {
     suspend fun refreshIfStale(): Result<Int>?
 
     suspend fun liveLink(channel: Channel, allowCached: Boolean): LiveLink
-    suspend fun catchupLink(channel: Channel, showId: Long): LiveLink
+    suspend fun catchupLink(channel: Channel, entry: EpgEntry): LiveLink
     suspend fun prefetch(channels: List<Channel>)
     suspend fun warmBatch(): Result<Int>
     suspend fun heartbeat(limitToken: String): Result<Unit>

@@ -248,7 +248,7 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
                                         show.isLive(nowMs) || show.startMs > nowMs -> onWatchLive(channel)
                                         else -> when (CatchUp.availability(channel, show, nowMs)) {
                                             Availability.Available -> onCatchup(channel, show.startMs)
-                                            Availability.Unsupported -> toast = "${channel.name} has no catch-up"
+                                            Availability.Unsupported -> toast = "No catch-up for this programme"
                                             Availability.Expired -> toast = "No longer available (archive is ${channel.tsHours} h)"
                                             Availability.Blocked -> toast = "This programme isn't available for replay"
                                             Availability.NotFinished -> onWatchLive(channel)

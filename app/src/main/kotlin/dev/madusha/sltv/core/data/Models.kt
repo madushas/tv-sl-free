@@ -24,6 +24,8 @@ data class EpgEntry(
     val subtitle: String? = null,
     val blocked: Boolean = false,
     val infoLoaded: Boolean = false,
+    /** PEO TV: direct replay manifest of this programme (null = none offered). */
+    val replayUrl: String? = null,
 ) {
     fun isLive(nowMs: Long) = nowMs in startMs until endMs
     fun progress(nowMs: Long): Float =

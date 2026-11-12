@@ -127,7 +127,7 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                 modifier = Modifier.weight(1f),
                 name = TvProvider.PEO_ACCOUNT.displayName,
                 tagline = "Your own PEO TV account.",
-                facts = listOf("Sign in or create an account", "Same free channels, as you", "Works on any connection"),
+                facts = listOf("Sign in or create an account", "Replay of past programmes", "Works on any connection"),
                 status = when (peoSignedIn) {
                     true -> peoPhone?.let { "Signed in · $it" } ?: "Signed in"
                     false -> "Not signed in"

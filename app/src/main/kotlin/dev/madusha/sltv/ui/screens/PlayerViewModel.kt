@@ -362,8 +362,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun playCatchup(channel: Channel, entry: EpgEntry) {
-        val showId = entry.showId
-        if (showId == null) {
+        if (entry.showId == null && entry.replayUrl == null) {
             notice("This programme can't be replayed.")
             return
         }
@@ -379,7 +378,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         epgJob?.cancel()
         tuneJob = viewModelScope.launch {
             if (gateIfBlocked(channel, entry)) return@launch
-            val link = catching { c.channels.catchupLink(channel, showId) }
+            val link = catching { c.channels.catchupLink(channel, entry) }
             link.onSuccess {
                 controller?.nowPlayingTitle = "${channel.name} · ${entry.title}"
                 controller?.armWatchdog()
@@ -457,7 +456,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             delay(RetryPolicy.playbackBackoffMs(playbackRetries))
             val mode = _state.value.mode
             if (mode is PlayMode.CatchUp) {
-                val link = catching { c.channels.catchupLink(channel, mode.entry.showId ?: return@launch) }
+                val link = catching { c.channels.catchupLink(channel, mode.entry) }
                 link.onSuccess { controller?.play(it, quality) }.onFailure { fail(it.message) }
             } else {
                 playWithRetry(channel)

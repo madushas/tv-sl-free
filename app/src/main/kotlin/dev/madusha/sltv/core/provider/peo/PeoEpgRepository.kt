@@ -71,7 +71,7 @@ class PeoEpgRepository(
     override suspend fun search(query: String): List<EpgEntry> =
         dao.search(query.trim(), System.currentTimeMillis() - H).map { it.toDomain() }
 
-    override suspend fun byShowId(showId: Long): EpgEntry? = null // PEO programmes have no show ids (no catch-up, no show/info)
+    override suspend fun byShowId(showId: Long): EpgEntry? = null // PEO programmes have no show ids; replay is keyed by the programme's own replayUrl
     override suspend fun byKey(channelId: Long, startMs: Long): EpgEntry? = dao.byKey(channelId, startMs)?.toDomain()
 
     // The guide payload already carries synopsis + genre, so there is nothing further to enrich.
@@ -120,7 +120,7 @@ class PeoEpgRepository(
                 shows.map {
                     EpgEntity(
                         channelId = channelId, startMs = it.startMs, endMs = it.endMs, title = it.title,
-                        description = it.synopsis, subtitle = it.genre, infoLoaded = true,
+                        description = it.synopsis, subtitle = it.genre, infoLoaded = true, replayUrl = it.replayUrl,
                     )
                 },
             )
@@ -144,7 +144,7 @@ class PeoEpgRepository(
 
     private fun EpgEntity.toDomain() = EpgEntry(
         channelId = channelId, title = title, description = description, startMs = startMs, endMs = endMs,
-        showId = null, imageId = null, ageRatingId = null, subtitle = subtitle, blocked = false, infoLoaded = true,
+        showId = null, imageId = null, ageRatingId = null, subtitle = subtitle, blocked = false, infoLoaded = true, replayUrl = replayUrl,
     )
 
     private companion object {

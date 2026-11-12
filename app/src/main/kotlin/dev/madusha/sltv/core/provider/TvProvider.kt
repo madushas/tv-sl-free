@@ -30,7 +30,7 @@ enum class TvProvider(
         networkNote = "No sign-in · about 17 free channels · any connection",
     ),
     PEO_ACCOUNT(
-        "peo_account", "PEO TV", requiresLogin = true, supportsCatchUp = false, hasAccount = false, hasCategories = false,
+        "peo_account", "PEO TV", requiresLogin = true, supportsCatchUp = true, hasAccount = false, hasCategories = false,
         hasAgeRatings = false, usesWidevine = false, networkFenced = false,
         networkNote = "Your PEO TV account · any connection",
         usesPeoAccount = true,

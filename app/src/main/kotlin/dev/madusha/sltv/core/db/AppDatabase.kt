@@ -12,10 +12,11 @@ import androidx.room.RoomDatabase
         ChannelEntity::class, EpgEntity::class, FavoriteEntity::class, HiddenChannelEntity::class,
         AgeRatingEntity::class, ParentalEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
     // 3 -> 4 only ADDS columns (all defaulted/nullable) and tables, so favourites + hidden list survive.
-    autoMigrations = [AutoMigration(from = 3, to = 4)],
+    // 4 -> 5 adds one nullable column (epg.replayUrl).
+    autoMigrations = [AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun channelDao(): ChannelDao

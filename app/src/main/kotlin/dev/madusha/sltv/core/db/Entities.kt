@@ -40,6 +40,8 @@ data class EpgEntity(
     @ColumnInfo(defaultValue = "0") val blocked: Boolean = false,
     /** shows/info is immutable per show id: once loaded, never refetched. */
     @ColumnInfo(defaultValue = "0") val infoLoaded: Boolean = false,
+    /** PEO TV: the programme's own replay manifest (HLS), present on past programmes the account may replay. */
+    val replayUrl: String? = null,
 )
 
 @Entity(tableName = "favorites")
