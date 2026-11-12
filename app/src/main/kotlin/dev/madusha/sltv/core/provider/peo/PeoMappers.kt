@@ -66,6 +66,17 @@ object PeoMappers {
         return packages.mapNotNull { (it as? JsonObject)?.long("id") }.toSet()
     }
 
+    /**
+     * `{"tokens":{accessToken, accessTokenExpiresAt, refreshToken, …}}` (guest, login, signup and refresh all share it).
+     * Located by key anywhere in the tree; [prevRefresh] is kept when the response carries none.
+     */
+    fun tokens(root: JsonElement, prevRefresh: String? = null): PeoTokens? {
+        val t = root.findKey("tokens") as? JsonObject ?: return null
+        val access = t.string("accessToken") ?: return null
+        val exp = t.string("accessTokenExpiresAt")?.let(TimeParser::parse) ?: (System.currentTimeMillis() + 10 * 60_000L)
+        return PeoTokens(access, exp, t.string("refreshToken") ?: prevRefresh)
+    }
+
     /** `cdnUrl` of a content-details response, or null. The stream slug differs from the catalogue slug: never build it. */
     fun cdnUrl(detail: JsonElement): String? =
         (detail.findKey("cdnUrl") as? JsonPrimitive)?.contentOrNull?.takeIf { it.startsWith("http") }

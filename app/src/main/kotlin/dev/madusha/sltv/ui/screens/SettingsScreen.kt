@@ -139,7 +139,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
             item {
                 SettingsRow(
                     "Sources & accounts", onOpenSources, value = vm.provider.displayName,
-                    supporting = "Switch between PEO TV Free and Dialog Play, manage sign-in and devices",
+                    supporting = "Free, PEO TV or Dialog Play: switch engine, sign in or out",
                 )
             }
 

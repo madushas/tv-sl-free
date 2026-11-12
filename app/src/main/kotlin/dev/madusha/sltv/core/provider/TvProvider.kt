@@ -16,6 +16,8 @@ enum class TvProvider(
     val networkFenced: Boolean,
     /** One honest line about what this source needs from the network. */
     val networkNote: String,
+    /** The PEO backend with the user's own account (not the anonymous guest). */
+    val usesPeoAccount: Boolean = false,
 ) {
     DIALOG(
         "dialog", "Dialog Play", requiresLogin = true, supportsCatchUp = true, hasAccount = true, hasCategories = true,
@@ -23,9 +25,15 @@ enum class TvProvider(
         networkNote = "Sign-in required · video plays only on a Dialog connection",
     ),
     PEO_PUBLIC(
-        "peo_public", "PEO TV Free", requiresLogin = false, supportsCatchUp = false, hasAccount = false, hasCategories = false,
+        "peo_public", "Free", requiresLogin = false, supportsCatchUp = false, hasAccount = false, hasCategories = false,
         hasAgeRatings = false, usesWidevine = false, networkFenced = false,
         networkNote = "No sign-in · about 17 free channels · any connection",
+    ),
+    PEO_ACCOUNT(
+        "peo_account", "PEO TV", requiresLogin = true, supportsCatchUp = false, hasAccount = false, hasCategories = false,
+        hasAgeRatings = false, usesWidevine = false, networkFenced = false,
+        networkNote = "Your PEO TV account · any connection",
+        usesPeoAccount = true,
     );
 
     companion object {

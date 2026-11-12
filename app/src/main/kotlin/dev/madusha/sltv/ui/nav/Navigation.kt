@@ -16,6 +16,7 @@ enum class Tab(val label: String) { Live("Live TV"), Guide("Guide"), Search("Sea
 
 sealed interface Screen {
     data object Login : Screen
+    data object PeoLogin : Screen
     data class Home(val tab: Tab = Tab.Live) : Screen
     /** [catchupStartMs] != null opens that archived programme (catch-up) instead of the live stream. */
     data class Player(val channelId: Long, val catchupStartMs: Long? = null) : Screen
@@ -32,7 +33,9 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     val ready: Boolean get() = _stack.value.isNotEmpty()
 
     init {
-        if (!c.provider.hasAccount) {
+        if (c.provider.usesPeoAccount) {
+            startPeoAccount()
+        } else if (!c.provider.hasAccount) {
             // Account-free source: no login, no tokens, no batch links, no session expiry.
             viewModelScope.launch {
                 val s = c.settings.current()
@@ -41,6 +44,22 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
             }
         } else {
             startDialog()
+        }
+    }
+
+    private fun startPeoAccount() {
+        viewModelScope.launch {
+            _stack.value = if (!c.peoAccount.isSignedIn()) {
+                listOf(Screen.PeoLogin)
+            } else {
+                val s = c.settings.current()
+                val last = s.lastChannelId
+                if (s.resumeLastChannel && last != null) listOf(Screen.Home(), Screen.Player(last)) else listOf(Screen.Home())
+            }
+        }
+        // The server refused the stored session: back to the PEO sign-in.
+        viewModelScope.launch {
+            c.peo.session.expired.collect { _stack.value = listOf(Screen.PeoLogin) }
         }
     }
 

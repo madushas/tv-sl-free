@@ -45,6 +45,12 @@ class SourcesViewModel(private val c: AppContainer) : ViewModel() {
     private val _dialogSignedIn = MutableStateFlow<Boolean?>(null)
     val dialogSignedIn: StateFlow<Boolean?> = _dialogSignedIn.asStateFlow()
 
+    private val _peoSignedIn = MutableStateFlow<Boolean?>(null)
+    val peoSignedIn: StateFlow<Boolean?> = _peoSignedIn.asStateFlow()
+
+    private val _peoPhone = MutableStateFlow<String?>(null)
+    val peoPhone: StateFlow<String?> = _peoPhone.asStateFlow()
+
     private val _deviceId = MutableStateFlow("")
     val deviceId: StateFlow<String> = _deviceId.asStateFlow()
 
@@ -52,6 +58,15 @@ class SourcesViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             _dialogSignedIn.value = c.tokenStore.load() != null
             _deviceId.value = c.tokenStore.deviceId()
+            _peoSignedIn.value = c.peoAccount.isSignedIn()
+            _peoPhone.value = c.peoAccount.phone?.let(::maskPhone)
+        }
+    }
+
+    fun signOutPeo(onDone: () -> Unit) {
+        viewModelScope.launch {
+            c.peoAccount.clear()
+            onDone()
         }
     }
 
@@ -71,10 +86,12 @@ class SourcesViewModel(private val c: AppContainer) : ViewModel() {
  * the other offers a switch (confirm + restart). Lives in the sidebar (bottom) so it is one press away from anywhere.
  */
 @Composable
-fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit) {
+fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSignedOut: () -> Unit) {
     val vm = appViewModel { SourcesViewModel(it) }
     val signedIn by vm.dialogSignedIn.collectAsStateWithLifecycle()
     val deviceId by vm.deviceId.collectAsStateWithLifecycle()
+    val peoSignedIn by vm.peoSignedIn.collectAsStateWithLifecycle()
+    val peoPhone by vm.peoPhone.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf<TvProvider?>(null) }
 
     Column(
@@ -82,26 +99,55 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit) {
     ) {
         ScreenHeader(
             "Sources & accounts",
-            subtitle = "Two equal ways to watch. Switching restarts the app; favourites, hidden channels and parental settings are kept.",
+            subtitle = "Three engines. Switching restarts the app; favourites, hidden channels and parental settings are kept.",
         )
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            val peoActive = vm.active == TvProvider.PEO_PUBLIC
+            val freeActive = vm.active == TvProvider.PEO_PUBLIC
+            val peoActive = vm.active == TvProvider.PEO_ACCOUNT
             val dialogActive = vm.active == TvProvider.DIALOG
 
             SourceCard(
                 modifier = Modifier.weight(1f),
                 name = TvProvider.PEO_PUBLIC.displayName,
                 tagline = "Guest mode — just watch.",
-                facts = listOf("No account or sign-in", "About 17 free channels", "Works on any connection"),
+                facts = listOf("No account or sign-in", "About 17 free PEO TV channels", "Works on any connection"),
                 status = null,
-                active = peoActive,
+                active = freeActive,
             ) {
-                if (peoActive) {
-                    Text("You're watching this source.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (freeActive) {
+                    Text("You're watching this engine.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Button(onClick = { confirm = TvProvider.PEO_PUBLIC }, modifier = Modifier.fillMaxWidth()) {
                         Text("Switch to ${TvProvider.PEO_PUBLIC.displayName}")
                     }
+                }
+            }
+
+            SourceCard(
+                modifier = Modifier.weight(1f),
+                name = TvProvider.PEO_ACCOUNT.displayName,
+                tagline = "Your own PEO TV account.",
+                facts = listOf("Sign in or create an account", "Same free channels, as you", "Works on any connection"),
+                status = when (peoSignedIn) {
+                    true -> peoPhone?.let { "Signed in · $it" } ?: "Signed in"
+                    false -> "Not signed in"
+                    null -> null
+                },
+                active = peoActive,
+            ) {
+                if (!peoActive) {
+                    Button(onClick = { confirm = TvProvider.PEO_ACCOUNT }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Switch to ${TvProvider.PEO_ACCOUNT.displayName}")
+                    }
+                    if (peoSignedIn == false) {
+                        Text(
+                            "You'll sign in or sign up after the restart.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Button(onClick = { vm.signOutPeo(onPeoSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
                 }
             }
 
@@ -177,7 +223,7 @@ private fun SourceCard(
         modifier
             .background(scheme.surfaceVariant.copy(alpha = 0.35f), shape)
             .border(if (active) 2.dp else 1.dp, if (active) scheme.primary else scheme.onSurface.copy(alpha = 0.12f), shape)
-            .padding(28.dp),
+            .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -197,3 +243,7 @@ private fun SourceCard(
         actions()
     }
 }
+
+/** "94771234567" → "+94 77 ••• 4567": enough to recognise the number, not enough to read it off a TV across the room. */
+private fun maskPhone(p: String): String =
+    if (p.length >= 11) "+${p.take(2)} ${p.substring(2, 4)} ••• ${p.takeLast(4)}" else "••• ${p.takeLast(3)}"

@@ -87,6 +87,7 @@ fun HomeScreen(
     onOpenParental: () -> Unit,
     onOpenDevices: () -> Unit,
     onSignedOut: () -> Unit,
+    onPeoSignedOut: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     val railFocus = remember { FocusRequester() }
@@ -125,7 +126,7 @@ fun HomeScreen(
                 Tab.Guide -> GuideScreen(onWatchLive = onChannelSelected, onCatchup = onCatchup, entryFocus = guideEntry)
                 Tab.Search -> SearchScreen(onChannelSelected = onChannelSelected)
                 Tab.Settings -> SettingsScreen(onOpenDiagnostics, onOpenHidden, onOpenParental, onOpenSources = { onTabChange(Tab.Sources) })
-                Tab.Sources -> SourcesScreen(onOpenDevices = onOpenDevices, onSignedOut = onSignedOut)
+                Tab.Sources -> SourcesScreen(onOpenDevices = onOpenDevices, onSignedOut = onSignedOut, onPeoSignedOut = onPeoSignedOut)
             }
         }
 

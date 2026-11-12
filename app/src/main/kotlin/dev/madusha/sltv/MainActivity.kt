@@ -30,6 +30,7 @@ import dev.madusha.sltv.ui.screens.HiddenChannelsScreen
 import dev.madusha.sltv.ui.screens.HomeScreen
 import dev.madusha.sltv.ui.screens.LoginScreen
 import dev.madusha.sltv.ui.screens.ParentalScreen
+import dev.madusha.sltv.ui.screens.PeoLoginScreen
 import dev.madusha.sltv.ui.screens.PlayerScreen
 import dev.madusha.sltv.ui.theme.FreeTvTheme
 
@@ -67,6 +68,11 @@ private fun AppRoot(vm: AppViewModel) {
                     onLoggedIn = { vm.reset(Screen.Home()) },
                     onUsePublicEngine = { app.switchProvider(TvProvider.PEO_PUBLIC) },
                 )
+                Screen.PeoLogin -> PeoLoginScreen(
+                    onSignedIn = { vm.reset(Screen.Home()) },
+                    onUseFree = { app.switchProvider(TvProvider.PEO_PUBLIC) },
+                    onUseDialog = { app.switchProvider(TvProvider.DIALOG) },
+                )
                 is Screen.Home -> HomeScreen(
                     tab = screen.tab,
                     onTabChange = vm::setTab,
@@ -77,6 +83,7 @@ private fun AppRoot(vm: AppViewModel) {
                     onOpenParental = { vm.push(Screen.Parental) },
                     onOpenDevices = { vm.push(Screen.Devices) },
                     onSignedOut = { vm.reset(Screen.Login) },
+                    onPeoSignedOut = { vm.reset(Screen.PeoLogin) },
                 )
                 is Screen.Player -> PlayerScreen(channelId = screen.channelId, catchupStartMs = screen.catchupStartMs, onExit = vm::pop)
                 Screen.Diagnostics -> DiagnosticsScreen()

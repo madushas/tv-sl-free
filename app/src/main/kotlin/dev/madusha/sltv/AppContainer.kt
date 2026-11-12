@@ -10,6 +10,8 @@ import dev.madusha.sltv.core.data.ChannelSource
 import dev.madusha.sltv.core.data.EpgSource
 import dev.madusha.sltv.core.provider.ProviderStore
 import dev.madusha.sltv.core.provider.TvProvider
+import dev.madusha.sltv.core.provider.peo.PeoAccountStore
+import dev.madusha.sltv.core.provider.peo.PeoApiConfig
 import dev.madusha.sltv.core.provider.peo.PeoChannelRepository
 import dev.madusha.sltv.core.provider.peo.PeoClients
 import dev.madusha.sltv.core.provider.peo.PeoEpgRepository
@@ -117,21 +119,28 @@ class AppContainer(val app: Application, val provider: TvProvider) {
     }
 
     /** PEO TV's catalogue/guide clients (built only when that provider is active). */
-    private val peo by lazy {
-        PeoClients(baseHttp, httpCache, json, diagnostics, ProviderStore.peoDeviceId(app), "FreeTV-Android/${BuildConfig.VERSION_NAME}")
+    /** The user's PEO TV account session (tokens only). Present in every mode so the Sources screen can show its state. */
+    val peoAccount by lazy { PeoAccountStore(app) }
+    val peo by lazy {
+        val account = if (provider.usesPeoAccount) peoAccount else null
+        PeoClients(
+            baseHttp, httpCache, json, diagnostics, ProviderStore.peoDeviceId(app),
+            if (account != null) PeoApiConfig.WEB_UA else "FreeTV-Android/${BuildConfig.VERSION_NAME}",
+            account,
+        )
     }
 
     // The ONLY place that knows which backend is active; screens see ChannelSource / EpgSource.
     val channels: ChannelSource by lazy {
         when (provider) {
             TvProvider.DIALOG -> ChannelRepository(api, tokenStore, database, settings, appScope)
-            TvProvider.PEO_PUBLIC -> PeoChannelRepository(peo, app.filesDir, database, json, appScope)
+            TvProvider.PEO_PUBLIC, TvProvider.PEO_ACCOUNT -> PeoChannelRepository(peo, app.filesDir, database, json, appScope)
         }
     }
     val epg: EpgSource by lazy {
         when (provider) {
             TvProvider.DIALOG -> EpgRepository(api, database, diagnostics)
-            TvProvider.PEO_PUBLIC -> PeoEpgRepository(peo, channels, database, diagnostics)
+            TvProvider.PEO_PUBLIC, TvProvider.PEO_ACCOUNT -> PeoEpgRepository(peo, channels, database, diagnostics)
         }
     }
     val favorites by lazy { FavoritesRepository(database.favoriteDao()) }
