@@ -67,6 +67,7 @@ private fun AppRoot(vm: AppViewModel) {
                 Screen.Login -> LoginScreen(
                     onLoggedIn = { vm.reset(Screen.Home()) },
                     onUsePublicEngine = { app.switchProvider(TvProvider.PEO_PUBLIC) },
+                    onUsePeoAccount = { app.switchProvider(TvProvider.PEO_ACCOUNT) },
                 )
                 Screen.PeoLogin -> PeoLoginScreen(
                     onSignedIn = { vm.reset(Screen.Home()) },

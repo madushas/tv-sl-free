@@ -20,6 +20,7 @@ private val K_ACCESS = stringPreferencesKey("a")
 private val K_REFRESH = stringPreferencesKey("r")
 private val K_USER = longPreferencesKey("u")
 private val K_DEVICE = stringPreferencesKey("device_id")
+private val K_DEVICE_CLASS = stringPreferencesKey("device_class")
 
 data class Session(val accessToken: String, val refreshToken: String?, val userId: Long)
 
@@ -84,6 +85,13 @@ class TokenStore(private val context: Context) {
         val id = UUID.randomUUID().toString().replace("-", "").take(16)
         context.authStore.edit { it[K_DEVICE] = id }
         return id
+    }
+
+    /** "TV" for a TV paired through the official app (default); "STB" for a device linked by our own OTP sign-in. */
+    suspend fun deviceClass(): String = context.authStore.data.first()[K_DEVICE_CLASS] ?: "TV"
+
+    suspend fun saveDeviceClass(value: String) {
+        context.authStore.edit { it[K_DEVICE_CLASS] = value }
     }
 
     /** Explicit device uid (16 hex) — used by the device-ID sign-in flow and Settings. */

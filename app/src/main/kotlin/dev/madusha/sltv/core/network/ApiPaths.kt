@@ -19,6 +19,8 @@ object ApiPaths {
     const val EPG_GRID = "api/client/v2/$OPERATOR/shows/grid"
     const val SHOWS_INFO = "api/client/v2/$OPERATOR/shows/info"
     const val LOGOUT = "api/client/v1/global/logout"
+    /** OTP sign-in step 1 (AUTH_FLOWS §1.7): SMS code to the account's registered number. Takes `?accessKey=`, no bearer. */
+    const val SEND_OTP = "api/client/v1/global/send_otp"
     const val CATEGORIES = "api/client/v1/$OPERATOR/categories/channels"
     fun devices(uid: Long) = "api/client/v1/$OPERATOR/users/$uid/devices"
 
@@ -34,6 +36,6 @@ object ApiPaths {
 
     val all: List<String> = listOf(
         packages(0), profiles(0), CHANNELS, userChannels(0), liveBatch(0), liveSingle(0, "x"),
-        catchup(0, "x", 0), EPG_GRID, SHOWS_INFO, AGE_RATINGS, LOGOUT, CATEGORIES, devices(0), concurrency("x"), ApiConfig.LOGIN_PATH, ApiConfig.REFRESH_PATH,
+        catchup(0, "x", 0), EPG_GRID, SHOWS_INFO, AGE_RATINGS, LOGOUT, SEND_OTP, CATEGORIES, devices(0), concurrency("x"), ApiConfig.LOGIN_PATH, ApiConfig.REFRESH_PATH,
     )
 }

@@ -21,6 +21,18 @@ data class LoginRequest(
     @SerialName("device_metadata") val deviceMetadata: DeviceMetadata = DeviceMetadata(),
 )
 
+/** OTP sign-in step 2 (AUTH_FLOWS §1.7, verified live): links this device to the account that owns [username]. */
+@Serializable
+data class OtpLoginRequest(
+    @SerialName("login_type") val loginType: String = "OTP_LOGIN",
+    val username: String,
+    @SerialName("otp_code") val otpCode: String,
+    val device: String,
+    @SerialName("device_class") val deviceClass: String = "STB",
+    @SerialName("device_type") val deviceType: String = "SMART_TV",
+    @SerialName("device_os") val deviceOs: String = "ANDROID",
+)
+
 @Serializable
 data class DeviceMetadata(val os: String = "Android")
 

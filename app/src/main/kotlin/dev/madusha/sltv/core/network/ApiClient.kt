@@ -60,8 +60,8 @@ class ApiClient(
         return call.await()
     }
 
-    suspend fun post(label: String, path: String, body: JsonElement, bearer: String? = null): JsonElement {
-        val url = base.newBuilder().addPathSegments(path).build()
+    suspend fun post(label: String, path: String, body: JsonElement, bearer: String? = null, query: Map<String, String> = emptyMap()): JsonElement {
+        val url = base.newBuilder().addPathSegments(path).apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
         val payload = json.encodeToString(JsonElement.serializer(), body).toRequestBody(JSON)
         return execute(label, Request.Builder().url(url).post(payload).apply { bearer?.let { header("Authorization", "Bearer $it") } }.build())
     }

@@ -403,11 +403,11 @@ fun PeoLoginScreen(onSignedIn: () -> Unit, onUseFree: () -> Unit, onUseDialog: (
 }
 
 @Composable
-private fun Primary(label: String, busy: Boolean, onClick: () -> Unit) {
+internal fun Primary(label: String, busy: Boolean, onClick: () -> Unit) {
     Button(onClick = onClick, enabled = !busy, modifier = Modifier.padding(top = 24.dp)) { Text(label) }
 }
 
 @Composable
-private fun Secondary(label: String, onClick: () -> Unit) {
+internal fun Secondary(label: String, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.padding(top = 12.dp)) { Text(label) }
 }
