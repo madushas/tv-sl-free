@@ -368,6 +368,12 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
         add(MenuItem.Action("Speed", vm::cycleSpeed, value = "${s.playbackSpeed}x"))
         add(MenuItem.Action("Sleep timer", vm::cycleSleepTimer, value = if (s.sleepMinutes == 0) "Off" else "${s.sleepMinutes} min", supporting = "Stops playback and closes the player"))
         if (ch != null) add(MenuItem.Action(if (fav) "Remove from favourites" else "Add to favourites", { vm.toggleFavorite(ch) }))
+        if (s.past.isNotEmpty()) {
+            add(MenuItem.Section("Past programmes"))
+            s.past.forEach { e ->
+                add(MenuItem.Action(e.title, { vm.playPast(e) }, supporting = "${dayTime(e.startMs)} · ${(e.endMs - e.startMs) / 60_000} min"))
+            }
+        }
         add(MenuItem.Section("Video quality"))
         StreamQuality.entries.forEach { q ->
             add(MenuItem.Action(q.label, { vm.setQuality(q) }, value = if (q == s.quality) "●" else null, selected = q == s.quality))

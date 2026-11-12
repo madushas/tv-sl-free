@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * PEO guide: one call per channel, so it is fetched lazily for visible rows only,
  * 2 at a time, and a channel is refreshed at most every 20 min. Rows go into the same Room table as Dialog's
- * (PEO channel ids are namespaced), so every read — now/next, search, Guide — is shared code.
+ * (PEO channel ids are namespaced), so every read — now/next, Guide, Rewind TV — is shared code.
  */
 class PeoEpgRepository(
     private val clients: PeoClients,
@@ -67,9 +67,6 @@ class PeoEpgRepository(
         ticker(60_000).flatMapLatest { now -> dao.airing(now) }
             .map { l -> l.associate { it.channelId to NowInfo(it.title, it.startMs, it.endMs) } }
             .distinctUntilChanged()
-
-    override suspend fun search(query: String): List<EpgEntry> =
-        dao.search(query.trim(), System.currentTimeMillis() - H).map { it.toDomain() }
 
     override suspend fun byShowId(showId: Long): EpgEntry? = null // PEO programmes have no show ids; replay is keyed by the programme's own replayUrl
     override suspend fun byKey(channelId: Long, startMs: Long): EpgEntry? = dao.byKey(channelId, startMs)?.toDomain()

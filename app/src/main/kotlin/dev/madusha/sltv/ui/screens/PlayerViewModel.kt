@@ -9,6 +9,7 @@ import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.StreamUnavailableException
+import dev.madusha.sltv.core.data.replayable
 import dev.madusha.sltv.core.parental.BlockReason
 import dev.madusha.sltv.core.parental.ParentalState
 import dev.madusha.sltv.core.parental.VerifyResult
@@ -75,6 +76,8 @@ data class PlayerState(
     val favoritesOnly: Boolean = false,
     val sleepMinutes: Int = 0,
     val sleepFired: Boolean = false,
+    /** Options panel: this channel's replayable past programmes, newest first (loaded when the panel opens). */
+    val past: List<EpgEntry> = emptyList(),
 ) {
     val isLive get() = mode is PlayMode.Live
     val canWatchFromStart get() = isLive && channel?.timeshiftable == true && now?.showId != null
@@ -282,7 +285,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         current = channel
         _state.update {
             it.copy(
-                channel = channel, mode = PlayMode.Live, now = null, next = null, loading = true,
+                channel = channel, mode = PlayMode.Live, now = null, next = null, past = emptyList(), loading = true,
                 error = null, expanded = false, gate = null, pinError = null, positionMs = 0, durationMs = 0, behindLiveMs = 0,
             )
         }
@@ -559,7 +562,26 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun openChannels() = _state.update { it.copy(panel = Panel.Channels, overlay = false) }
-    fun openMenu() = _state.update { it.copy(panel = Panel.Menu, overlay = false) }
+    fun openMenu() {
+        _state.update { it.copy(panel = Panel.Menu, overlay = false) }
+        loadPast()
+    }
+
+    private var pastJob: Job? = null
+    private fun loadPast() {
+        val ch = current ?: return
+        pastJob?.cancel()
+        pastJob = viewModelScope.launch {
+            val list = catching { c.epg.replayable(ch, c.channels.lineupIds, limit = 12) }.getOrDefault(emptyList())
+            if (current?.id == ch.id) _state.update { it.copy(past = list) }
+        }
+    }
+
+    fun playPast(entry: EpgEntry) {
+        val ch = current ?: return
+        closePanel()
+        playCatchup(ch, entry)
+    }
     fun closePanel() = _state.update { it.copy(panel = Panel.None) }
     fun toggleFavoritesOnly() = _state.update { it.copy(favoritesOnly = !it.favoritesOnly) }
 

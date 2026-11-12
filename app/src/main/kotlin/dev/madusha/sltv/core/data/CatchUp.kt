@@ -16,3 +16,13 @@ object CatchUp {
         else -> Availability.Available
     }
 }
+
+/** Finished programmes of [channel] that can be replayed now, newest first. Fetches that channel's guide if it is stale. */
+suspend fun EpgSource.replayable(channel: Channel, lineup: List<Long>, limit: Int = Int.MAX_VALUE): List<EpgEntry> {
+    ensure(lineup, listOf(channel.id), false)
+    val now = System.currentTimeMillis()
+    return window(listOf(channel.id), gridWindow().first, now)
+        .filter { CatchUp.availability(channel, it, now) == Availability.Available }
+        .sortedByDescending { it.startMs }
+        .take(limit)
+}

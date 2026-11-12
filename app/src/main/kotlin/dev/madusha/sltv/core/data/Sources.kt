@@ -35,7 +35,6 @@ interface EpgSource {
     suspend fun window(ids: List<Long>, fromMs: Long, toMs: Long): List<EpgEntry>
     fun upcoming(channelId: Long): Flow<List<EpgEntry>>
     fun airingNow(): Flow<Map<Long, NowInfo>>
-    suspend fun search(query: String): List<EpgEntry>
     suspend fun byShowId(showId: Long): EpgEntry?
     suspend fun byKey(channelId: Long, startMs: Long): EpgEntry?
 

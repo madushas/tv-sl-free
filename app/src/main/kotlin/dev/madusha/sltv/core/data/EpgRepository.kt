@@ -88,9 +88,6 @@ class EpgRepository(
             .map { l -> l.associate { it.channelId to NowInfo(it.title, it.startMs, it.endMs) } }
             .distinctUntilChanged() // most minute-ticks change nothing; don't wake the UI for them
 
-    /** Searches the cached 3-day window. */
-    override suspend fun search(query: String): List<EpgEntry> =
-        dao.search(query.trim(), System.currentTimeMillis() - H).map { it.toDomain() }
 
     override suspend fun byShowId(showId: Long): EpgEntry? = dao.byShowId(showId)?.toDomain()
     override suspend fun byKey(channelId: Long, startMs: Long): EpgEntry? = dao.byKey(channelId, startMs)?.toDomain()

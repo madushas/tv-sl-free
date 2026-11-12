@@ -22,7 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,7 +66,7 @@ import kotlinx.coroutines.launch
 private fun Tab.icon(): ImageVector = when (this) {
     Tab.Live -> Icons.Filled.PlayArrow
     Tab.Guide -> Icons.Filled.DateRange
-    Tab.Search -> Icons.Filled.Search
+    Tab.Rewind -> Icons.Filled.Refresh
     Tab.Settings -> Icons.Filled.Settings
     Tab.Sources -> Icons.Filled.AccountCircle
 }
@@ -124,7 +124,7 @@ fun HomeScreen(
             when (tab) {
                 Tab.Live -> LiveScreen(onChannelSelected = onChannelSelected, onOpenParental = onOpenParental)
                 Tab.Guide -> GuideScreen(onWatchLive = onChannelSelected, onCatchup = onCatchup, entryFocus = guideEntry)
-                Tab.Search -> SearchScreen(onChannelSelected = onChannelSelected)
+                Tab.Rewind -> RewindScreen(onCatchup = onCatchup)
                 Tab.Settings -> SettingsScreen(onOpenDiagnostics, onOpenHidden, onOpenParental, onOpenSources = { onTabChange(Tab.Sources) })
                 Tab.Sources -> SourcesScreen(onOpenDevices = onOpenDevices, onSignedOut = onSignedOut, onPeoSignedOut = onPeoSignedOut)
             }

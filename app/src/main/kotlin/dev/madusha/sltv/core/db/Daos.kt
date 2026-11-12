@@ -40,9 +40,6 @@ interface EpgDao {
     @Query("SELECT * FROM epg_entries WHERE startMs <= :nowMs AND endMs > :nowMs")
     fun airing(nowMs: Long): Flow<List<EpgEntity>>
 
-    @Query("SELECT * FROM epg_entries WHERE title LIKE '%' || :q || '%' AND endMs > :fromMs ORDER BY startMs LIMIT 60")
-    suspend fun search(q: String, fromMs: Long): List<EpgEntity>
-
     @Query("SELECT * FROM epg_entries WHERE showId = :showId LIMIT 1")
     suspend fun byShowId(showId: Long): EpgEntity?
 
