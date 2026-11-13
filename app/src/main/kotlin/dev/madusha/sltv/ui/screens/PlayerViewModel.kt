@@ -3,7 +3,6 @@ package dev.madusha.sltv.ui.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.PlaybackException
-import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.core.data.Channel
@@ -19,6 +18,9 @@ import dev.madusha.sltv.core.player.DeviceTier
 import dev.madusha.sltv.core.player.NumberEntry
 import dev.madusha.sltv.core.player.PlayerController
 import dev.madusha.sltv.core.player.RetryPolicy
+import dev.madusha.sltv.core.player.SleepSteps
+import dev.madusha.sltv.core.player.SpeedSteps
+import dev.madusha.sltv.core.player.StreamHeartbeat
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.core.util.stateInUi
@@ -107,7 +109,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private var numberJob: Job? = null
     private var noticeJob: Job? = null
     private var progressJob: Job? = null
-    private var heartbeatJob: Job? = null
+    private val heartbeat = StreamHeartbeat(viewModelScope) { c.channels.heartbeat(it) }
     private var zapStartedAtMs = 0L
     private var zapPlayAtMs = 0L
     private var zapReadyAtMs = 0L
@@ -246,7 +248,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     private fun releasePlayer() {
-        heartbeatJob?.cancel()
+        heartbeat.stop()
         tuneJob?.cancel()
         epgJob?.cancel()
         progressJob?.cancel()
@@ -280,7 +282,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private fun tune(channel: Channel, remember: Boolean = true) {
         zapStartedAtMs = if (remember) android.os.SystemClock.elapsedRealtime() else 0L
         tuneJob?.cancel()
-        heartbeatJob?.cancel()
+        heartbeat.stop()
         if (remember) current?.takeIf { it.id != channel.id }?.let { previous = it }
         current = channel
         _state.update {
@@ -311,7 +313,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 controller?.armWatchdog()
                 if (zapStartedAtMs != 0L) zapPlayAtMs = android.os.SystemClock.elapsedRealtime()
                 controller?.play(l, quality)
-                startHeartbeat(l.limitToken)
+                heartbeat.start(l.limitToken)
                 return
             }
             val err = link.exceptionOrNull()
@@ -336,18 +338,6 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             "live-window",
             "${current?.name}: rewind window ${window / 1000} s" + if (behind >= 0) " · started ${behind / 1000} s behind live" else "",
         )
-    }
-
-    /** Best-effort stream-slot heartbeat. The interval is a guess (60 s) — the backend doesn't document one. */
-    private fun startHeartbeat(token: String?) {
-        heartbeatJob?.cancel()
-        if (token.isNullOrBlank()) return
-        heartbeatJob = viewModelScope.launch {
-            while (true) {
-                delay(HEARTBEAT_MS)
-                c.channels.heartbeat(token)
-            }
-        }
     }
 
     private fun fail(message: String?) {
@@ -386,7 +376,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 controller?.nowPlayingTitle = "${channel.name} · ${entry.title}"
                 controller?.armWatchdog()
                 controller?.play(it, quality)
-                startHeartbeat(it.limitToken)
+                heartbeat.start(it.limitToken)
             }.onFailure { e -> fail((e as? StreamUnavailableException)?.message ?: "Couldn't start catch-up (${e.message}).") }
         }
     }
@@ -450,7 +440,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         }
         // Expired pre-signed URL, licence hiccup, network blip: fetch a FRESH link and re-prepare.
         if (RetryPolicy.exhausted(++playbackRetries)) {
-            _state.update { it.copy(loading = false, error = describe(e)) }
+            _state.update { it.copy(loading = false, error = describePlaybackError(c, e)) }
             return
         }
         _state.update { it.copy(loading = true) }
@@ -496,24 +486,6 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 }
             }
         }
-    }
-
-    /** Surfaces WHY it failed — e.g. "licence server HTTP 403" means the DRM token was rejected. */
-    private fun describe(e: PlaybackException): String {
-        val http = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
-        val dns = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<java.net.UnknownHostException>().firstOrNull()
-        if (dns != null) {
-            c.diagnostics.recordFailure("playback", "GET", c.baseUrlForDiagnostics, 0, 0, "DNS resolution failed: " + (dns.message ?: "unknown host"))
-            return "Can't resolve the stream host (your network's DNS is down — the app's DoH fallback also failed)."
-        }
-        val where = when {
-            e.errorCode in 6000..6999 -> "licence/DRM"
-            http != null -> "server"
-            else -> "playback"
-        }
-        val detail = http?.let { " HTTP ${it.responseCode}" } ?: ""
-        c.diagnostics.recordFailure("playback", "GET", c.baseUrlForDiagnostics, http?.responseCode, 0, "${e.errorCodeName}$detail")
-        return "Playback failed ($where$detail · ${e.errorCodeName})."
     }
 
     // ---- number entry ------------------------------------------------------------------------
@@ -620,12 +592,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     /** Cycles Off -> 30 -> 60 -> 90 minutes and closes the player when it expires. */
     fun cycleSleepTimer() {
-        val next = when (_state.value.sleepMinutes) {
-            0 -> 30
-            30 -> 60
-            60 -> 90
-            else -> 0
-        }
+        val next = SleepSteps.next(_state.value.sleepMinutes)
         sleepJob?.cancel()
         _state.update { it.copy(sleepMinutes = next, sleepFired = false) }
         if (next > 0) {
@@ -640,13 +607,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     /** Cycle playback speed: 1x → 1.5x → 2x → 4x → 0.5x → 1x. */
     fun cycleSpeed() {
-        playbackSpeed = when (playbackSpeed) {
-            1f -> 1.5f
-            1.5f -> 2f
-            2f -> 4f
-            4f -> 0.5f
-            else -> 1f
-        }
+        playbackSpeed = SpeedSteps.next(playbackSpeed)
         controller?.setPlaybackSpeed(playbackSpeed)
         _state.update { it.copy(playbackSpeed = playbackSpeed) }
     }
@@ -684,6 +645,5 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         const val NUMBER_COMMIT_MS = 1_500L
         const val OVERLAY_MS = 4_500L
         const val LIVE_EDGE_SLACK_MS = 20_000L
-        const val HEARTBEAT_MS = 60_000L
     }
 }

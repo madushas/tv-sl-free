@@ -9,7 +9,7 @@ app-integrity protections.
 
 ## Current status
 
-- **Version:** `0.6.1` (`versionCode 21`)
+- **Version:** `0.6.2` (`versionCode 22`)
 - **Engines** (chosen under *Sources*; switching restarts the app):
   - **Free**: anonymous PEO guest, no account.
   - **PEO TV**: your own PEO account, including catch-up for programmes your account can replay.
