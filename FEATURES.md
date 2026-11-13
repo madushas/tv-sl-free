@@ -1,10 +1,11 @@
 # Free TV — Feature Tracker
 
 **Project:** `Free TV` — A fast, FOSS Android TV client with a multi-engine architecture.
-**Current engine:** Dialog's UniqTV platform (free live channels only).
-**Target:** Onn 2K Streaming Device (Amlogic S905Y4, Widevine L1) + Android TV emulators.
-**Architecture:** Kotlin + Compose-TV + Media3 ExoPlayer + Room + Retrofit + Kotlinx Serialization.
-**Auth:** `login_type=Mac` + registered device UID (silent sign-in on known boxes).
+**Engines (0.6.0):** Free (anonymous PEO guest), PEO TV (own account, with catch-up), Dialog Play (own account, SMS-code or device-ID sign-in). Chosen under Sources; switching restarts the app.
+**Note:** most rows below date from the Dialog-only era; the list is a roadmap, not a verified status.
+**Target:** Android TV and Google TV devices (Android 7+ `universal`, Android 12+ `modern`). Widevine L1 is needed for DRM content; devices without it play only clear streams.
+**Architecture:** Kotlin + Compose for TV + Media3 ExoPlayer + Room + OkHttp + kotlinx.serialization + DataStore.
+**Auth:** per engine. Dialog: SMS-code sign-in (or device-ID for an already-paired box). PEO TV: own account, password login. Free: anonymous guest token.
 
 ---
 
@@ -44,7 +45,7 @@
 | Favorites (⭐ toggle, filter tab) | 🟡 Partial | `FavoritesRepository` + `LiveViewModel` exist; need long-press UI on `ChannelCard` |
 | Channel Reorder (drag-handle) | ⏳ Planned | Local `channel_order` table; persists user preference |
 | Hide Unwanted Channels | ⏳ Planned | Local `hidden_channels` table; filter from lineup |
-| Channel Search (by name/number) | ✅ Done | Number entry (0-9) → direct tune; text search in Guide |
+| Channel Search (by name/number) | 🟡 Partial | Number entry (0-9) → direct tune. Text search tab was removed in 0.5.3 (replaced by Rewind TV) |
 
 ---
 
@@ -55,7 +56,7 @@
 | Now/Next on Channel Cards | ✅ Done | `EpgRepository.airingNow()` → `LiveViewModel` |
 | Full Guide Screen (grid) | ✅ Done | `GuideScreen` with LazyVerticalGrid, 3-hour blocks |
 | Programme Detail (description, age rating) | ✅ Done | Expanded banner in player |
-| EPG Search (3-day window) | ✅ Done | `dao.search` full-text over cached 3-day window (716 rows live) |
+| EPG Search (3-day window) | ❌ Removed | Dropped in 0.5.3 with the Search tab |
 | Catchup Indicator on Cards | ⏳ Planned | `timeshiftable` + `ts_rec_duration` → show 🔄 badge |
 | Parental Rating Display | 🟡 Partial | `min_age` from EPG; need PIN gate on tune |
 
@@ -65,7 +66,7 @@
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| DASH + Widevine L1 | ✅ Done | **VERIFIED LIVE on TV over Dialog SIM (2026-11-04)**: manifest + L1 licence + H.264 HW decode + audio |
+| DASH + Widevine L1 | ✅ Done | **VERIFIED LIVE on a real Android TV box over a Dialog connection (2026-11-04)**: manifest + L1 licence + H.264 HW decode + audio |
 | Per-Channel DRM Config | ✅ Done | `MediaItem.DrmConfiguration` per tune (fixed license-URL reuse bug); licence session verified (`GenerateKeyRequest`, streaming) |
 | Instant Zap (debounced + prefetch) | ✅ Done | 150ms debounce; neighbour prefetch on ready |
 | Live Buffer Progress Bar | ✅ Done | Gray=ahead (seekable), Color=played, Live-edge marker |
@@ -175,7 +176,7 @@
 | Offline "Download for Later" (non-DRM) | ⏳ Planned | Free-to-air only; DRM prevents offline |
 | Multi-Device Sync (favorites/order) | ⏳ Planned | Optional encrypted sync via user's own WebDAV |
 | Channel Logo High-Res (POSTER/SHADOW) | ⏳ Planned | For Guide detail view |
-| EPG "Search All Programmes" (3-day) | ⏳ Planned | Full-text across 3-day window |
+| EPG "Search All Programmes" (3-day) | ⏳ Dropped for now | Search tab removed in 0.5.3 |
 | Sleep Timer (30/60/90 min) | ⏳ Planned | Common TV feature |
 | Quick Settings Tile (Android TV 14+) | ⏳ Planned | Toggle test mode / quality |
 

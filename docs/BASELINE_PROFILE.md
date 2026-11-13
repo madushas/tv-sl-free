@@ -2,7 +2,7 @@
 
 Replaces the hand-written wildcard profile with one measured on a device.
 
-1. Connect the TV box over ADB (Android 13+ works unrooted) and keep it awake on the home screen.
+1. Connect the Android TV or Google TV device over ADB and keep it awake on the home screen. Unrooted devices need Android 13 (API 33) or newer; older devices need root.
 2. Run: `./gradlew :app:generateModernBaselineProfile` (use `Universal` for the universal flavour).
 3. The output lands in `app/src/main/generated/baselineProfiles/`. Commit it.
 4. Delete `app/src/main/baseline-prof.txt` (the wildcard) so only the measured profile ships.
