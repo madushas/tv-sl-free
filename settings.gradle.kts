@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "free-tv"
 include(":app")
+include(":baselineprofile")
