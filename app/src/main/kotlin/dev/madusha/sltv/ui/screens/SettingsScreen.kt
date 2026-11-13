@@ -84,6 +84,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 
     fun setResume(on: Boolean) = viewModelScope.launch { c.settings.setResumeLast(on) }
     fun unhide(channel: Channel) = viewModelScope.launch { c.hidden.unhide(channel.id) }
+    fun resetChannelOrder() = viewModelScope.launch { c.channelOrder.reset() }
 
     /** forceRefresh = If-None-Match revalidation: an unchanged lineup costs four 304s, not four bodies. */
     fun refreshLineup() {
@@ -159,6 +160,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
 
             item { Header("Channels") }
             item { SettingsRow("Hidden channels", onOpenHidden, value = hidden.size.toString()) }
+            item { SettingsRow("Reset channel order", vm::resetChannelOrder) }
             item {
                 SettingsRow(
                     "Parental controls", onOpenParental,

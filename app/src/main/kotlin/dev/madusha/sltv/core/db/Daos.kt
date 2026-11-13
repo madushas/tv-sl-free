@@ -101,6 +101,18 @@ interface HiddenDao {
 }
 
 @Dao
+interface ChannelOrderDao {
+    @Query("SELECT * FROM channel_order ORDER BY sortIndex")
+    fun observeAll(): Flow<List<ChannelOrderEntity>>
+
+    @Query("DELETE FROM channel_order")
+    suspend fun clear()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<ChannelOrderEntity>)
+}
+
+@Dao
 interface AgeRatingDao {
     @Query("SELECT * FROM age_ratings ORDER BY minAge, id")
     fun observeAll(): Flow<List<AgeRatingEntity>>

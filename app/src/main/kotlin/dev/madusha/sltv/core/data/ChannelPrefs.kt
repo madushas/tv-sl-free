@@ -1,5 +1,8 @@
 package dev.madusha.sltv.core.data
 
+import androidx.room.withTransaction
+import dev.madusha.sltv.core.db.AppDatabase
+import dev.madusha.sltv.core.db.ChannelOrderEntity
 import dev.madusha.sltv.core.db.FavoriteDao
 import dev.madusha.sltv.core.db.FavoriteEntity
 import dev.madusha.sltv.core.db.HiddenChannelEntity
@@ -15,6 +18,19 @@ class FavoritesRepository(private val dao: FavoriteDao) {
     val ids: Flow<Set<Long>> = orderedIds.map { it.toSet() }
     suspend fun set(id: Long, favorite: Boolean) =
         if (favorite) dao.add(FavoriteEntity(id, System.currentTimeMillis())) else dao.remove(id)
+}
+
+/** Writes the user's channel order. Readers get it through the lineup repositories, so every screen agrees. */
+class ChannelOrderRepository(private val db: AppDatabase) {
+    private val dao = db.channelOrderDao()
+
+    /** Replaces the whole order with [ids] (the full visible lineup, in the new order). */
+    suspend fun save(ids: List<Long>) = db.withTransaction {
+        dao.clear()
+        dao.insertAll(ids.mapIndexed { i, id -> ChannelOrderEntity(id, i) })
+    }
+
+    suspend fun reset() = dao.clear()
 }
 
 /** Client-side household filter. Not parental control — the backend's own flag is separate and always honoured. */

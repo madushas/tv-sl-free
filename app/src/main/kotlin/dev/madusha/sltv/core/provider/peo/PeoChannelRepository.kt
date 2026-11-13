@@ -1,6 +1,7 @@
 package dev.madusha.sltv.core.provider.peo
 
 import dev.madusha.sltv.core.data.Channel
+import dev.madusha.sltv.core.data.ChannelOrder
 import dev.madusha.sltv.core.data.ChannelSource
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.LiveLink
@@ -45,6 +46,7 @@ class PeoChannelRepository(
     scope: CoroutineScope,
 ) : ChannelSource {
     private val hiddenDao = db.hiddenDao()
+    private val orderDao = db.channelOrderDao()
     private val file = File(filesDir, "peo_lineup.json")
     private val refreshLock = Mutex()
 
@@ -64,10 +66,10 @@ class PeoChannelRepository(
             val saved = withContext(Dispatchers.IO) { readFile() }
             fetchedAtMs = saved?.fetchedAtMs ?: 0L
             entries.value = saved?.channels?.takeIf { it.isNotEmpty() } ?: PeoSeed.entries()
-            combine(entries.filterNotNull(), hiddenDao.observeIds()) { list, hidden ->
+            combine(entries.filterNotNull(), hiddenDao.observeIds(), orderDao.observeAll()) { list, hidden, order ->
                 val h = hidden.toSet()
-                val all = list.mapIndexed { i, e -> e.toChannel(number = i + 1) }
-                all.filter { it.id !in h } to all.filter { it.id in h }
+                val all = list.mapIndexed { i, e -> e.toChannel(number = i + 1) } // numbers stay server-side
+                ChannelOrder.apply(all.filter { it.id !in h }, order.map { it.channelId }) to all.filter { it.id in h }
             }.collect { (visible, hiddenList) ->
                 lineupIds = visible.map { it.id }
                 _hidden.value = hiddenList

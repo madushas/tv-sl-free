@@ -41,6 +41,7 @@ import dev.madusha.sltv.ui.components.ErrorRetry
 import dev.madusha.sltv.ui.components.FilterChip
 import dev.madusha.sltv.ui.components.ScreenHeader
 import dev.madusha.sltv.ui.components.ToastBubble
+import dev.madusha.sltv.core.data.ChannelOrder
 import dev.madusha.sltv.ui.theme.Dimens
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -89,6 +90,7 @@ private data class Bits(
 )
 
 class LiveViewModel(private val c: AppContainer) : ViewModel() {
+    val engineName: String = c.provider.displayName
     private val bits = MutableStateFlow(Bits())
     private var toastJob: Job? = null
 
@@ -157,6 +159,17 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         toast("${channel.name} hidden — restore it in Settings")
     }
 
+    /** Moves one step within the full lineup and saves the whole order (see ChannelOrder). */
+    fun moveChannel(channel: Channel, delta: Int) {
+        val visible = c.channels.channels.value.orEmpty().map { it.id }
+        val ids = ChannelOrder.moved(visible, channel.id, delta)
+        if (ids == null) {
+            toast(if (delta < 0) "Already at the top" else "Already at the bottom")
+            return
+        }
+        viewModelScope.launch { c.channelOrder.save(ids) }
+    }
+
     fun toggleLock(channel: Channel) {
         val locked = channel.id in state.value.lockedIds
         viewModelScope.launch { c.parental.setChannelLocked(channel.id, !locked) }
@@ -211,6 +224,9 @@ fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit)
             onToggleFavorite = { vm.toggleFavorite(ch); options = null },
             onToggleLock = { vm.toggleLock(ch); options = null },
             onHide = { vm.hide(ch); options = null },
+            canMove = state.filter == LiveFilter.All && state.category == null,
+            onMoveUp = { vm.moveChannel(ch, -1); options = null },
+            onMoveDown = { vm.moveChannel(ch, 1); options = null },
             onDismiss = { options = null },
         )
     }
@@ -256,7 +272,7 @@ private fun ChannelGrid(
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                ScreenHeader("Live TV", subtitle = "Hold OK to favourite · MENU for options")
+                ScreenHeader("Live TV", subtitle = "${vm.engineName} · ${all.size} channels · Hold OK to favourite · MENU for options")
                 LazyRow(
                     modifier = Modifier.focusRestorer(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -296,7 +312,7 @@ private fun ChannelGrid(
                 }
             }
             item(key = "allTitle", span = { GridItemSpan(maxLineSpan) }) {
-                Text("All channels", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+                Text("All channels  ${shown.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
             }
         } else if (shown.isEmpty()) {
             item(key = "noFav", span = { GridItemSpan(maxLineSpan) }) {

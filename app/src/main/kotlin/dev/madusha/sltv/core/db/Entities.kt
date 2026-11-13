@@ -50,6 +50,10 @@ data class FavoriteEntity(
     @ColumnInfo(defaultValue = "0") val addedAt: Long = 0,
 )
 
+/** User-chosen channel order (Live, zap and the player panel). Unlisted channels keep the lineup order after the listed ones. */
+@Entity(tableName = "channel_order")
+data class ChannelOrderEntity(@PrimaryKey val channelId: Long, val sortIndex: Int)
+
 /** Local, household-level hide list. Separate from (and never overrides) the backend's parental flag. */
 @Entity(tableName = "hidden_channels")
 data class HiddenChannelEntity(@PrimaryKey val channelId: Long)

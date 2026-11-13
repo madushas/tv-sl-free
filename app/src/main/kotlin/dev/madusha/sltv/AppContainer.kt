@@ -17,6 +17,7 @@ import dev.madusha.sltv.core.provider.peo.PeoClients
 import dev.madusha.sltv.core.provider.peo.PeoEpgRepository
 import dev.madusha.sltv.core.data.EpgRepository
 import dev.madusha.sltv.core.data.FavoritesRepository
+import dev.madusha.sltv.core.data.ChannelOrderRepository
 import dev.madusha.sltv.core.data.HiddenRepository
 import dev.madusha.sltv.core.data.StorageManager
 import dev.madusha.sltv.core.db.AppDatabase
@@ -145,6 +146,7 @@ class AppContainer(val app: Application, val provider: TvProvider) {
     }
     val favorites by lazy { FavoritesRepository(database.favoriteDao()) }
     val hidden by lazy { HiddenRepository(database.hiddenDao()) }
+    val channelOrder by lazy { ChannelOrderRepository(database) }
     val account by lazy { AccountRepository(api, tokenStore) }
     val parental by lazy { ParentalRepository(database, api, settings) }
     val storage by lazy { StorageManager(app, httpCache, database, settings) }

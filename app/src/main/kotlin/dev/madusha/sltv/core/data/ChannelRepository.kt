@@ -70,10 +70,11 @@ class ChannelRepository(
     init {
         // ONE Room observer for both views of the table (was two identical combine() collectors).
         scope.launch {
-            combine(dao.observeAll(), db.hiddenDao().observeIds()) { all, hidden ->
+            combine(dao.observeAll(), db.hiddenDao().observeIds(), db.channelOrderDao().observeAll()) { all, hidden, order ->
                 val h = hidden.toSet()
                 val (hid, vis) = all.partition { it.id in h }
-                vis.filter { it.isEntitled }.map { it.toDomain() } to hid.map { it.toDomain() }
+                val visible = vis.filter { it.isEntitled }.map { it.toDomain() }
+                ChannelOrder.apply(visible, order.map { it.channelId }) to hid.map { it.toDomain() }
             }.collect { (visible, hiddenList) ->
                 lineupIds = visible.map { it.id }
                 _hidden.value = hiddenList

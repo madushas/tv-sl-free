@@ -1,7 +1,7 @@
 # Free TV — Feature Tracker
 
 **Project:** `Free TV` — A fast, FOSS Android TV client with a multi-engine architecture.
-**Engines (0.6.0):** Free (anonymous PEO guest), PEO TV (own account, with catch-up), Dialog Play (own account, SMS-code or device-ID sign-in). Chosen under Sources; switching restarts the app.
+**Engines (0.6.3):** Free (anonymous PEO guest), PEO TV (own account, with catch-up), Dialog Play (own account; SMS-code sign-in verified on device, device-ID for an already-paired box). Chosen under Sources; switching restarts the app.
 **Note:** most rows below date from the Dialog-only era; the list is a roadmap, not a verified status.
 **Target:** Android TV and Google TV devices (Android 7+ `universal`, Android 12+ `modern`). Widevine L1 is needed for DRM content; devices without it play only clear streams.
 **Architecture:** Kotlin + Compose for TV + Media3 ExoPlayer + Room + OkHttp + kotlinx.serialization + DataStore.
@@ -13,7 +13,7 @@
 
 | Badge | Meaning |
 |-------|---------|
-| ✅ **Done** | Implemented, tested on hardware/emulator |
+| ✅ **Done** | Implemented. The row notes say what was verified and on which device |
 | 🟡 **Partial** | Core works, needs polish/UI |
 | 🔄 **In Progress** | Actively being coded |
 | ⏳ **Planned** | Spec'd, not started |
@@ -43,7 +43,7 @@
 | Channel Logos (`/global/images/{id}?accessKey=...&w&h`) | ✅ Done | VERIFIED: accessKey credential, Bearer optional; self-heals stale cached URLs |
 | Channel Categories/Groups | ⏳ Planned | From `categories/channels` (optional UI grouping) |
 | Favorites (⭐ toggle, filter tab) | 🟡 Partial | `FavoritesRepository` + `LiveViewModel` exist; need long-press UI on `ChannelCard` |
-| Channel Reorder (drag-handle) | ⏳ Planned | Local `channel_order` table; persists user preference |
+| Channel Reorder | ✅ Done | Move up/down from a card's options (full lineup only). Saved locally (`channel_order`, Room v6), applies to Live, zap and the player panel. Reset in Settings |
 | Hide Unwanted Channels | ⏳ Planned | Local `hidden_channels` table; filter from lineup |
 | Channel Search (by name/number) | 🟡 Partial | Number entry (0-9) → direct tune. Text search tab was removed in 0.5.3 (replaced by Rewind TV) |
 

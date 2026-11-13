@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEventType
@@ -94,7 +95,7 @@ fun ChannelCard(
         },
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, scheme.primary), shape = RoundedCornerShape(Dimens.CardRadius))),
         modifier = modifier
-            .height(150.dp)
+            .height(156.dp)
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_MENU) {
                     onOptions()
@@ -106,7 +107,10 @@ fun ChannelCard(
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Box(
-                Modifier.fillMaxWidth().height(68.dp).background(Color(0x14FFFFFF), RoundedCornerShape(8.dp)),
+                Modifier.fillMaxWidth().height(70.dp).background(
+                    Brush.verticalGradient(listOf(Color(0x24FFFFFF), Color(0x0DFFFFFF))),
+                    RoundedCornerShape(10.dp),
+                ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (channel.logoUrl != null) {
@@ -123,9 +127,14 @@ fun ChannelCard(
                 } else {
                     Text(channel.number?.toString() ?: channel.name.take(3), style = MaterialTheme.typography.headlineSmall)
                 }
-                Row(Modifier.align(Alignment.TopEnd).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (locked) Icon(Icons.Filled.Lock, null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant)
-                    if (isFavorite) Icon(Icons.Filled.Star, "Favourite", Modifier.size(18.dp), tint = AppColors.Star)
+                if (locked || isFavorite) {
+                    Row(
+                        Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color(0x99000000), RoundedCornerShape(10.dp)).padding(horizontal = 5.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (locked) Icon(Icons.Filled.Lock, "Locked", Modifier.size(15.dp), tint = Color.White)
+                        if (isFavorite) Icon(Icons.Filled.Star, "Favourite", Modifier.size(16.dp), tint = AppColors.Star)
+                    }
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -135,14 +144,17 @@ fun ChannelCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = now?.title ?: "Live",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                ThinProgress(now?.progress(nowMs) ?: 0f, Modifier.padding(top = 2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (now != null) "NOW" else "LIVE", style = MaterialTheme.typography.labelSmall, color = AppColors.Live)
+                    Text(
+                        text = now?.title ?: "On air",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                ThinProgress(now?.progress(nowMs) ?: 0f, Modifier.padding(top = 2.dp), color = AppColors.Live)
             }
         }
     }
@@ -158,6 +170,10 @@ fun ChannelActionsDialog(
     onToggleFavorite: () -> Unit,
     onToggleLock: () -> Unit,
     onHide: () -> Unit,
+    /** Reorder is offered only on the full lineup (not a favourites or category view). */
+    canMove: Boolean = false,
+    onMoveUp: () -> Unit = {},
+    onMoveDown: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
@@ -174,6 +190,10 @@ fun ChannelActionsDialog(
                     Button(onClick = onToggleLock, modifier = Modifier.fillMaxWidth()) {
                         Text(if (isLocked) "Remove PIN lock" else "Lock with PIN")
                     }
+                }
+                if (canMove) {
+                    Button(onClick = onMoveUp, modifier = Modifier.fillMaxWidth()) { Text("Move up") }
+                    Button(onClick = onMoveDown, modifier = Modifier.fillMaxWidth()) { Text("Move down") }
                 }
                 Button(onClick = onHide, modifier = Modifier.fillMaxWidth()) { Text("Hide this channel") }
                 Text(

@@ -21,8 +21,8 @@ android {
     defaultConfig {
         applicationId = "dev.madusha.sltv"
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.6.2"
+        versionCode = 23
+        versionName = "0.6.3"
 
         // Device uid used for "Mac" sign-in. Set per machine in ~/.gradle/gradle.properties.
         // The property is never committed. Empty = a random per-install id, which the backend only
