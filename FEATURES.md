@@ -241,3 +241,11 @@
 ---
 
 *Generated from live implementation state on 2026-11-02. Update after each sprint.*
+## 0.6.4 additions
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Hide the channel you're watching | ✅ Done | Player MENU → Hide this channel; moves to the next visible channel. Restore in Settings → Hidden channels |
+| Channel flip strip | ✅ Done | Up/Down shows two channels either side with their now-titles for about 4 s |
+| Sleep until this programme ends | ✅ Done | Sleep cycle: Off → 30 → 60 → 90 → until show ends |
+| Stream health warning | ✅ Done | Failed live-playback attempts are counted per channel (local only). Three or more shows a warning icon on the card. Cleared in Settings |

@@ -1,5 +1,8 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.core.player.SleepSteps
+import androidx.compose.foundation.shape.RoundedCornerShape
+
 import android.view.KeyEvent as AKey
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
@@ -147,6 +150,13 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
             enter = fadeIn(),
             exit = fadeOut(),
         ) { PlayerBanner(state) }
+
+        AnimatedVisibility(
+            visible = state.flip.isNotEmpty() && state.error == null && state.panel == Panel.None,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 32.dp),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) { FlipStrip(state.flip, airing, state.channel?.id) }
 
         when (state.panel) {
             Panel.Channels -> ChannelPanel(
@@ -335,6 +345,35 @@ private fun ChannelPanel(
     }
 }
 
+/** The channels around the one just zapped to: name plus what is on now. */
+@Composable
+private fun FlipStrip(channels: List<Channel>, airing: Map<Long, NowInfo>, currentId: Long?) {
+    Row(
+        Modifier
+            .background(Color(0xCC000000), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        channels.forEach { ch ->
+            Column(
+                Modifier
+                    .width(220.dp)
+                    .background(if (ch.id == currentId) Color(0x33FFFFFF) else Color.Transparent, RoundedCornerShape(8.dp))
+                    .padding(8.dp),
+            ) {
+                Text(ch.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, color = Color.White)
+                Text(
+                    airing[ch.id]?.title ?: "On air",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xCCFFFFFF),
+                )
+            }
+        }
+    }
+}
+
 private sealed interface MenuItem {
     data class Section(val title: String) : MenuItem
     data class Action(
@@ -366,7 +405,11 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
         add(MenuItem.Action("Rewind 30 s", { vm.seekBy(-30_000) }))
         add(MenuItem.Action("Forward 30 s", { vm.seekBy(30_000) }))
         add(MenuItem.Action("Speed", vm::cycleSpeed, value = "${s.playbackSpeed}x"))
-        add(MenuItem.Action("Sleep timer", vm::cycleSleepTimer, value = if (s.sleepMinutes == 0) "Off" else "${s.sleepMinutes} min", supporting = "Stops playback and closes the player"))
+        add(MenuItem.Action("Sleep timer", vm::cycleSleepTimer, value = when (s.sleepMinutes) {
+            0 -> "Off"
+            SleepSteps.UNTIL_PROGRAMME_END -> "Until show ends"
+            else -> "${s.sleepMinutes} min"
+        }, supporting = "Stops playback and closes the player"))
         if (ch != null) add(MenuItem.Action(if (fav) "Remove from favourites" else "Add to favourites", { vm.toggleFavorite(ch) }))
         if (s.past.isNotEmpty()) {
             add(MenuItem.Section("Past programmes"))
@@ -382,6 +425,8 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
             add(MenuItem.Section("Audio"))
             s.audio.forEach { opt -> add(MenuItem.Action(opt.label, { vm.selectAudio(opt) }, value = if (opt.selected) "●" else null, selected = opt.selected)) }
         }
+        add(MenuItem.Section("Channel"))
+        add(MenuItem.Action("Hide this channel", vm::hideCurrent, supporting = "Removes it from Live and zapping. Restore in Settings › Hidden channels"))
     }
     val firstAction = items.indexOfFirst { it is MenuItem.Action }
     val listFocus = remember { FocusRequester() }

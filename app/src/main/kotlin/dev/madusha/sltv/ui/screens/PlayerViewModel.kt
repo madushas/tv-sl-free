@@ -54,6 +54,8 @@ data class PlayerState(
     val mode: PlayMode = PlayMode.Live,
     val now: EpgEntry? = null,
     val next: EpgEntry? = null,
+    /** Channels around the one just zapped to (two each side), shown briefly as a flip strip. */
+    val flip: List<Channel> = emptyList(),
     val overlay: Boolean = true,
     val expanded: Boolean = false,
     val numberEntry: String? = null,
@@ -115,6 +117,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private var zapReadyAtMs = 0L
     private var firstFrame = CompletableDeferred<Unit>()
     private var sleepJob: Job? = null
+    private var flipJob: Job? = null
     private val audioPrefs = AudioLanguagePrefs(c.app)
     private var playbackRetries = 0
     private var quality = StreamQuality.AUTO
@@ -260,7 +263,41 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     // ---- zapping -----------------------------------------------------------------------------
 
     fun zap(delta: Int) {
-        c.channels.neighbor(current?.id, delta)?.let { tune(it) }
+        val next = c.channels.neighbor(current?.id, delta) ?: return
+        tune(next)
+        showFlip(next)
+    }
+
+    /** Thin strip of the channels around [centre] with their now-titles; hides itself after a few seconds. */
+    private fun showFlip(centre: Channel) {
+        val lineup = c.channels.channels.value.orEmpty()
+        val i = lineup.indexOfFirst { it.id == centre.id }
+        if (i < 0) return
+        val strip = lineup.subList((i - 2).coerceAtLeast(0), (i + 3).coerceAtMost(lineup.size))
+        _state.update { it.copy(flip = strip) }
+        flipJob?.cancel()
+        flipJob = viewModelScope.launch {
+            delay(4_000L)
+            _state.update { it.copy(flip = emptyList()) }
+        }
+    }
+
+    /**
+     * Hides the channel being watched (same local list as Live → Hide), then moves to the next visible channel.
+     * Restore it in Settings → Hidden channels.
+     */
+    fun hideCurrent() {
+        val ch = current ?: return
+        val next = c.channels.neighbor(ch.id, 1)?.takeIf { it.id != ch.id }
+        closePanel()
+        viewModelScope.launch { c.hidden.hide(ch.id) }
+        if (next != null) {
+            tune(next)
+            notice("${ch.name} hidden")
+        } else {
+            controller?.stopPlayback()
+            _state.update { it.copy(loading = false, error = "${ch.name} is hidden, and no other channels are visible.") }
+        }
     }
 
     fun toggleLast() {
@@ -438,6 +475,8 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             controller?.restartLive()
             return
         }
+        // Stream health: count live-playback failures per channel (catch-up errors are not the channel's fault).
+        if (_state.value.isLive) viewModelScope.launch { c.health.recordFailure(channel.id) }
         // Expired pre-signed URL, licence hiccup, network blip: fetch a FRESH link and re-prepare.
         if (RetryPolicy.exhausted(++playbackRetries)) {
             _state.update { it.copy(loading = false, error = describePlaybackError(c, e)) }
@@ -592,17 +631,31 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     /** Cycles Off -> 30 -> 60 -> 90 minutes and closes the player when it expires. */
     fun cycleSleepTimer() {
-        val next = SleepSteps.next(_state.value.sleepMinutes)
+        val now = System.currentTimeMillis()
+        val programmeEnd = _state.value.now?.endMs?.takeIf { it > now }
+        var next = SleepSteps.next(_state.value.sleepMinutes)
+        if (next == SleepSteps.UNTIL_PROGRAMME_END && programmeEnd == null) next = 0 // nothing to wait for: skip the step
         sleepJob?.cancel()
         _state.update { it.copy(sleepMinutes = next, sleepFired = false) }
-        if (next > 0) {
+        val waitMs = when {
+            next == SleepSteps.UNTIL_PROGRAMME_END -> (programmeEnd ?: now) - now
+            next > 0 -> next * 60_000L
+            else -> null
+        }
+        if (waitMs != null) {
             sleepJob = viewModelScope.launch {
-                delay(next * 60_000L)
+                delay(waitMs)
                 controller?.stopPlayback()
                 _state.update { it.copy(sleepFired = true) }
             }
         }
-        notice(if (next == 0) "Sleep timer off" else "Sleep timer: $next min")
+        notice(
+            when (next) {
+                0 -> "Sleep timer off"
+                SleepSteps.UNTIL_PROGRAMME_END -> "Sleep when this programme ends"
+                else -> "Sleep timer: $next min"
+            },
+        )
     }
 
     /** Cycle playback speed: 1x → 1.5x → 2x → 4x → 0.5x → 1x. */

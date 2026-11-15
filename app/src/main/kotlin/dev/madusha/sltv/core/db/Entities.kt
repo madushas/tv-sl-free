@@ -54,6 +54,10 @@ data class FavoriteEntity(
 @Entity(tableName = "channel_order")
 data class ChannelOrderEntity(@PrimaryKey val channelId: Long, val sortIndex: Int)
 
+/** Failed playback attempts per channel (stream health). Counted locally; never sent anywhere. */
+@Entity(tableName = "channel_health")
+data class ChannelHealthEntity(@PrimaryKey val channelId: Long, val failures: Int, val lastFailMs: Long)
+
 /** Local, household-level hide list. Separate from (and never overrides) the backend's parental flag. */
 @Entity(tableName = "hidden_channels")
 data class HiddenChannelEntity(@PrimaryKey val channelId: Long)

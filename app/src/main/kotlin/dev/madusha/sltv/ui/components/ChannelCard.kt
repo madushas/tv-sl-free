@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,6 +69,8 @@ fun ChannelCard(
     nowMs: Long,
     isFavorite: Boolean,
     locked: Boolean,
+    /** Too many recent playback failures: shows a warning, so the user knows to try another source. */
+    unstable: Boolean = false,
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onOptions: () -> Unit,
@@ -127,13 +130,14 @@ fun ChannelCard(
                 } else {
                     Text(channel.number?.toString() ?: channel.name.take(3), style = MaterialTheme.typography.headlineSmall)
                 }
-                if (locked || isFavorite) {
+                if (locked || isFavorite || unstable) {
                     Row(
                         Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color(0x99000000), RoundedCornerShape(10.dp)).padding(horizontal = 5.dp, vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (locked) Icon(Icons.Filled.Lock, "Locked", Modifier.size(15.dp), tint = Color.White)
                         if (isFavorite) Icon(Icons.Filled.Star, "Favourite", Modifier.size(16.dp), tint = AppColors.Star)
+                        if (unstable) Icon(Icons.Filled.Warning, "Unstable stream", Modifier.size(15.dp), tint = AppColors.Live)
                     }
                 }
             }

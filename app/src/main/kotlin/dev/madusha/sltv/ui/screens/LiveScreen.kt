@@ -1,5 +1,8 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.core.data.StreamHealth
+import dev.madusha.sltv.ui.LocalContainer
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -191,6 +194,9 @@ fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit)
     val vm = appViewModel { LiveViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
     var options by remember { mutableStateOf<Channel?>(null) }
+    val container = LocalContainer.current
+    val healthCounts by remember(container) { container.health.observe() }.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val unstableIds = healthCounts.filterValues { it >= StreamHealth.UNSTABLE_AT }.keys
     val nowMs by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(60_000)
@@ -206,7 +212,7 @@ fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit)
             all.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("No channels in your lineup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            else -> ChannelGrid(state, nowMs, vm, onChannelSelected, onOptions = { options = it })
+            else -> ChannelGrid(state, nowMs, vm, onChannelSelected, onOptions = { options = it }, unstableIds = unstableIds)
         }
 
         state.toast?.let {
@@ -239,6 +245,7 @@ private fun ChannelGrid(
     vm: LiveViewModel,
     onChannelSelected: (Channel) -> Unit,
     onOptions: (Channel) -> Unit,
+    unstableIds: Set<Long>,
 ) {
     val all = state.channels.orEmpty()
     val favIds = state.favoriteIds
@@ -257,6 +264,7 @@ private fun ChannelGrid(
         nowMs = nowMs,
         isFavorite = ch.id in favIds,
         locked = ch.id in state.lockedIds,
+        unstable = ch.id in unstableIds,
         onClick = { onChannelSelected(ch) },
         onToggleFavorite = { vm.toggleFavorite(ch) },
         onOptions = { onOptions(ch) },

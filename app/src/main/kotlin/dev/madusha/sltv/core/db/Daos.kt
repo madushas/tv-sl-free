@@ -113,6 +113,21 @@ interface ChannelOrderDao {
 }
 
 @Dao
+interface ChannelHealthDao {
+    @Query("SELECT * FROM channel_health")
+    fun observeAll(): Flow<List<ChannelHealthEntity>>
+
+    @Query("SELECT * FROM channel_health WHERE channelId = :id")
+    suspend fun get(id: Long): ChannelHealthEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: ChannelHealthEntity)
+
+    @Query("DELETE FROM channel_health")
+    suspend fun clear()
+}
+
+@Dao
 interface AgeRatingDao {
     @Query("SELECT * FROM age_ratings ORDER BY minAge, id")
     fun observeAll(): Flow<List<AgeRatingEntity>>

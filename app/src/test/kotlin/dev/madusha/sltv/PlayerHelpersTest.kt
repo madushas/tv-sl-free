@@ -11,7 +11,8 @@ class PlayerHelpersTest {
         assertEquals(30, SleepSteps.next(0))
         assertEquals(60, SleepSteps.next(30))
         assertEquals(90, SleepSteps.next(60))
-        assertEquals(0, SleepSteps.next(90))
+        assertEquals(SleepSteps.UNTIL_PROGRAMME_END, SleepSteps.next(90))
+        assertEquals(0, SleepSteps.next(SleepSteps.UNTIL_PROGRAMME_END))
         assertEquals(0, SleepSteps.next(45)) // unknown value resets
     }
 

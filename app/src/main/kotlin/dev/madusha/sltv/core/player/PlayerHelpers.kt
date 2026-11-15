@@ -5,12 +5,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Sleep-timer cycle: Off → 30 → 60 → 90 → Off. */
+/** Sleep-timer cycle: Off → 30 → 60 → 90 → until programme ends → Off. */
 object SleepSteps {
+    /** Sentinel: stop when the programme now on air ends. */
+    const val UNTIL_PROGRAMME_END = -1
+
     fun next(minutes: Int): Int = when (minutes) {
         0 -> 30
         30 -> 60
         60 -> 90
+        90 -> UNTIL_PROGRAMME_END
         else -> 0
     }
 }
