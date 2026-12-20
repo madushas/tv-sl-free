@@ -1,5 +1,6 @@
 package dev.madusha.sltv
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -20,6 +21,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.tv.material3.Surface
 import dev.madusha.sltv.core.provider.TvProvider
+import dev.madusha.sltv.core.provider.WatchNextMapping
 import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.components.OfflineBanner
 import dev.madusha.sltv.ui.nav.AppViewModel
@@ -44,11 +46,23 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen() // before super.onCreate
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { !appVm.ready } // holds the splash until session + route are known
+        openPlayIntent(intent)
         setContent {
             CompositionLocalProvider(LocalContainer provides container) {
                 FreeTvTheme { AppRoot(appVm) }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openPlayIntent(intent)
+    }
+
+    private fun openPlayIntent(intent: Intent?) {
+        val link = WatchNextMapping.parseDeepLink(intent?.dataString) ?: return
+        appVm.openPlayLink(link.channelId, link.catchupStartMs)
     }
 }
 

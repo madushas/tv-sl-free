@@ -10,6 +10,7 @@ import dev.madusha.sltv.core.data.ChannelSource
 import dev.madusha.sltv.core.data.EpgSource
 import dev.madusha.sltv.core.provider.ProviderStore
 import dev.madusha.sltv.core.provider.TvProvider
+import dev.madusha.sltv.core.provider.WatchNextPublisher
 import dev.madusha.sltv.core.provider.peo.PeoAccountStore
 import dev.madusha.sltv.core.provider.peo.PeoApiConfig
 import dev.madusha.sltv.core.provider.peo.PeoChannelRepository
@@ -152,4 +153,5 @@ class AppContainer(val app: Application, val provider: TvProvider) {
     val account by lazy { AccountRepository(api, tokenStore) }
     val parental by lazy { ParentalRepository(database, api, settings) }
     val storage by lazy { StorageManager(app, httpCache, database, settings) }
+    val watchNext by lazy { WatchNextPublisher(app, appScope) }
 }

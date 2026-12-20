@@ -31,6 +31,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     private val _stack = MutableStateFlow<List<Screen>>(emptyList())
     val stack: StateFlow<List<Screen>> = _stack.asStateFlow()
     val ready: Boolean get() = _stack.value.isNotEmpty()
+    private var pendingPlay: Screen.Player? = null
 
     init {
         if (c.provider.usesPeoAccount) {
@@ -40,22 +41,48 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
             viewModelScope.launch {
                 val s = c.settings.current()
                 val last = s.lastChannelId
-                _stack.value = if (s.resumeLastChannel && last != null) listOf(Screen.Home(), Screen.Player(last)) else listOf(Screen.Home())
+                applyInitial(if (s.resumeLastChannel && last != null) listOf(Screen.Home(), Screen.Player(last)) else listOf(Screen.Home()))
             }
         } else {
             startDialog()
         }
     }
 
+    /** Applies the normal startup route unless a Watch Next deep link is waiting to play. */
+    private fun applyInitial(default: List<Screen>) {
+        val base = default.firstOrNull()
+        val pending = pendingPlay
+        _stack.value = when {
+            base is Screen.Login || base is Screen.PeoLogin -> default // keep the pending link until sign-in
+            pending != null -> {
+                pendingPlay = null
+                listOf(Screen.Home(), pending)
+            }
+            else -> default
+        }
+    }
+
+    /** Handler for `dev.madusha.sltv://play?channelId=...&catchupStartMs=...` (cold start and onNewIntent). */
+    fun openPlayLink(channelId: Long, catchupStartMs: Long? = null) {
+        val route = Screen.Player(channelId, catchupStartMs)
+        val top = _stack.value.lastOrNull()
+        if (!ready || top is Screen.Login || top is Screen.PeoLogin) {
+            pendingPlay = route
+            return
+        }
+        pendingPlay = null
+        _stack.value = listOf(Screen.Home(), route)
+    }
+
     private fun startPeoAccount() {
         viewModelScope.launch {
-            _stack.value = if (!c.peoAccount.isSignedIn()) {
+            applyInitial(if (!c.peoAccount.isSignedIn()) {
                 listOf(Screen.PeoLogin)
             } else {
                 val s = c.settings.current()
                 val last = s.lastChannelId
                 if (s.resumeLastChannel && last != null) listOf(Screen.Home(), Screen.Player(last)) else listOf(Screen.Home())
-            }
+            })
         }
         // The server refused the stored session: back to the PEO sign-in.
         viewModelScope.launch {
@@ -66,13 +93,13 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     private fun startDialog() {
         viewModelScope.launch {
             val session = c.tokenStore.load()
-            _stack.value = if (session == null) {
+            applyInitial(if (session == null) {
                 listOf(Screen.Login)
             } else {
                 val s = c.settings.current()
                 val last = s.lastChannelId
                 if (s.resumeLastChannel && last != null) listOf(Screen.Home(), Screen.Player(last)) else listOf(Screen.Home())
-            }
+            })
         }
         // §2: ONE batch live-link call per app start, as soon as there is a lineup to play.
         viewModelScope.launch {
@@ -90,6 +117,14 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
 
     fun push(screen: Screen) = _stack.update { it + screen }
     fun pop() = _stack.update { if (it.size > 1) it.dropLast(1) else it }
-    fun reset(screen: Screen) { _stack.value = listOf(screen) }
+    fun reset(screen: Screen) {
+        val pending = pendingPlay
+        _stack.value = if (screen is Screen.Home && pending != null) {
+            pendingPlay = null
+            listOf(Screen.Home(), pending)
+        } else {
+            listOf(screen)
+        }
+    }
     fun setTab(tab: Tab) = _stack.update { s -> if (s.lastOrNull() is Screen.Home) s.dropLast(1) + Screen.Home(tab) else s }
 }

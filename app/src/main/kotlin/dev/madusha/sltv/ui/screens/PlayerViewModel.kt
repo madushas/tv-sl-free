@@ -22,6 +22,7 @@ import dev.madusha.sltv.core.player.SleepSteps
 import dev.madusha.sltv.core.player.SpeedSteps
 import dev.madusha.sltv.core.player.StreamHeartbeat
 import dev.madusha.sltv.core.prefs.StreamQuality
+import dev.madusha.sltv.core.provider.WatchNextItem
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.core.util.ticker
@@ -148,7 +149,15 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     /** [catchupStartMs] non-null opens straight into that catch-up programme (from the Guide). */
     fun start(channelId: Long, catchupStartMs: Long? = null) {
-        if (current?.id == channelId && controller != null) return
+        if (current?.id == channelId && controller != null) {
+            val st = _state.value
+            val alreadyPlaying = if (catchupStartMs == null) {
+                st.isLive
+            } else {
+                (st.mode as? PlayMode.CatchUp)?.entry?.startMs == catchupStartMs
+            }
+            if (alreadyPlaying) return
+        }
         viewModelScope.launch {
             val list = c.channels.channels.filterNotNull().first()
             val channel = list.firstOrNull { it.id == channelId } ?: list.firstOrNull()
@@ -162,8 +171,11 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
-    /** Activity went to the background: free the codec/DRM session (weak boxes need it for other apps). */
-    fun onHostStop() = releasePlayer()
+    /** Activity went to the background: save Watch Next progress, then free the codec/DRM session. */
+    fun onHostStop() {
+        publishWatchNext()
+        releasePlayer()
+    }
 
     fun onHostStart() {
         val ch = current ?: return
@@ -176,6 +188,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     /** Leaving the player screen entirely — also re-locks every PIN-unlocked channel (§6). */
     fun leave() {
+        publishWatchNext()
         sleepJob?.cancel()
         releasePlayer()
         c.parental.relockAll()
@@ -335,6 +348,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             delay(ZAP_DEBOUNCE_MS) // rapid Channel-Up presses collapse into one network round-trip
             c.settings.setLastChannel(channel.id)
             if (gateIfBlocked(channel, null)) return@launch
+            publishWatchNext()
             playWithRetry(channel)
         }
     }
@@ -408,6 +422,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         epgJob?.cancel()
         tuneJob = viewModelScope.launch {
             if (gateIfBlocked(channel, entry)) return@launch
+            publishWatchNext()
             val link = catching { c.channels.catchupLink(channel, entry) }
             link.onSuccess {
                 controller?.nowPlayingTitle = "${channel.name} · ${entry.title}"
@@ -520,11 +535,53 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 shows.firstOrNull { it.isLive(now) } to shows.firstOrNull { it.startMs > now }
             }.collect { (live, next) ->
                 if (_state.value.isLive) {
+                    val previous = _state.value.now
                     _state.update { it.copy(now = live, next = next) }
                     recheckGate()
+                    if (live?.title != previous?.title || live?.description != previous?.description) publishWatchNext()
                 }
             }
         }
+    }
+
+    // ---- Watch Next --------------------------------------------------------------------------
+
+    /** Publishes the current channel/programme and, for catch-up, the latest player position. */
+    private fun publishWatchNext() {
+        val ch = current ?: return
+        val st = _state.value
+        if (st.gate != null) return
+        val live = st.mode is PlayMode.Live
+        val entry = when (val mode = st.mode) {
+            PlayMode.Live -> st.now
+            is PlayMode.CatchUp -> mode.entry
+        }
+        val snap = controller?.snapshot()
+        val position = if (live) 0L else snap?.positionMs ?: st.positionMs
+        val duration = if (live) {
+            0L
+        } else {
+            snap?.durationMs?.takeIf { it > 0L }
+                ?: st.durationMs.takeIf { it > 0L }
+                ?: entry?.let { (it.endMs - it.startMs).coerceAtLeast(0L) }
+                ?: 0L
+        }
+        c.watchNext.publish(
+            WatchNextItem(
+                channelId = ch.id,
+                channelName = ch.name,
+                live = live,
+                epgTitle = entry?.title,
+                epgDescription = entry?.description,
+                programmeStartMs = entry?.startMs,
+                programmeEndMs = entry?.endMs,
+                catchupStartMs = (st.mode as? PlayMode.CatchUp)?.entry?.startMs,
+                positionMs = position,
+                durationMs = duration,
+                logoUrl = ch.logoUrl,
+                nowMs = System.currentTimeMillis(),
+            ),
+        )
     }
 
     // ---- number entry ------------------------------------------------------------------------
@@ -560,6 +617,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         if (!_state.value.isLive) {
             controller?.togglePause()
             showOverlay()
+            publishWatchNext()
         } else if (!_state.value.overlay) {
             showOverlay()
         } else {
