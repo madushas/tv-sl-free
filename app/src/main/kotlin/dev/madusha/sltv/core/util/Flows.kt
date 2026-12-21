@@ -1,6 +1,5 @@
 package dev.madusha.sltv.core.util
 
-import dev.madusha.sltv.core.util.stateInUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted

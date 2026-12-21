@@ -83,7 +83,6 @@ class ChannelRepository(
         }
     }
 
-    fun byId(id: Long): Channel? = _channels.value?.firstOrNull { it.id == id }
     override fun byNumber(number: Int): Channel? = _channels.value?.firstOrNull { it.number == number }
     override fun neighbor(currentId: Long?, delta: Int): Channel? = _channels.value?.neighborOf(currentId, delta)
 

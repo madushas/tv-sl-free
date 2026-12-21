@@ -47,7 +47,7 @@ class PeoEpgRepository(
     private val _lastError = MutableStateFlow<String?>(null)
     private val channelsFetched = java.util.concurrent.atomic.AtomicInteger()
     private val channelsWithReplay = java.util.concurrent.atomic.AtomicInteger()
-    private val replayProbed =java.util.concurrent.atomic.AtomicBoolean(false)
+    private val replayProbed = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var probeCandidate: Triple<String, String, String>? = null // channel, title, replay manifest URL
 
     override val lastError: StateFlow<String?> = _lastError.asStateFlow()
