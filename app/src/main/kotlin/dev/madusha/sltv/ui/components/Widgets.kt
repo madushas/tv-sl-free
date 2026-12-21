@@ -13,6 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
@@ -50,7 +53,8 @@ fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
             containerColor = if (selected) scheme.primary.copy(alpha = 0.22f) else scheme.surfaceVariant.copy(alpha = 0.6f),
             contentColor = if (selected) scheme.primary else scheme.onSurfaceVariant,
             focusedContainerColor = if (selected) scheme.primary else scheme.onSurface,
-            focusedContentColor = if (selected) scheme.onPrimary else scheme.surface,
+            // Dark content on the accent: white on #FF5A5F is only ~3:1.
+            focusedContentColor = scheme.surface,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) {
@@ -84,6 +88,7 @@ fun ToastBubble(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         modifier = modifier
+            .semantics { liveRegion = LiveRegionMode.Polite } // TalkBack reads confirmations
             .background(AppColors.Scrim, RoundedCornerShape(10.dp))
             .padding(horizontal = 20.dp, vertical = 10.dp),
         style = MaterialTheme.typography.bodyMedium,

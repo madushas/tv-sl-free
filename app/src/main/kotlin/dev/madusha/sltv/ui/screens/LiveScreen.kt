@@ -183,7 +183,7 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         bits.update { it.copy(toast = text) }
         toastJob?.cancel()
         toastJob = viewModelScope.launch {
-            delay(1_600)
+            delay(3_000)
             bits.update { it.copy(toast = null) }
         }
     }

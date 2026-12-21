@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.ViewModel
@@ -221,6 +224,8 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                             Dialog(onDismissRequest = { confirmForget = false }) {
                                 Surface(shape = RoundedCornerShape(16.dp)) {
                                     Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        val cancelFocus = remember { FocusRequester() }
+                                        LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
                                         Text("Forget this device?", style = MaterialTheme.typography.titleLarge)
                                         Text(
                                             "A new device ID is generated and this TV must be paired again to sign in.",
@@ -228,7 +233,9 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         Button(onClick = { confirmForget = false; vm.forgetDevice() }) { Text("Forget") }
-                                        Button(onClick = { confirmForget = false }) { Text("Cancel") }
+                                        Button(onClick = { confirmForget = false }, modifier = Modifier.focusRequester(cancelFocus)) {
+                                            Text("Cancel")
+                                        }
                                     }
                                 }
                             }
@@ -243,6 +250,8 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
         Dialog(onDismissRequest = { confirm = null }) {
             Surface(shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val cancelFocus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
                     Text("Switch to ${next.displayName}?", style = MaterialTheme.typography.titleLarge)
                     Text(
                         "The app restarts. Favourites, hidden channels and parental settings are kept.",
@@ -250,7 +259,7 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(onClick = { vm.switchTo(next) }) { Text("Switch and restart") }
-                    Button(onClick = { confirm = null }) { Text("Cancel") }
+                    Button(onClick = { confirm = null }, modifier = Modifier.focusRequester(cancelFocus)) { Text("Cancel") }
                 }
             }
         }

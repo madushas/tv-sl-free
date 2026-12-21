@@ -1,7 +1,10 @@
 package dev.madusha.sltv.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -163,7 +167,7 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
     private fun group(entries: List<EpgEntry>) = entries.groupBy { it.channelId }
 }
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalFoundationApi::class)
 @Composable
 fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Unit, entryFocus: FocusRequester) {
     val vm = appViewModel { GuideViewModel(it) }
@@ -179,7 +183,7 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
     var toast by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(toast) {
         if (toast != null) {
-            delay(1_800)
+            delay(3_000)
             toast = null
         }
     }
@@ -194,6 +198,23 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
     val listState = rememberLazyListState()
     val totalWidth = DP_PER_MINUTE * ((state.windowEndMs - state.windowStartMs) / 60_000f)
     val pxPerMs = with(density) { DP_PER_MINUTE.toPx() } / 60_000f
+    val labelPx = with(density) { CHANNEL_COL.toPx() }
+    // The sticky channel label covers the viewport's left edge, so plain bring-into-view can scroll a
+    // focused block exactly underneath it. Keep that edge inset when the block fits.
+    val bringIntoViewSpec = remember(labelPx) {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                val minBound = if (size <= containerSize - labelPx) labelPx - offset else -offset
+                val maxBound = containerSize - offset - size
+                return when {
+                    maxBound < minBound -> minBound
+                    maxBound >= 0 && minBound <= 0 -> 0f
+                    minBound > 0 -> minBound
+                    else -> maxBound
+                }
+            }
+        }
+    }
 
     // Open scrolled to "now" once the content is measured.
     LaunchedEffect(state.windowStartMs) {
@@ -230,48 +251,50 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
 
             // ONE horizontal scroller around the whole grid: focus-driven scrolling, row alignment and
             // the time ruler all come for free (the old per-row scroll sync made every row scroll on every change).
-            Box(Modifier.fillMaxSize().horizontalScroll(scroll)) {
-                Column(Modifier.width(totalWidth)) {
-                    Ruler(state.windowStartMs, state.windowEndMs, visFrom, visTo)
-                    LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
-                        items(state.channels, key = { it.id }, contentType = { "row" }) { channel ->
-                            GuideRow(
-                                channel = channel,
-                                shows = state.shows[channel.id].orEmpty(),
-                                windowStartMs = state.windowStartMs,
-                                visFrom = visFrom,
-                                visTo = visTo,
-                                nowMs = nowMs,
-                                scrollX = { scroll.value },
-                                entry = if (channel.id == firstChannelId) entryFocus else null,
-                                trace = trace,
-                                onFocused = { vm.select(channel, it) },
-                                onClick = { show ->
-                                    when {
-                                        show.isLive(nowMs) || show.startMs > nowMs -> onWatchLive(channel)
-                                        else -> when (CatchUp.availability(channel, show, nowMs)) {
-                                            Availability.Available -> onCatchup(channel, show.startMs)
-                                            Availability.Unsupported -> toast = "No catch-up for this programme"
-                                            Availability.Expired -> toast = "No longer available (archive is ${channel.tsHours} h)"
-                                            Availability.Blocked -> toast = "This programme isn't available for replay"
-                                            Availability.NotFinished -> onWatchLive(channel)
+            CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoViewSpec) {
+                Box(Modifier.fillMaxSize().horizontalScroll(scroll)) {
+                    Column(Modifier.width(totalWidth)) {
+                        Ruler(state.windowStartMs, state.windowEndMs, visFrom, visTo)
+                        LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
+                            items(state.channels, key = { it.id }, contentType = { "row" }) { channel ->
+                                GuideRow(
+                                    channel = channel,
+                                    shows = state.shows[channel.id].orEmpty(),
+                                    windowStartMs = state.windowStartMs,
+                                    visFrom = visFrom,
+                                    visTo = visTo,
+                                    nowMs = nowMs,
+                                    scrollX = { scroll.value },
+                                    entry = if (channel.id == firstChannelId) entryFocus else null,
+                                    trace = trace,
+                                    onFocused = { vm.select(channel, it) },
+                                    onClick = { show ->
+                                        when {
+                                            show.isLive(nowMs) || show.startMs > nowMs -> onWatchLive(channel)
+                                            else -> when (CatchUp.availability(channel, show, nowMs)) {
+                                                Availability.Available -> onCatchup(channel, show.startMs)
+                                                Availability.Unsupported -> toast = "No catch-up for this programme"
+                                                Availability.Expired -> toast = "No longer available (archive is ${channel.tsHours} h)"
+                                                Availability.Blocked -> toast = "This programme isn't available for replay"
+                                                Availability.NotFinished -> onWatchLive(channel)
+                                            }
                                         }
-                                    }
-                                },
-                            )
+                                    },
+                                )
+                            }
                         }
                     }
+                    // "Now" marker, drawn above the rows; reads scroll position in the draw phase only.
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .width(totalWidth)
+                            .drawBehind {
+                                val x = (nowMs - state.windowStartMs) * pxPerMs
+                                drawRect(AppColors.Live.copy(alpha = 0.85f), Offset(x, 0f), Size(2.dp.toPx(), size.height))
+                            },
+                    )
                 }
-                // "Now" marker, drawn above the rows; reads scroll position in the draw phase only.
-                Box(
-                    Modifier
-                        .fillMaxHeight()
-                        .width(totalWidth)
-                        .drawBehind {
-                            val x = (nowMs - state.windowStartMs) * pxPerMs
-                            drawRect(AppColors.Live.copy(alpha = 0.85f), Offset(x, 0f), Size(2.dp.toPx(), size.height))
-                        },
-                )
             }
         }
         toast?.let { ToastBubble(it, Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp)) }

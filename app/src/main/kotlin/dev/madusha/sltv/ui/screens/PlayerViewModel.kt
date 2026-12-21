@@ -746,7 +746,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         _state.update { it.copy(notice = text) }
         noticeJob?.cancel()
         noticeJob = viewModelScope.launch {
-            delay(1_800)
+            delay(3_000)
             _state.update { it.copy(notice = null) }
         }
     }

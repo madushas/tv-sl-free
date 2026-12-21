@@ -27,6 +27,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import dev.madusha.sltv.ui.util.androidKeyCode
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
@@ -74,7 +78,12 @@ fun PinPad(
     ) {
         Text(title, style = MaterialTheme.typography.headlineSmall)
         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .padding(vertical = 6.dp)
+                .semantics { contentDescription = "PIN, ${pin.length} of 4 digits entered" },
+        ) {
             repeat(4) { i ->
                 Box(
                     Modifier.size(16.dp).background(
@@ -86,6 +95,7 @@ fun PinPad(
         }
         Text(
             error ?: if (busy) "Checking…" else " ",
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodySmall,
             color = if (error != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -100,7 +110,7 @@ fun PinPad(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             KeyButton("⌫", Modifier) { pin = pin.dropLast(1) }
             KeyButton("0", Modifier) { push(0) }
-            KeyButton(if (onCancel != null) "✕" else " ", Modifier) { onCancel?.invoke() }
+            if (onCancel != null) KeyButton("✕", Modifier) { onCancel() }
         }
     }
 }
