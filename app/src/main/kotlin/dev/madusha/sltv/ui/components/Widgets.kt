@@ -14,7 +14,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
@@ -32,7 +36,7 @@ fun ScreenHeader(title: String, modifier: Modifier = Modifier, subtitle: String?
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column {
-            Text(title, style = MaterialTheme.typography.headlineMedium)
+            Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             if (subtitle != null) {
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -47,7 +51,8 @@ fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        // Selected is announced; selectable() would add a second focusable click target around the Surface's own.
+        modifier = modifier.semantics { this.selected = selected },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) scheme.primary.copy(alpha = 0.22f) else scheme.surfaceVariant.copy(alpha = 0.6f),
@@ -78,7 +83,13 @@ fun Badge(text: String, color: Color = AppColors.Live, modifier: Modifier = Modi
 /** Thin progress bar (programme progress on cards and in the banner). */
 @Composable
 fun ThinProgress(fraction: Float, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
-    Box(modifier.fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(2.dp))) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction.coerceIn(0f, 1f), 0f..1f) }
+            .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(2.dp)),
+    ) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(3.dp).background(color, RoundedCornerShape(2.dp)))
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +64,8 @@ fun DevicesScreen() {
                         onClick = {},
                         value = if (mine) "This device" else null,
                         supporting = listOfNotNull(d.deviceClass, d.uid?.take(12)).joinToString(" · ").ifBlank { null },
+                        // Read-only row: keep it out of the D-pad order instead of landing on a no-op.
+                        modifier = Modifier.focusProperties { canFocus = false },
                     )
                 }
             }

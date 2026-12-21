@@ -47,6 +47,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -232,6 +236,11 @@ private fun RailItem(
             .onFocusChanged {
                 trace("rail ${tab.label} ${if (it.isFocused) "+" else "−"}")
                 if (it.isFocused) onFocused()
+            }
+            // Announced as a tab; selectable() would add a second focusable click target around the Surface's own.
+            .semantics {
+                this.selected = selected
+                role = Role.Tab
             },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(26.dp)),
         colors = ClickableSurfaceDefaults.colors(
@@ -243,7 +252,7 @@ private fun RailItem(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(tab.icon(), contentDescription = tab.label, modifier = Modifier.size(24.dp))
+            Icon(tab.icon(), contentDescription = if (expanded) null else tab.label, modifier = Modifier.size(24.dp))
             if (expanded) {
                 Spacer(Modifier.width(14.dp))
                 Text(tab.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
