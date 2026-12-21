@@ -7,6 +7,7 @@ import java.net.ConnectException
 import java.net.InetAddress
 import java.net.UnknownHostException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Authenticator
 import okhttp3.Dns
 import okhttp3.Interceptor
@@ -28,8 +29,14 @@ class TokenAuthenticator(private val sessions: SessionManager) : Authenticator {
     override fun authenticate(route: Route?, response: Response): Request? {
         val failed = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
         if (generateSequence(response) { it.priorResponse }.count() > 2) return null
-        val fresh = runBlocking { sessions.onUnauthorized(failed) } ?: return null
+        // Bounded: a stuck refresh must not park this OkHttp thread forever. On timeout the 401 is returned as-is.
+        val fresh = runBlocking { withTimeoutOrNull(REFRESH_TIMEOUT_MS) { sessions.onUnauthorized(failed) } } ?: return null
         return response.request.newBuilder().header("Authorization", "Bearer $fresh").build()
+    }
+
+    private companion object {
+        /** One refresh is already bounded by the 20 s call timeout; this caps the whole refresh → sign-in chain. */
+        const val REFRESH_TIMEOUT_MS = 30_000L
     }
 }
 

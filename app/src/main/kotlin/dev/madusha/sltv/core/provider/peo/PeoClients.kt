@@ -12,10 +12,10 @@ import dev.madusha.sltv.core.util.await
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -134,18 +134,24 @@ class PeoSession(
     }
 }
 
-/** Adds tenant + bearer to every catalogue/EPG call (blocking is fine: runs on OkHttp's own thread). */
-class PeoHeadersInterceptor(private val session: PeoSession, private val userAgent: String) : Interceptor {
-    override fun intercept(chain: Interceptor.Chain): Response {
-        val token = runBlocking { session.accessToken() }
-        return chain.proceed(
+/**
+ * Adds the tenant and user agent to every catalogue/EPG call. The bearer is NOT set here: [PeoApiClient] acquires it
+ * on the caller's coroutine before the call is enqueued, so this interceptor never blocks an OkHttp thread on a token.
+ */
+class PeoHeadersInterceptor(private val userAgent: String) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response =
+        chain.proceed(
             chain.request().newBuilder()
                 .header("X-Tenant-Id", PeoApiConfig.TENANT_ID)
                 .header("User-Agent", userAgent)
-                .header("Authorization", "Bearer $token")
                 .build(),
         )
-    }
+}
+
+/** [ApiClient] over the PEO session: the bearer is acquired (and refreshed if needed) in the suspend path, as a header. */
+class PeoApiClient(private val api: ApiClient, private val session: PeoSession) {
+    suspend fun get(label: String, path: String, forceRefresh: Boolean = false): JsonElement =
+        api.get(label, path, forceRefresh = forceRefresh, bearer = session.accessToken())
 }
 
 /**
@@ -175,13 +181,13 @@ class PeoClients(
 
     private val client: OkHttpClient = http.newBuilder()
         .cache(cache)
-        .addInterceptor(PeoHeadersInterceptor(session, userAgent))
+        .addInterceptor(PeoHeadersInterceptor(userAgent))
         .addNetworkInterceptor(CacheControlInterceptor())
         .callTimeout(25, TimeUnit.SECONDS)
         .build()
 
-    val screen = ApiClient(client, json, PeoApiConfig.SCREEN, diagnostics)
-    val details = ApiClient(client, json, PeoApiConfig.DETAILS, diagnostics)
+    val screen = PeoApiClient(ApiClient(client, json, PeoApiConfig.SCREEN, diagnostics), session)
+    val details = PeoApiClient(ApiClient(client, json, PeoApiConfig.DETAILS, diagnostics), session)
 
     /** Sign-in / sign-up / password-reset calls (account mode only). */
     val auth: PeoAuthApi? = account?.let { PeoAuthApi(http, json, it, session, diagnostics) }

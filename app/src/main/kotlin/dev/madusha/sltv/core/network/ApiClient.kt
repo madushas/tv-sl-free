@@ -45,12 +45,17 @@ class ApiClient(
         query: Map<String, String> = emptyMap(),
         /** true = `Cache-Control: no-cache`: still sends If-None-Match, so an unchanged resource costs a 304, not a body. */
         forceRefresh: Boolean = false,
+        /** For a provider with its own session (PEO): the caller acquires the token before enqueuing the call. */
+        bearer: String? = null,
     ): JsonElement {
         val url = base.newBuilder().addPathSegments(path).apply {
             query.forEach { (k, v) -> addQueryParameter(k, v) }
         }.build()
         val key = url.toString() + if (forceRefresh) "#r" else ""
-        val request = Request.Builder().url(url).get().apply { if (forceRefresh) cacheControl(CacheControl.FORCE_NETWORK) }.build()
+        val request = Request.Builder().url(url).get().apply {
+            if (forceRefresh) cacheControl(CacheControl.FORCE_NETWORK)
+            bearer?.let { header("Authorization", "Bearer $it") }
+        }.build()
         val call = lock.withLock {
             inFlight.getOrPut(key) {
                 scope.async { execute(label, request) }
