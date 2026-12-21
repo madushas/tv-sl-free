@@ -83,10 +83,22 @@ class TokenStore(private val context: Context) {
             context.authStore.edit { it[K_DEVICE] = BuildConfig.DEFAULT_DEVICE_ID }
             return BuildConfig.DEFAULT_DEVICE_ID
         }
-        val id = UUID.randomUUID().toString().replace("-", "").take(16)
+        val id = newDeviceId()
         context.authStore.edit { it[K_DEVICE] = id }
         return id
     }
+
+    /**
+     * Replaces the device identity with a fresh random id (the "Forget this device" action).
+     * K_DEVICE is overwritten, never removed, so a debug seed cannot reappear afterwards.
+     */
+    suspend fun forgetDevice(): String = withContext(Dispatchers.IO) {
+        val id = newDeviceId()
+        context.authStore.edit { it[K_DEVICE] = id }
+        id
+    }
+
+    private fun newDeviceId(): String = UUID.randomUUID().toString().replace("-", "").take(16)
 
     /** "TV" for a TV paired through the official app (default); "STB" for a device linked by our own OTP sign-in. */
     suspend fun deviceClass(): String = context.authStore.data.first()[K_DEVICE_CLASS] ?: "TV"

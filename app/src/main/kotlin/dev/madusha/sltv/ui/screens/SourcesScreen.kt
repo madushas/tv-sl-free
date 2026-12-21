@@ -54,6 +54,9 @@ class SourcesViewModel(private val c: AppContainer) : ViewModel() {
     private val _deviceId = MutableStateFlow("")
     val deviceId: StateFlow<String> = _deviceId.asStateFlow()
 
+    private val _deviceForgotten = MutableStateFlow(false)
+    val deviceForgotten: StateFlow<Boolean> = _deviceForgotten.asStateFlow()
+
     init {
         viewModelScope.launch {
             _dialogSignedIn.value = c.tokenStore.load() != null
@@ -68,6 +71,14 @@ class SourcesViewModel(private val c: AppContainer) : ViewModel() {
             c.peoAccount.clear()
             c.wipeAccountData() // entitlements and guide rows belong to the account, not the TV
             onDone()
+        }
+    }
+
+    /** Replaces the device identity with a fresh random id; the TV must be paired again. */
+    fun forgetDevice() {
+        viewModelScope.launch {
+            _deviceId.value = c.tokenStore.forgetDevice()
+            _deviceForgotten.value = true
         }
     }
 
@@ -96,6 +107,7 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
     val vm = appViewModel { SourcesViewModel(it) }
     val signedIn by vm.dialogSignedIn.collectAsStateWithLifecycle()
     val deviceId by vm.deviceId.collectAsStateWithLifecycle()
+    val deviceForgotten by vm.deviceForgotten.collectAsStateWithLifecycle()
     val peoSignedIn by vm.peoSignedIn.collectAsStateWithLifecycle()
     val peoPhone by vm.peoPhone.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf<TvProvider?>(null) }
@@ -184,11 +196,43 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                     Button(onClick = onOpenDevices, modifier = Modifier.fillMaxWidth()) { Text("Registered devices") }
                     Button(onClick = { vm.signOut(onSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
                     if (deviceId.isNotBlank()) {
-                        Text(
-                            "Advanced · device ID $deviceId",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        var reveal by remember { mutableStateOf(false) }
+                        var confirmForget by remember { mutableStateOf(false) }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Advanced · device ID ${if (reveal) deviceId else maskDeviceId(deviceId)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide" else "Show") }
+                        }
+                        if (deviceForgotten) {
+                            Text(
+                                "New device ID generated. Pair this TV again to sign in.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        } else {
+                            Button(onClick = { confirmForget = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Forget this device")
+                            }
+                        }
+                        if (confirmForget) {
+                            Dialog(onDismissRequest = { confirmForget = false }) {
+                                Surface(shape = RoundedCornerShape(16.dp)) {
+                                    Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Text("Forget this device?", style = MaterialTheme.typography.titleLarge)
+                                        Text(
+                                            "A new device ID is generated and this TV must be paired again to sign in.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Button(onClick = { confirmForget = false; vm.forgetDevice() }) { Text("Forget") }
+                                        Button(onClick = { confirmForget = false }) { Text("Cancel") }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -253,3 +297,7 @@ private fun SourceCard(
 /** "94771234567" → "+94 77 ••• 4567": enough to recognise the number, not enough to read it off a TV across the room. */
 private fun maskPhone(p: String): String =
     if (p.length >= 11) "+${p.take(2)} ${p.substring(2, 4)} ••• ${p.takeLast(4)}" else "••• ${p.takeLast(3)}"
+
+/** Keeps the last 4 characters; the id is a credential, not something to read off a TV. */
+private fun maskDeviceId(id: String): String =
+    if (id.length > 4) "•".repeat(id.length - 4) + id.takeLast(4) else "••••"
