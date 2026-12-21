@@ -41,6 +41,16 @@ class TabMemory {
     /** Pending key to focus once; the matching item clears it. */
     var restoreKey by mutableStateOf<String?>(null)
 
+    /**
+     * Ends a restore window. Returns true when the content should take focus instead: a key was
+     * still pending and nothing else has taken focus meanwhile (so a late item can't steal it).
+     */
+    fun endRestore(): Boolean {
+        val pending = restoreKey
+        restoreKey = null
+        return pending != null && focusKey == pending
+    }
+
     /** Main list/grid scroll position. */
     var index: Int = 0
     var offset: Int = 0

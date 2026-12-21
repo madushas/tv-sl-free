@@ -4,7 +4,9 @@ import dev.madusha.sltv.ui.HomeMemoryViewModel
 import dev.madusha.sltv.ui.nav.Tab
 import dev.madusha.sltv.ui.screens.guideOpenX
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeMemoryTest {
@@ -21,6 +23,25 @@ class HomeMemoryTest {
         assertEquals(120, memory.of(Tab.Live).offset)
         assertEquals("block-9-1000", memory.of(Tab.Guide).focusKey)
         assertNull(memory.of(Tab.Rewind).focusKey)
+    }
+
+    @Test
+    fun aRestoreThatFoundNothingHandsFocusBackToTheContent() {
+        val memory = HomeMemoryViewModel().of(Tab.Live)
+        memory.focusKey = "grid-7"
+        memory.restoreKey = "grid-7"
+        // Nothing consumed the key: the content should take focus, and the key must not linger.
+        assertTrue(memory.endRestore())
+        assertNull(memory.restoreKey)
+
+        memory.restoreKey = "grid-7"
+        memory.focusKey = "grid-9" // the user already moved somewhere else
+        // Never steal focus back from where the user is now.
+        assertFalse(memory.endRestore())
+        assertNull(memory.restoreKey)
+
+        memory.restoreKey = null // the item restored in the meantime
+        assertFalse(memory.endRestore())
     }
 
     @Test

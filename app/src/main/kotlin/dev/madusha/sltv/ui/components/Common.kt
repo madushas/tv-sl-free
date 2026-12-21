@@ -166,12 +166,14 @@ fun TvTextField(
 /**
  * Requests focus once the target is actually attached. A bare requestFocus() right after a panel appears can run
  * before lazy-list items exist; it then throws and focus stays on the previous owner (the panel looks "dead").
+ * Returns whether focus was taken, so callers can fall back instead of leaving the screen focusless.
  */
-suspend fun FocusRequester.requestFocusWithRetry(attempts: Int = 6) {
+suspend fun FocusRequester.requestFocusWithRetry(attempts: Int = 6): Boolean {
     repeat(attempts) {
-        if (runCatching { requestFocus() }.isSuccess) return
+        if (runCatching { requestFocus() }.isSuccess) return true
         kotlinx.coroutines.delay(40)
     }
+    return false
 }
 
 /**
@@ -183,10 +185,8 @@ suspend fun FocusRequester.requestFocusWithRetry(attempts: Int = 6) {
 fun Modifier.focusMemory(key: String, memory: TabMemory): Modifier {
     val requester = remember { FocusRequester() }
     LaunchedEffect(key, memory.restoreKey) {
-        if (memory.restoreKey == key) {
-            requester.requestFocusWithRetry()
-            if (memory.restoreKey == key) memory.restoreKey = null
-        }
+        // Only a successful restore clears the key: Home has a bounded fallback for the rest.
+        if (memory.restoreKey == key && requester.requestFocusWithRetry()) memory.restoreKey = null
     }
     return this
         .focusRequester(requester)

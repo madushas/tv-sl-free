@@ -112,7 +112,15 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         val target = memory.of(tab)
         target.restoreKey = target.focusKey
-        if (target.focusKey == null) runCatching { contentFocus.requestFocus() }
+        if (target.focusKey == null) {
+            runCatching { contentFocus.requestFocus() }
+        } else {
+            // If no composed item carries the remembered key (filtered out, removed channel, a nested row
+            // scrolled away) the retry loop gives up: hand focus back to the content and drop the key so
+            // an item composing later can't steal focus from under the user.
+            delay(500)
+            if (target.endRestore()) runCatching { contentFocus.requestFocus() }
+        }
     }
     // A pending restore belongs to the tab it was set for: switching tabs inside Home drops it.
     DisposableEffect(tab) { onDispose { memory.of(tab).restoreKey = null } }
