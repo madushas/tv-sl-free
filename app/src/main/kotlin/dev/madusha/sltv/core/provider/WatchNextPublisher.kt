@@ -45,6 +45,23 @@ class WatchNextPublisher(
         }
     }
 
+    /** One-shot removal of this app's Watch Next entries when the user opts out. */
+    fun clear() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        scope.launch(Dispatchers.IO) {
+            lock.withLock { clearRows() }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun clearRows() {
+        // No selection: TvProvider scopes this to the calling package's own rows without ACCESS_ALL_EPG_DATA.
+        tryProvider { appContext.contentResolver.delete(TvContract.WatchNextPrograms.CONTENT_URI, null, null) }
+        prefs.edit().remove(KEY_ROW_ID).apply()
+        // Anything already queued is older than this clear, so publish's engagement guard drops it.
+        lastEngagementMs = System.currentTimeMillis()
+    }
+
     @RequiresApi(Build.VERSION_CODES.O)
     private fun writeRow(row: WatchNextRow) {
         val resolver = appContext.contentResolver

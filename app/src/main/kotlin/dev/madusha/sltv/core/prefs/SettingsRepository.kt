@@ -19,6 +19,7 @@ private val K_REFRESHED = longPreferencesKey("channels_refreshed_at")
 private val K_AGE_AT = longPreferencesKey("age_ratings_at")
 private val K_LAST_TAB = stringPreferencesKey("last_tab")
 private val K_SIGNED_IN = booleanPreferencesKey("signed_in_hint")
+private val K_WATCH_NEXT = booleanPreferencesKey("watch_next")
 
 /** Video caps applied through Media3 track selection (no extra stream variants needed). */
 enum class StreamQuality(val label: String, val maxWidth: Int, val maxHeight: Int, val maxBitrate: Int) {
@@ -43,6 +44,8 @@ data class UserSettings(
     val ageRatingsAt: Long = 0,
     val lastTab: String? = null,
     val signedInHint: Boolean? = null,
+    /** Publish viewing activity to the TV launcher's Watch Next row. */
+    val watchNextEnabled: Boolean = true,
 ) {
     /** The route hint, or null when nothing was recorded yet (first run, or an install upgraded from before it existed). */
     val startupHint: StartupHint? get() = signedInHint?.let { StartupHint(it, lastTab) }
@@ -58,6 +61,7 @@ class SettingsRepository(private val context: Context) {
             ageRatingsAt = p[K_AGE_AT] ?: 0,
             lastTab = p[K_LAST_TAB],
             signedInHint = p[K_SIGNED_IN],
+            watchNextEnabled = p[K_WATCH_NEXT] ?: true,
         )
     }
 
@@ -69,4 +73,5 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAgeRatingsAt(ms: Long) = context.settingsStore.edit { it[K_AGE_AT] = ms }
     suspend fun setLastTab(tab: String) = context.settingsStore.edit { it[K_LAST_TAB] = tab }
     suspend fun setSignedInHint(signedIn: Boolean) = context.settingsStore.edit { it[K_SIGNED_IN] = signedIn }
+    suspend fun setWatchNextEnabled(on: Boolean) = context.settingsStore.edit { it[K_WATCH_NEXT] = on }
 }

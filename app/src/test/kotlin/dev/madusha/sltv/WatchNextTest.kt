@@ -2,12 +2,22 @@ package dev.madusha.sltv
 
 import dev.madusha.sltv.core.provider.WatchNextItem
 import dev.madusha.sltv.core.provider.WatchNextMapping
+import dev.madusha.sltv.core.provider.watchNextPublishAllowed
 import java.net.URI
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchNextTest {
+    @Test
+    fun publishGateFailsClosedUntilTheOptOutSettingLoads() {
+        assertFalse(watchNextPublishAllowed(null)) // not read yet: publish nothing rather than override an opt-out
+        assertFalse(watchNextPublishAllowed(false))
+        assertTrue(watchNextPublishAllowed(true))
+    }
+
     @Test
     fun deepLinkFormatsLiveAndCatchUp() {
         assertEquals(

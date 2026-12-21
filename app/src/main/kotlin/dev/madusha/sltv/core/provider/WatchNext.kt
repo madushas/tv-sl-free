@@ -6,6 +6,12 @@ import java.net.URLDecoder
 /** Deep-link target for one Free TV channel, optionally a catch-up programme. */
 data class WatchNextPlayLink(val channelId: Long, val catchupStartMs: Long? = null)
 
+/**
+ * Whether the player may publish to Watch Next. Fail-closed: the opt-out is read from DataStore
+ * asynchronously, so anything but a loaded `true` leaves the launcher row untouched.
+ */
+fun watchNextPublishAllowed(enabled: Boolean?): Boolean = enabled == true
+
 /** Everything the player knows when it publishes a Watch Next row. Pure data, no Android types. */
 data class WatchNextItem(
     val channelId: Long,

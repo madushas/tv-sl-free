@@ -90,6 +90,12 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun setResume(on: Boolean) = viewModelScope.launch { c.settings.setResumeLast(on) }
+
+    /** Opting out also removes the row already on the launcher, once. */
+    fun setWatchNext(on: Boolean) = viewModelScope.launch {
+        c.settings.setWatchNextEnabled(on)
+        if (!on) c.watchNext.clear()
+    }
     fun unhide(channel: Channel) = viewModelScope.launch { c.hidden.unhide(channel.id) }
     fun resetChannelOrder() = viewModelScope.launch { c.channelOrder.reset() }
     fun clearStreamHealth() = viewModelScope.launch { c.health.clear() }
@@ -171,6 +177,13 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
                 SettingsRow(
                     "Resume last channel on launch", { vm.setResume(!settings.resumeLastChannel) },
                     value = if (settings.resumeLastChannel) "On" else "Off",
+                )
+            }
+            item {
+                SettingsRow(
+                    "Watch Next", { vm.setWatchNext(!settings.watchNextEnabled) },
+                    value = if (settings.watchNextEnabled) "On" else "Off",
+                    supporting = "Continue watching on the TV home screen · turning it off also clears Free TV's entries",
                 )
             }
 

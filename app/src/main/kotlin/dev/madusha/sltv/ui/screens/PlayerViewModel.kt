@@ -23,6 +23,7 @@ import dev.madusha.sltv.core.player.SpeedSteps
 import dev.madusha.sltv.core.player.StreamHeartbeat
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.core.provider.WatchNextItem
+import dev.madusha.sltv.core.provider.watchNextPublishAllowed
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.core.util.ticker
 import kotlinx.coroutines.CompletableDeferred
@@ -125,6 +126,9 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private var parentalState = ParentalState()
     private var ratings: Map<Long, Int> = emptyMap()
 
+    /** Null until the stored setting loads; [watchNextPublishAllowed] keeps the opt-out fail-closed. */
+    private var watchNextEnabled: Boolean? = null
+
     init {
         viewModelScope.launch {
             c.settings.settings.map { it.quality }.distinctUntilChanged().collect { q ->
@@ -132,6 +136,9 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 _state.update { it.copy(quality = q) }
                 controller?.applyQuality(q)
             }
+        }
+        viewModelScope.launch {
+            c.settings.settings.map { it.watchNextEnabled }.distinctUntilChanged().collect { watchNextEnabled = it }
         }
         viewModelScope.launch { c.favorites.ids.collect { ids -> _state.update { it.copy(favoriteIds = ids) } } }
         viewModelScope.launch {
@@ -551,6 +558,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     /** Publishes the current channel/programme and, for catch-up, the latest player position. */
     private fun publishWatchNext() {
+        if (!watchNextPublishAllowed(watchNextEnabled)) return
         val ch = current ?: return
         val st = _state.value
         if (st.gate != null) return
