@@ -119,7 +119,7 @@ fun ChannelCard(
                 if (channel.logoUrl != null) {
                     val context = LocalContext.current
                     val request = remember(channel.logoUrl) {
-                        ImageRequest.Builder(context).data(channel.logoUrl).size(LOGO_W, LOGO_H).crossfade(DeviceTier.of(context) == DeviceTier.NORMAL).build()
+                        ImageRequest.Builder(context).data(channel.logoUrl).size(LOGO_W, LOGO_H).build()
                     }
                     AsyncImage(
                         model = request,

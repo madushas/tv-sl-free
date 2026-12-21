@@ -444,7 +444,17 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
             .focusRestorer(),
         contentPadding = PaddingValues(12.dp),
     ) {
-        itemsIndexed(items, key = { i, _ -> i }, contentType = { _, it -> it::class }) { i, item ->
+        itemsIndexed(
+            items,
+            // Stable identity: inserting "Past programmes" after load must not re-key (and blur) the list.
+            key = { _, it ->
+                when (it) {
+                    is MenuItem.Section -> "s:${it.title}"
+                    is MenuItem.Action -> "a:${it.title}:${it.supporting.orEmpty()}"
+                }
+            },
+            contentType = { _, it -> it::class },
+        ) { i, item ->
             when (item) {
                 is MenuItem.Section -> Header(item.title)
                 is MenuItem.Action -> SettingsRow(
