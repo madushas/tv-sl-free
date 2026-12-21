@@ -58,7 +58,8 @@ class PeoEpgRepository(
     }
 
     override suspend fun window(ids: List<Long>, fromMs: Long, toMs: Long): List<EpgEntry> =
-        if (ids.isEmpty()) emptyList() else dao.window(ids, fromMs, toMs).map { it.toDomain() }
+        if (ids.isEmpty()) emptyList()
+        else withContext(Dispatchers.Default) { dao.window(ids, fromMs, toMs).map { it.toDomain() } }
 
     override fun upcoming(channelId: Long): Flow<List<EpgEntry>> =
         dao.upcoming(channelId, System.currentTimeMillis() - H, 6).map { l -> l.map { it.toDomain() } }

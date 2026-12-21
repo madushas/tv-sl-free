@@ -71,6 +71,7 @@ import dev.madusha.sltv.ui.components.ToastBubble
 import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.util.clock
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -82,6 +83,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val DP_PER_MINUTE = 4.dp
 private val CHANNEL_COL = 176.dp
@@ -117,7 +119,8 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
             lineup = c.channels.lineupIds
             val (start, end) = c.epg.gridWindow()
             // Cache only: the grid opens instantly; rows fetch themselves as they scroll into view.
-            _state.value = GuideState(list, group(c.epg.window(lineup, start, end)), start, end)
+            val shows = withContext(Dispatchers.Default) { group(c.epg.window(lineup, start, end)) }
+            _state.value = GuideState(list, shows, start, end)
         }
     }
 
@@ -130,7 +133,7 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
             val s = _state.value
             c.epg.ensure(lineup, todo, force)
             c.epg.ensureInfoSoon(todo, hoursAhead = 3)
-            val fresh = group(c.epg.window(todo, s.windowStartMs, s.windowEndMs))
+            val fresh = withContext(Dispatchers.Default) { group(c.epg.window(todo, s.windowStartMs, s.windowEndMs)) }
             _state.update { it.copy(shows = it.shows + fresh) }
         }
     }

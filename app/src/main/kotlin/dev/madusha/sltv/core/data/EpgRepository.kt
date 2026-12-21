@@ -75,9 +75,10 @@ class EpgRepository(
         return start to start + (PAST_H + AHEAD_H + 6) * H
     }
 
-    /** Cached shows overlapping [fromMs, toMs) — instant, no network. */
+    /** Cached shows overlapping [fromMs, toMs) — instant, no network. Mapped off the main thread. */
     override suspend fun window(ids: List<Long>, fromMs: Long, toMs: Long): List<EpgEntry> =
-        if (ids.isEmpty()) emptyList() else dao.window(ids, fromMs, toMs).map { it.toDomain() }
+        if (ids.isEmpty()) emptyList()
+        else withContext(Dispatchers.Default) { dao.window(ids, fromMs, toMs).map { it.toDomain() } }
 
     override fun upcoming(channelId: Long): Flow<List<EpgEntry>> =
         dao.upcoming(channelId, System.currentTimeMillis() - H, 6).map { l -> l.map { it.toDomain() } }
