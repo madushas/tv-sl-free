@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen() // before super.onCreate
         super.onCreate(savedInstanceState)
-        splash.setKeepOnScreenCondition { !appVm.ready } // holds the splash until session + route are known
+        splash.setKeepOnScreenCondition { !appVm.ready } // holds the splash until a route is known (hint, or session when there is none)
         openPlayIntent(intent)
         setContent {
             CompositionLocalProvider(LocalContainer provides container) {

@@ -17,6 +17,8 @@ private val K_LAST = longPreferencesKey("last_channel")
 private val K_RESUME = booleanPreferencesKey("resume_last")
 private val K_REFRESHED = longPreferencesKey("channels_refreshed_at")
 private val K_AGE_AT = longPreferencesKey("age_ratings_at")
+private val K_LAST_TAB = stringPreferencesKey("last_tab")
+private val K_SIGNED_IN = booleanPreferencesKey("signed_in_hint")
 
 /** Video caps applied through Media3 track selection (no extra stream variants needed). */
 enum class StreamQuality(val label: String, val maxWidth: Int, val maxHeight: Int, val maxBitrate: Int) {
@@ -26,13 +28,25 @@ enum class StreamQuality(val label: String, val maxWidth: Int, val maxHeight: In
     DATA_SAVER("Data saver (480p)", 854, 480, 1_500_000),
 }
 
+/**
+ * NON-SENSITIVE cold-start hint: whether the active account was signed in and which Home tab was last open.
+ * It lives in the plain settings store on purpose - it is only a guess shown while the real session is
+ * decrypted, and it must never hold tokens or anything else from the auth store.
+ */
+data class StartupHint(val signedIn: Boolean, val lastTab: String?)
+
 data class UserSettings(
     val quality: StreamQuality = StreamQuality.AUTO,
     val lastChannelId: Long? = null,
     val resumeLastChannel: Boolean = false,
     val channelsRefreshedAt: Long = 0,
     val ageRatingsAt: Long = 0,
-)
+    val lastTab: String? = null,
+    val signedInHint: Boolean? = null,
+) {
+    /** The route hint, or null when nothing was recorded yet (first run, or an install upgraded from before it existed). */
+    val startupHint: StartupHint? get() = signedInHint?.let { StartupHint(it, lastTab) }
+}
 
 class SettingsRepository(private val context: Context) {
     val settings: Flow<UserSettings> = context.settingsStore.data.map { p ->
@@ -42,6 +56,8 @@ class SettingsRepository(private val context: Context) {
             resumeLastChannel = p[K_RESUME] ?: false,
             channelsRefreshedAt = p[K_REFRESHED] ?: 0,
             ageRatingsAt = p[K_AGE_AT] ?: 0,
+            lastTab = p[K_LAST_TAB],
+            signedInHint = p[K_SIGNED_IN],
         )
     }
 
@@ -51,4 +67,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setResumeLast(on: Boolean) = context.settingsStore.edit { it[K_RESUME] = on }
     suspend fun setChannelsRefreshedAt(ms: Long) = context.settingsStore.edit { it[K_REFRESHED] = ms }
     suspend fun setAgeRatingsAt(ms: Long) = context.settingsStore.edit { it[K_AGE_AT] = ms }
+    suspend fun setLastTab(tab: String) = context.settingsStore.edit { it[K_LAST_TAB] = tab }
+    suspend fun setSignedInHint(signedIn: Boolean) = context.settingsStore.edit { it[K_SIGNED_IN] = signedIn }
 }

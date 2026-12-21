@@ -3,6 +3,8 @@ package dev.madusha.sltv.ui.nav
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.core.prefs.StartupHint
+import dev.madusha.sltv.core.prefs.UserSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +28,22 @@ sealed interface Screen {
     data object Devices : Screen
 }
 
+/** Maps the stored tab name back to a Tab; an unknown or absent value opens Live. */
+fun StartupHint.toTab(): Tab = Tab.entries.firstOrNull { it.name == lastTab } ?: Tab.Live
+
+/** The first frame drawn from the hint, before the session is decrypted. */
+fun StartupHint.screens(login: Screen): List<Screen> =
+    if (signedIn) listOf(Screen.Home(toTab())) else listOf(login)
+
+/**
+ * Whether the validated route should replace what is on screen: always without a hint (today's
+ * behaviour) or while the user is still on the hinted screen, and a dead session wins over
+ * anything the user opened meanwhile.
+ */
+fun shouldApplyValidated(current: List<Screen>, hinted: List<Screen>?, validated: List<Screen>): Boolean =
+    hinted == null || current == hinted ||
+        validated.firstOrNull() is Screen.Login || validated.firstOrNull() is Screen.PeoLogin
+
 /** Tiny back stack held in a ViewModel so it survives config changes. Empty = still deciding (splash). */
 class AppViewModel(private val c: AppContainer) : ViewModel() {
     private val _stack = MutableStateFlow<List<Screen>>(emptyList())
@@ -33,16 +51,15 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     val ready: Boolean get() = _stack.value.isNotEmpty()
     private var pendingPlay: Screen.Player? = null
 
+    /** True until the stored session is validated; deep links wait so playback never starts before it. */
+    private var validating = false
+
     init {
         if (c.provider.usesPeoAccount) {
             startPeoAccount()
         } else if (!c.provider.hasAccount) {
             // Account-free source: no login, no tokens, no batch links, no session expiry.
-            viewModelScope.launch {
-                val s = c.settings.current()
-                val last = s.lastChannelId
-                applyInitial(if (s.resumeLastChannel && last != null) listOf(Screen.Home(), Screen.Player(last)) else listOf(Screen.Home()))
-            }
+            viewModelScope.launch { applyInitial(resumedRoute(c.settings.current())) }
         } else {
             startDialog()
         }
@@ -66,7 +83,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     fun openPlayLink(channelId: Long, catchupStartMs: Long? = null) {
         val route = Screen.Player(channelId, catchupStartMs)
         val top = _stack.value.lastOrNull()
-        if (!ready || top is Screen.Login || top is Screen.PeoLogin) {
+        if (validating || !ready || top is Screen.Login || top is Screen.PeoLogin) {
             pendingPlay = route
             return
         }
@@ -74,36 +91,54 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         _stack.value = listOf(Screen.Home(), route)
     }
 
-    private fun startPeoAccount() {
+    /**
+     * Cold start for an account-backed source: draw the persisted hint at once (the splash must not
+     * wait on the Keystore decrypt), then validate the session and correct the route when it disagrees.
+     */
+    private fun startAccount(login: Screen, signedIn: suspend () -> Boolean) {
+        validating = true
         viewModelScope.launch {
-            applyInitial(if (!c.peoAccount.isSignedIn()) {
-                listOf(Screen.PeoLogin)
+            val s = c.settings.current()
+            val hint = s.startupHint
+            val hinted = hint?.screens(login)
+            if (hinted != null) _stack.value = hinted
+            val session = signedIn()
+            c.settings.setSignedInHint(session)
+            validating = false
+            val validated = if (session) resumedRoute(s, hint?.toTab() ?: Tab.Live) else listOf(login)
+            if (shouldApplyValidated(_stack.value, hinted, validated)) {
+                applyInitial(validated)
             } else {
-                val s = c.settings.current()
-                val last = s.lastChannelId
-                if (s.resumeLastChannel && last != null) listOf(Screen.Home(), Screen.Player(last)) else listOf(Screen.Home())
-            })
+                // The user navigated while validating: only a queued deep link still needs a home.
+                pendingPlay?.let { pending ->
+                    pendingPlay = null
+                    openPlayLink(pending.channelId, pending.catchupStartMs)
+                }
+            }
         }
+    }
+
+    /** Home on [tab], plus the last channel when resume is on. Only used once the session is known. */
+    private fun resumedRoute(s: UserSettings, tab: Tab = Tab.Live): List<Screen> {
+        val last = s.lastChannelId
+        return if (s.resumeLastChannel && last != null) listOf(Screen.Home(tab), Screen.Player(last))
+        else listOf(Screen.Home(tab))
+    }
+
+    private fun startPeoAccount() {
+        startAccount(Screen.PeoLogin) { c.peoAccount.isSignedIn() }
         // The server refused the stored session: back to the PEO sign-in.
         viewModelScope.launch {
             c.peo.session.expired.collect {
                 c.wipeAccountData()
+                c.settings.setSignedInHint(false)
                 _stack.value = listOf(Screen.PeoLogin)
             }
         }
     }
 
     private fun startDialog() {
-        viewModelScope.launch {
-            val session = c.tokenStore.load()
-            applyInitial(if (session == null) {
-                listOf(Screen.Login)
-            } else {
-                val s = c.settings.current()
-                val last = s.lastChannelId
-                if (s.resumeLastChannel && last != null) listOf(Screen.Home(), Screen.Player(last)) else listOf(Screen.Home())
-            })
-        }
+        startAccount(Screen.Login) { c.tokenStore.load() != null }
         // §2: ONE batch live-link call per app start, as soon as there is a lineup to play.
         viewModelScope.launch {
             c.tokenStore.session.filterNotNull().first()
@@ -113,6 +148,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             c.sessionManager.expired.collect {
                 c.authRepository.wipeAccountCaches()
+                c.settings.setSignedInHint(false)
                 _stack.value = listOf(Screen.Login)
             }
         }
@@ -128,6 +164,17 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         } else {
             listOf(screen)
         }
+        // Keep the hint honest after a sign-in / sign-out, so the next cold start guesses right.
+        val signedIn = when (screen) {
+            is Screen.Home -> true
+            Screen.Login, Screen.PeoLogin -> false
+            else -> return
+        }
+        viewModelScope.launch { c.settings.setSignedInHint(signedIn) }
     }
-    fun setTab(tab: Tab) = _stack.update { s -> if (s.lastOrNull() is Screen.Home) s.dropLast(1) + Screen.Home(tab) else s }
+
+    fun setTab(tab: Tab) {
+        _stack.update { s -> if (s.lastOrNull() is Screen.Home) s.dropLast(1) + Screen.Home(tab) else s }
+        viewModelScope.launch { c.settings.setLastTab(tab.name) }
+    }
 }
