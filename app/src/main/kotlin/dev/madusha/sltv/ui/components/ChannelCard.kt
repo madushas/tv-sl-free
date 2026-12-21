@@ -72,7 +72,6 @@ fun ChannelCard(
     /** Too many recent playback failures: shows a warning, so the user knows to try another source. */
     unstable: Boolean = false,
     onClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
     onOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -83,7 +82,7 @@ fun ChannelCard(
         onClick = onClick,
         onLongClick = {
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            onToggleFavorite()
+            onOptions() // MENU-less remotes (Google TV) reach the options dialog by holding OK
         },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(Dimens.CardRadius)),
         colors = ClickableSurfaceDefaults.colors(

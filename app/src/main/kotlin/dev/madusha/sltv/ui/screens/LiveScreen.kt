@@ -266,7 +266,6 @@ private fun ChannelGrid(
         locked = ch.id in state.lockedIds,
         unstable = ch.id in unstableIds,
         onClick = { onChannelSelected(ch) },
-        onToggleFavorite = { vm.toggleFavorite(ch) },
         onOptions = { onOptions(ch) },
         modifier = modifier,
     )
@@ -280,7 +279,7 @@ private fun ChannelGrid(
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                ScreenHeader("Live TV", subtitle = "${vm.engineName} · ${all.size} channels · Hold OK to favourite · MENU for options")
+                ScreenHeader("Live TV", subtitle = "${vm.engineName} · ${all.size} channels · Hold OK for options")
                 LazyRow(
                     modifier = Modifier.focusRestorer(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
