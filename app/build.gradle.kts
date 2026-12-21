@@ -14,6 +14,12 @@ val keystoreProps = Properties().apply {
     rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
+// Device uid used for "Mac" sign-in, set per machine in ~/.gradle/gradle.properties.
+// Only embedded in DEBUG builds: a release APK carrying a registered uid ships a
+// silent-sign-in credential. Release installs pair via the official app or enter the
+// uid once in the device-ID sign-in flow.
+val seededId = (project.findProperty("DIALOGTV_DEVICE_ID") as String?) ?: ""
+
 android {
     namespace = "dev.madusha.sltv"
     compileSdk = 37
@@ -24,11 +30,6 @@ android {
         versionCode = 24
         versionName = "0.6.4"
 
-        // Device uid used for "Mac" sign-in. Set per machine in ~/.gradle/gradle.properties.
-        // The property is never committed. Empty = a random per-install id, which the backend only
-        // accepts after the device has been paired via the official app's flow.
-        val seededId = (project.findProperty("DIALOGTV_DEVICE_ID") as String?) ?: ""
-        buildConfigField("String", "DEFAULT_DEVICE_ID", "\"$seededId\"")
     }
 
     // One codebase, two APKs. Install ONE of them (same applicationId).
@@ -60,7 +61,17 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "DEFAULT_DEVICE_ID", "\"$seededId\"")
+        }
         release {
+            if (seededId.isNotBlank()) {
+                logger.warn(
+                    "DIALOGTV_DEVICE_ID is set but is ignored for release builds: " +
+                        "a registered device uid must not ship inside a release APK.",
+                )
+            }
+            buildConfigField("String", "DEFAULT_DEVICE_ID", "\"\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

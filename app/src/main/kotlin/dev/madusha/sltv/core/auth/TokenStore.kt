@@ -71,7 +71,8 @@ class TokenStore(private val context: Context) {
      * Resolution order:
      *  1. an explicit override saved from Settings / device-ID sign-in (setDeviceId)
      *  2. BuildConfig.DEFAULT_DEVICE_ID — per-machine seed from gradle.properties
-     *     (DIALOGTV_DEVICE_ID), e.g. the uid of a TV already registered to the account
+     *     (DIALOGTV_DEVICE_ID; debug builds only), e.g. the uid of a TV already
+     *     registered to the account
      *  3. a fresh random 16-hex id, persisted
      *
      * VERIFIED: only a REGISTERED uid passes Mac login; a random one gets 401/3010.
