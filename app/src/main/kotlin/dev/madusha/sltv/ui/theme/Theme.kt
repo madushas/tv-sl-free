@@ -41,14 +41,15 @@ private val Scheme = darkColorScheme(
     border = Color(0xFF2A3A5C),
 )
 
-// 10-foot UI: TV Material's default small styles are phone-sized; bump the small end of the scale.
+// 10-foot UI: TV Material's default small styles are phone-sized. At ~3 m nothing informational
+// goes below 16 sp, and labelLarge (programme titles, player key hints) carries 18 sp.
 private val base = Typography()
 private val TvTypography = base.copy(
-    bodySmall = base.bodySmall.copy(fontSize = 14.sp),
+    bodySmall = base.bodySmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
     bodyMedium = base.bodyMedium.copy(fontSize = 16.sp),
-    labelSmall = base.labelSmall.copy(fontSize = 13.sp),
-    labelMedium = base.labelMedium.copy(fontSize = 14.sp),
-    labelLarge = base.labelLarge.copy(fontSize = 15.sp),
+    labelSmall = base.labelSmall.copy(fontSize = 16.sp, lineHeight = 22.sp),
+    labelMedium = base.labelMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
+    labelLarge = base.labelLarge.copy(fontSize = 18.sp, lineHeight = 24.sp),
     titleSmall = base.titleSmall.copy(fontSize = 16.sp),
 )
 

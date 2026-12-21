@@ -50,9 +50,9 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.NowInfo
-import dev.madusha.sltv.core.player.DeviceTier
 import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.theme.Dimens
+import dev.madusha.sltv.ui.util.rememberReducedMotion
 
 
 private const val LOGO_W = 320
@@ -77,7 +77,7 @@ fun ChannelCard(
 ) {
     val haptics = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
-    val reduceEffects = DeviceTier.of(LocalContext.current) == DeviceTier.LOW
+    val reduceEffects = rememberReducedMotion()
     Surface(
         onClick = onClick,
         onLongClick = {

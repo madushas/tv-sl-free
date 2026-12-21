@@ -295,8 +295,8 @@ private fun PlayerBanner(s: PlayerState) {
         }
         Text(
             if (s.isLive) "◀ Channels    ▶ Options    ▲▼ Zap    OK Details" else "◀▶ Seek 10 s    OK Pause    ▲ Options    ▼ Channels",
-            style = MaterialTheme.typography.labelSmall,
-            color = scheme.onSurfaceVariant.copy(alpha = 0.7f),
+            style = MaterialTheme.typography.labelLarge,
+            color = scheme.onSurfaceVariant,
         )
     }
 }

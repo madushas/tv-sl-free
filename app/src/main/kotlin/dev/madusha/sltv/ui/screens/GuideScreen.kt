@@ -271,7 +271,7 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
             state.epgError?.let { ErrorBanner(it, vm::retry) }
-            DetailPanel(state.selected, nowMs, Modifier.fillMaxWidth().height(132.dp))
+            DetailPanel(state.selected, nowMs, Modifier.fillMaxWidth().height(176.dp))
             Spacer(Modifier.height(10.dp))
 
             // ONE horizontal scroller around the whole grid: focus-driven scrolling, row alignment and

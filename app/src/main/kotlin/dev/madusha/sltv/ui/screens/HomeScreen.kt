@@ -46,7 +46,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -58,13 +57,13 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.madusha.sltv.core.data.Channel
-import dev.madusha.sltv.core.player.DeviceTier
 import dev.madusha.sltv.ui.HomeMemoryViewModel
 import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.nav.Tab
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.util.androidKeyCode
+import dev.madusha.sltv.ui.util.rememberReducedMotion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -131,9 +130,10 @@ fun HomeScreen(
 
     BackHandler(enabled = !railHasFocus) { runCatching { railFocuses.getValue(tab).requestFocus() } }
 
+    val reduceMotion = rememberReducedMotion()
     val railWidth by animateDpAsState(
         if (railHasFocus) Dimens.RailExpanded else Dimens.RailCollapsed,
-        animationSpec = tween(if (DeviceTier.of(LocalContext.current) == DeviceTier.LOW) 0 else 160),
+        animationSpec = tween(if (reduceMotion) 0 else 160),
         label = "rail",
     )
 
