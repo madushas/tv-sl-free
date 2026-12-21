@@ -110,7 +110,6 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private var prefetchJob: Job? = null
     private var overlayJob: Job? = null
     private var numberJob: Job? = null
-    private var noticeJob: Job? = null
     private var progressJob: Job? = null
     private val heartbeat = StreamHeartbeat(viewModelScope) { c.channels.heartbeat(it) }
     private var zapStartedAtMs = 0L
@@ -743,12 +742,10 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     private fun notice(text: String) {
         _state.update { it.copy(notice = text) }
-        noticeJob?.cancel()
-        noticeJob = viewModelScope.launch {
-            delay(3_000)
-            _state.update { it.copy(notice = null) }
-        }
     }
+
+    /** The notice has had its 3 s (see ToastHost). */
+    fun dismissNotice() = _state.update { it.copy(notice = null) }
 
     override fun onCleared() {
         releasePlayer()

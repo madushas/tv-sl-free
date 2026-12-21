@@ -46,10 +46,14 @@ import androidx.tv.material3.Text
 import dev.madusha.sltv.ui.TabMemory
 
 
+/**
+ * Centred message with a Retry button (the shared error language). Focuses the button on show by default;
+ * pass [autoFocus] = false when the error sits next to a list the user is still browsing.
+ */
 @Composable
-fun ErrorRetry(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun ErrorRetry(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier, autoFocus: Boolean = true) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Column(
         modifier = modifier.fillMaxSize().padding(48.dp),
         verticalArrangement = Arrangement.Center,

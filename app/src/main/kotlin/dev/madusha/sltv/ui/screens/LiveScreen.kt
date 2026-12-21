@@ -46,11 +46,10 @@ import dev.madusha.sltv.ui.components.ChannelCard
 import dev.madusha.sltv.ui.components.ErrorRetry
 import dev.madusha.sltv.ui.components.FilterChip
 import dev.madusha.sltv.ui.components.ScreenHeader
-import dev.madusha.sltv.ui.components.ToastBubble
+import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.components.focusMemory
 import dev.madusha.sltv.core.data.ChannelOrder
 import dev.madusha.sltv.ui.theme.Dimens
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -99,7 +98,6 @@ private data class Bits(
 class LiveViewModel(private val c: AppContainer) : ViewModel() {
     val engineName: String = c.provider.displayName
     private val bits = MutableStateFlow(Bits())
-    private var toastJob: Job? = null
 
     private val base = combine(
         c.channels.channels,
@@ -183,14 +181,10 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         toast(if (locked) "PIN lock removed" else "Locked with PIN")
     }
 
-    private fun toast(text: String) {
-        bits.update { it.copy(toast = text) }
-        toastJob?.cancel()
-        toastJob = viewModelScope.launch {
-            delay(3_000)
-            bits.update { it.copy(toast = null) }
-        }
-    }
+    private fun toast(text: String) = bits.update { it.copy(toast = text) }
+
+    /** The toast has had its 3 s (see ToastHost). */
+    fun dismissToast() = bits.update { it.copy(toast = null) }
 }
 
 @Composable
@@ -213,15 +207,18 @@ fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit,
         when {
             all == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading channels…") }
             all.isEmpty() && state.error != null -> ErrorRetry(state.error.orEmpty(), onRetry = { vm.refresh(force = true) })
-            all.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No channels in your lineup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            all.isEmpty() -> ErrorRetry(
+                "No channels in your lineup. Retry to fetch it again, or sign in from Settings → Sources & accounts.",
+                onRetry = { vm.refresh(force = true) },
+            )
             else -> ChannelGrid(state, nowMs, vm, onChannelSelected, onOptions = { options = it }, unstableIds = unstableIds, memory = memory)
         }
 
-        state.toast?.let {
-            ToastBubble(it, Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp))
-        }
+        ToastHost(
+            message = state.toast,
+            onTimeout = vm::dismissToast,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp),
+        )
     }
 
     options?.let { ch ->

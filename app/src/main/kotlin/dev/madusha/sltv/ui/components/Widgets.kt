@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,6 +27,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.madusha.sltv.ui.theme.AppColors
+import kotlinx.coroutines.delay
 
 
 @Composable
@@ -105,6 +107,25 @@ fun ToastBubble(text: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.bodyMedium,
         color = Color.White,
     )
+}
+
+/** One duration policy for every transient message on every screen. */
+const val TOAST_MS = 3_000L
+
+/**
+ * The one transient-message host: shows [message] as a [ToastBubble] and clears it through [onTimeout]
+ * after [TOAST_MS]. [persistent] messages (errors, action results) stay until the next action replaces them.
+ */
+@Composable
+fun ToastHost(message: String?, onTimeout: () -> Unit, modifier: Modifier = Modifier, persistent: Boolean = false) {
+    if (message == null) return
+    LaunchedEffect(message, persistent) {
+        if (!persistent) {
+            delay(TOAST_MS)
+            onTimeout()
+        }
+    }
+    ToastBubble(message, modifier)
 }
 
 /** Uniform settings/list row: title, optional value on the right, optional supporting line. */

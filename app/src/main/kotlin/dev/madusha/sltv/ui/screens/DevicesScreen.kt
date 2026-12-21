@@ -1,5 +1,6 @@
 package dev.madusha.sltv.ui.screens
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -7,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
@@ -18,6 +20,7 @@ import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.core.network.dto.DeviceInfoDto
 import dev.madusha.sltv.ui.appViewModel
+import dev.madusha.sltv.ui.components.ErrorRetry
 import dev.madusha.sltv.ui.components.ScreenHeader
 import dev.madusha.sltv.ui.components.SettingsRow
 import dev.madusha.sltv.ui.theme.Dimens
@@ -53,9 +56,13 @@ fun DevicesScreen() {
     Column(Modifier.fillMaxSize().padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV)) {
         ScreenHeader("Registered devices", subtitle = "Boxes signed in to this account. Manage or remove them in the official app.")
         when {
-            ui.loading -> Text("Loading…")
-            ui.error != null -> Text(ui.error.orEmpty(), color = MaterialTheme.colorScheme.primary)
-            ui.devices.isEmpty() -> Text("No devices returned.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ui.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Loading devices…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            ui.error != null -> ErrorRetry(ui.error.orEmpty(), onRetry = vm::load)
+            ui.devices.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No devices returned.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             else -> LazyColumn(Modifier.focusRestorer()) {
                 itemsIndexed(ui.devices, key = { i, _ -> i }) { _, d ->
                     val mine = ui.myId.isNotBlank() && d.uid?.contains(ui.myId, ignoreCase = true) == true

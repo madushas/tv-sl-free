@@ -70,11 +70,13 @@ import dev.madusha.sltv.core.data.CatchUp
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.ImageUrls
+import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.TabMemory
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.Badge
-import dev.madusha.sltv.ui.components.ToastBubble
+import dev.madusha.sltv.ui.components.ErrorRetry
+import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.components.focusMemory
 import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.theme.Dimens
@@ -92,12 +94,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private val DP_PER_MINUTE = 4.dp
 private val CHANNEL_COL = 176.dp
 private val ROW_HEIGHT = 64.dp
 private val RULER_HEIGHT = 28.dp
 private const val HOUR_MS = 3_600_000L
+private const val LOAD_TIMEOUT_MS = 8_000L
 
 /**
  * Where the Guide opens horizontally: the remembered offset when returning, otherwise "now"
@@ -114,28 +118,77 @@ data class GuideState(
     val selected: Selected? = null,
     /** Why guide data is missing (HTTP code / unrecognised response), or null. */
     val epgError: String? = null,
+    /** The grid never resolved (lineup or fetch timed out/failed): offer Retry instead of "Loading" forever. */
+    val loadError: String? = null,
 )
 
 /** The programme under focus (drives the detail panel). */
 data class Selected(val channel: Channel, val entry: EpgEntry)
+
+/** What OK does on a focused programme - one decision shared by the click handler and the detail panel. */
+internal sealed interface GuideAction {
+    data object PlayLive : GuideAction
+    data class PlayFrom(val startMs: Long) : GuideAction
+    /** Catch-up is not possible; [message] explains why. */
+    data class Refused(val message: String) : GuideAction
+}
+
+internal fun guideAction(channel: Channel, entry: EpgEntry, nowMs: Long): GuideAction = when {
+    entry.isLive(nowMs) || entry.startMs > nowMs -> GuideAction.PlayLive
+    else -> when (CatchUp.availability(channel, entry, nowMs)) {
+        Availability.Available -> GuideAction.PlayFrom(entry.startMs)
+        Availability.Unsupported -> GuideAction.Refused("No catch-up for this programme")
+        Availability.Expired -> GuideAction.Refused("No longer available (archive is ${channel.tsHours} h)")
+        Availability.Blocked -> GuideAction.Refused("This programme isn't available for replay")
+        Availability.NotFinished -> GuideAction.PlayLive
+    }
+}
+
+/** The exact OK action, stated in the detail panel. */
+internal fun GuideAction.label(): String = when (this) {
+    GuideAction.PlayLive -> "Play live"
+    is GuideAction.PlayFrom -> "Play from ${clock(startMs)}"
+    is GuideAction.Refused -> "No catch-up"
+}
 
 class GuideViewModel(private val c: AppContainer) : ViewModel() {
     private val _state = MutableStateFlow(GuideState())
     val state: StateFlow<GuideState> = _state.asStateFlow()
     private val requested = HashSet<Long>()
     private var selectJob: Job? = null
+    private var loadJob: Job? = null
     private var lineup = emptyList<Long>()
     private var lastVisible = emptyList<Long>()
 
     init {
         viewModelScope.launch { c.epg.lastError.collect { e -> _state.update { it.copy(epgError = e) } } }
-        viewModelScope.launch {
-            val list = c.channels.channels.filterNotNull().first()
-            lineup = c.channels.lineupIds
-            val (start, end) = c.epg.gridWindow()
-            // Cache only: the grid opens instantly; rows fetch themselves as they scroll into view.
-            val shows = withContext(Dispatchers.Default) { group(c.epg.window(lineup, start, end)) }
-            _state.value = GuideState(list, shows, start, end)
+        load()
+    }
+
+    /**
+     * Initial load, also the Retry action: resolves the lineup and window, then prefetches the cached grid.
+     * Bounded, so a lineup that never resolves shows an error instead of "Loading guide…" forever.
+     */
+    fun load() {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            _state.update { it.copy(loadError = null) }
+            val loaded = catching {
+                withTimeoutOrNull(LOAD_TIMEOUT_MS) {
+                    val list = c.channels.channels.filterNotNull().first()
+                    lineup = c.channels.lineupIds
+                    val (start, end) = c.epg.gridWindow()
+                    // Cache only: the grid opens instantly; rows fetch themselves as they scroll into view.
+                    val shows = withContext(Dispatchers.Default) { group(c.epg.window(lineup, start, end)) }
+                    Triple(list, shows, start to end)
+                }
+            }.getOrNull()
+            if (loaded == null) {
+                _state.update { it.copy(loadError = "The guide didn't load. Check the connection and try again.") }
+            } else {
+                val (list, shows, window) = loaded
+                _state.update { it.copy(channels = list, shows = shows, windowStartMs = window.first, windowEndMs = window.second) }
+            }
         }
     }
 
@@ -192,15 +245,12 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
         }
     }
     var toast by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(toast) {
-        if (toast != null) {
-            delay(3_000)
-            toast = null
-        }
-    }
 
+    val loadError = state.loadError
     if (state.windowEndMs == 0L) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading guide…") }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (loadError != null) ErrorRetry(loadError, onRetry = vm::load) else Text("Loading guide…")
+        }
         return
     }
 
@@ -295,15 +345,10 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
                                     trace = trace,
                                     onFocused = { vm.select(channel, it) },
                                     onClick = { show ->
-                                        when {
-                                            show.isLive(nowMs) || show.startMs > nowMs -> onWatchLive(channel)
-                                            else -> when (CatchUp.availability(channel, show, nowMs)) {
-                                                Availability.Available -> onCatchup(channel, show.startMs)
-                                                Availability.Unsupported -> toast = "No catch-up for this programme"
-                                                Availability.Expired -> toast = "No longer available (archive is ${channel.tsHours} h)"
-                                                Availability.Blocked -> toast = "This programme isn't available for replay"
-                                                Availability.NotFinished -> onWatchLive(channel)
-                                            }
+                                        when (val action = guideAction(channel, show, nowMs)) {
+                                            GuideAction.PlayLive -> onWatchLive(channel)
+                                            is GuideAction.PlayFrom -> onCatchup(channel, action.startMs)
+                                            is GuideAction.Refused -> toast = action.message
                                         }
                                     },
                                 )
@@ -323,7 +368,11 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
                 }
             }
         }
-        toast?.let { ToastBubble(it, Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp)) }
+        ToastHost(
+            message = toast,
+            onTimeout = { toast = null },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp),
+        )
     }
 }
 
@@ -505,7 +554,7 @@ private fun DetailPanel(sel: Selected?, nowMs: Long, modifier: Modifier) {
     ) {
         if (sel == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                Text("Move over a programme for details · OK plays it", color = scheme.onSurfaceVariant)
+                Text("Move over a programme for details.", color = scheme.onSurfaceVariant)
             }
             return@Row
         }
@@ -518,7 +567,21 @@ private fun DetailPanel(sel: Selected?, nowMs: Long, modifier: Modifier) {
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    e.title,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    guideAction(sel.channel, e, nowMs).label(),
+                    modifier = Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.primary,
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "${sel.channel.name} · ${clock(e.startMs)}–${clock(e.endMs)} · ${(e.endMs - e.startMs) / 60_000} min",

@@ -32,6 +32,7 @@ import dev.madusha.sltv.core.data.replayable
 import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.ui.appViewModel
+import dev.madusha.sltv.ui.components.ErrorRetry
 import dev.madusha.sltv.ui.components.ScreenHeader
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.util.clock
@@ -47,7 +48,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-data class RewindUi(val channel: Channel? = null, val loading: Boolean = false, val shows: List<EpgEntry> = emptyList())
+data class RewindUi(
+    val channel: Channel? = null,
+    val loading: Boolean = false,
+    val shows: List<EpgEntry> = emptyList(),
+    val error: String? = null,
+)
 
 class RewindViewModel(private val c: AppContainer) : ViewModel() {
     val provider: TvProvider = c.provider
@@ -58,15 +64,22 @@ class RewindViewModel(private val c: AppContainer) : ViewModel() {
     private var job: Job? = null
 
     /** Focus-driven and debounced: skimming down the channel list must not fetch a guide per row. */
-    fun select(channel: Channel) {
-        if (_ui.value.channel?.id == channel.id) return
+    fun select(channel: Channel, retry: Boolean = false) {
+        if (!retry && _ui.value.channel?.id == channel.id) return
         job?.cancel()
         _ui.value = RewindUi(channel = channel, loading = true)
         job = viewModelScope.launch {
             delay(200)
-            val shows = catching { c.epg.replayable(channel, c.channels.lineupIds) }.getOrDefault(emptyList())
-            _ui.value = RewindUi(channel = channel, loading = false, shows = shows)
+            _ui.value = catching { c.epg.replayable(channel, c.channels.lineupIds) }.fold(
+                onSuccess = { RewindUi(channel = channel, shows = it) },
+                onFailure = { RewindUi(channel = channel, error = it.message ?: "Couldn't load ${channel.name}.") },
+            )
         }
+    }
+
+    /** Retry after a failed fetch: bypasses the debounce and the same-channel guard. */
+    fun retry() {
+        _ui.value.channel?.let { select(it, retry = true) }
     }
 }
 
@@ -108,9 +121,12 @@ fun RewindScreen(onCatchup: (Channel, Long) -> Unit) {
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     val channel = ui.channel
+                    val error = ui.error
                     when {
+                        channels == null -> Note("Loading channels…")
                         channel == null -> Note("Choose a channel.")
                         ui.loading -> Note("Loading ${channel.name}…")
+                        error != null -> ErrorRetry(error, onRetry = vm::retry, autoFocus = false)
                         ui.shows.isEmpty() -> Note("Nothing to rewind on ${channel.name} yet.")
                         else -> ProgrammeList(channel, ui.shows, onCatchup)
                     }

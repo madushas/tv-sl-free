@@ -42,7 +42,7 @@ import dev.madusha.sltv.platform.PlatformProfile
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.ScreenHeader
 import dev.madusha.sltv.ui.components.SettingsRow
-import dev.madusha.sltv.ui.components.ToastBubble
+import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.theme.Dimens
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,8 +69,8 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     val parental: StateFlow<ParentalState> =
         c.parental.state.stateInUi(viewModelScope, ParentalState())
 
-    private val _status = MutableStateFlow<String?>(null)
-    val status: StateFlow<String?> = _status.asStateFlow()
+    private val _status = MutableStateFlow<Status?>(null)
+    val status: StateFlow<Status?> = _status.asStateFlow()
 
     private val _usage = MutableStateFlow<StorageUsage?>(null)
     val usage: StateFlow<StorageUsage?> = _usage.asStateFlow()
@@ -97,10 +97,10 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     /** forceRefresh = If-None-Match revalidation: an unchanged lineup costs four 304s, not four bodies. */
     fun refreshLineup() {
         viewModelScope.launch {
-            _status.value = "Refreshing lineup…"
+            _status.value = Status("Refreshing lineup…")
             _status.value = c.channels.refresh(force = true).fold(
-                onSuccess = { "Lineup updated ($it channels)." },
-                onFailure = { "Couldn't refresh: ${it.message}" },
+                onSuccess = { Status("Lineup updated ($it channels).") },
+                onFailure = { Status("Couldn't refresh: ${it.message}", sticky = true) },
             )
         }
     }
@@ -108,9 +108,14 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     fun clearCache() {
         viewModelScope.launch {
             c.storage.clearCaches()
-            _status.value = "Cache cleared. Favourites, PIN and sign-in were kept."
+            _status.value = Status("Cache cleared. Favourites, PIN and sign-in were kept.")
             refreshUsage()
         }
+    }
+
+    /** The status has had its 3 s, or the user moved on (see ToastHost). */
+    fun dismissStatus() {
+        _status.value = null
     }
 
     fun refreshUsage() {
@@ -126,6 +131,9 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 }
 
 private fun mb(bytes: Long) = if (bytes < 1_000_000) "${bytes / 1000} KB" else "%.1f MB".format(bytes / 1_000_000.0)
+
+/** Result of the last Settings action: transient unless [sticky] (errors stay until the next action). */
+data class Status(val text: String, val sticky: Boolean = false)
 
 @Composable
 fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOpenParental: () -> Unit, onOpenSources: () -> Unit) {
@@ -209,7 +217,12 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
                 }
             }
         }
-        status?.let { ToastBubble(it, Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp)) }
+        ToastHost(
+            message = status?.text,
+            onTimeout = vm::dismissStatus,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp),
+            persistent = status?.sticky == true,
+        )
     }
 }
 

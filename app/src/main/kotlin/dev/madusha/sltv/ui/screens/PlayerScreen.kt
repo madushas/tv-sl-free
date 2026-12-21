@@ -74,7 +74,7 @@ import dev.madusha.sltv.ui.components.OfflineBanner
 import dev.madusha.sltv.ui.components.PinOverlay
 import dev.madusha.sltv.ui.components.SettingsRow
 import dev.madusha.sltv.ui.components.ThinProgress
-import dev.madusha.sltv.ui.components.ToastBubble
+import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.components.requestFocusWithRetry
 import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.util.androidKeyCode
@@ -140,7 +140,11 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
         }
         state.error?.let { ErrorRetry(it, onRetry = vm::retry) }
         if (!online) OfflineBanner(Modifier.align(Alignment.TopCenter))
-        state.notice?.let { ToastBubble(it, Modifier.align(Alignment.TopCenter).padding(top = 32.dp)) }
+        ToastHost(
+            message = state.notice,
+            onTimeout = vm::dismissNotice,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 32.dp),
+        )
         state.numberEntry?.let {
             Text(it, Modifier.align(Alignment.TopEnd).padding(48.dp), style = MaterialTheme.typography.displayLarge, color = Color.White)
         }
