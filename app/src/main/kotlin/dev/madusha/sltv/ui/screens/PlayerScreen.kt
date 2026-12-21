@@ -79,6 +79,7 @@ import dev.madusha.sltv.ui.util.androidKeyCode
 import dev.madusha.sltv.ui.util.clock
 import dev.madusha.sltv.ui.util.dayTime
 import dev.madusha.sltv.ui.util.fmtDuration
+import kotlinx.coroutines.flow.StateFlow
 
 
 /*
@@ -93,8 +94,6 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
     val vm = appViewModel { PlayerViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
     val exo by vm.player.collectAsStateWithLifecycle()
-    val channels by vm.channelList.collectAsStateWithLifecycle()
-    val airing by vm.airing.collectAsStateWithLifecycle()
     val online by LocalContainer.current.connectivity.online.collectAsStateWithLifecycle(initialValue = true)
     val rootFocus = remember { FocusRequester() }
 
@@ -156,12 +155,12 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 32.dp),
             enter = fadeIn(),
             exit = fadeOut(),
-        ) { FlipStrip(state.flip, airing, state.channel?.id) }
+        ) { FlipStrip(state.flip, vm.airing, state.channel?.id) }
 
         when (state.panel) {
             Panel.Channels -> ChannelPanel(
-                channels = channels.orEmpty(),
-                airing = airing,
+                channelsFlow = vm.channelList,
+                airingFlow = vm.airing,
                 currentId = state.channel?.id,
                 favoriteIds = state.favoriteIds,
                 favoritesOnly = state.favoritesOnly,
@@ -304,8 +303,8 @@ private fun PlayerBanner(s: PlayerState) {
 
 @Composable
 private fun ChannelPanel(
-    channels: List<Channel>,
-    airing: Map<Long, NowInfo>,
+    channelsFlow: StateFlow<List<Channel>?>,
+    airingFlow: StateFlow<Map<Long, NowInfo>>,
     currentId: Long?,
     favoriteIds: Set<Long>,
     favoritesOnly: Boolean,
@@ -314,6 +313,9 @@ private fun ChannelPanel(
     onToggleFilter: () -> Unit,
     modifier: Modifier,
 ) {
+    // Collected only while the panel is open; the EPG observer does not run during plain playback.
+    val channels = channelsFlow.collectAsStateWithLifecycle().value.orEmpty()
+    val airing by airingFlow.collectAsStateWithLifecycle()
     val shown = if (favoritesOnly) channels.filter { it.id in favoriteIds } else channels
     val index = shown.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (index - 3).coerceAtLeast(0))
@@ -347,7 +349,9 @@ private fun ChannelPanel(
 
 /** The channels around the one just zapped to: name plus what is on now. */
 @Composable
-private fun FlipStrip(channels: List<Channel>, airing: Map<Long, NowInfo>, currentId: Long?) {
+private fun FlipStrip(channels: List<Channel>, airingFlow: StateFlow<Map<Long, NowInfo>>, currentId: Long?) {
+    // Collected only while the strip is visible.
+    val airing by airingFlow.collectAsStateWithLifecycle()
     Row(
         Modifier
             .background(Color(0xCC000000), RoundedCornerShape(12.dp))

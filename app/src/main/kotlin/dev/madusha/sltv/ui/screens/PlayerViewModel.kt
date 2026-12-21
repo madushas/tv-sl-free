@@ -108,6 +108,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private var previous: Channel? = null
     private var tuneJob: Job? = null
     private var epgJob: Job? = null
+    private var prefetchJob: Job? = null
     private var overlayJob: Job? = null
     private var numberJob: Job? = null
     private var noticeJob: Job? = null
@@ -245,8 +246,9 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         progressJob = viewModelScope.launch {
             ticker(500).collect {
                 val st = _state.value
-                // Only do work (and recompose) when something on screen shows the numbers.
-                if (!st.overlay && st.isLive) return@collect
+                // Only do work (and recompose) when the banner shows the numbers. It stays up while paused,
+                // so the paused flag is still kept fresh; hidden overlays read the next tick when they open.
+                if (!st.overlay) return@collect
                 val snap = controller?.snapshot() ?: return@collect
                 val behind = if (snap.liveOffsetMs > LIVE_EDGE_SLACK_MS) snap.liveOffsetMs - LIVE_EDGE_SLACK_MS else 0L
                 _state.update {
@@ -267,6 +269,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         heartbeat.stop()
         tuneJob?.cancel()
         epgJob?.cancel()
+        prefetchJob?.cancel()
         progressJob?.cancel()
         controller?.release()
         controller = null
@@ -332,6 +335,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private fun tune(channel: Channel, remember: Boolean = true) {
         zapStartedAtMs = if (remember) android.os.SystemClock.elapsedRealtime() else 0L
         tuneJob?.cancel()
+        prefetchJob?.cancel() // links warmed for the previous channel are useless now
         heartbeat.stop()
         if (remember) current?.takeIf { it.id != channel.id }?.let { previous = it }
         current = channel
@@ -515,7 +519,8 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     private fun prefetchNeighbours() {
         val id = current?.id ?: return
         val targets = listOfNotNull(c.channels.neighbor(id, +1), c.channels.neighbor(id, -1)).distinctBy { it.id }.filter { it.id != id }
-        viewModelScope.launch { c.channels.prefetch(targets) }
+        prefetchJob?.cancel() // rapid zapping must not stack requests that compete with the zap that matters
+        prefetchJob = viewModelScope.launch { c.channels.prefetch(targets) }
     }
 
     // ---- guide data --------------------------------------------------------------------------
