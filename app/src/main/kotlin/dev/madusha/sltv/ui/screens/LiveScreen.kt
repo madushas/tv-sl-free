@@ -101,7 +101,7 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         c.channels.channels,
         c.favorites.orderedIds,
         c.settings.settings.map { it.lastChannelId },
-        c.epg.airingNow(),
+        c.airingNow,
         c.parental.state,
     ) { list, favs, lastId, now, parental -> Base(list, favs, lastId, now, parental) }
 

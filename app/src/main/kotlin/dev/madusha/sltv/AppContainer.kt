@@ -8,6 +8,7 @@ import dev.madusha.sltv.core.data.AccountRepository
 import dev.madusha.sltv.core.data.ChannelRepository
 import dev.madusha.sltv.core.data.ChannelSource
 import dev.madusha.sltv.core.data.EpgSource
+import dev.madusha.sltv.core.data.NowInfo
 import dev.madusha.sltv.core.provider.ProviderStore
 import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.core.provider.WatchNextPublisher
@@ -42,6 +43,9 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.Json
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -145,6 +149,11 @@ class AppContainer(val app: Application, val provider: TvProvider) {
             TvProvider.DIALOG -> EpgRepository(api, database, diagnostics)
             TvProvider.PEO_PUBLIC, TvProvider.PEO_ACCOUNT -> PeoEpgRepository(peo, channels, database, diagnostics)
         }
+    }
+    /** The one "airing now" query: Live's cards and the player's banner share it instead of each collecting their own. */
+    val airingNow: StateFlow<Map<Long, NowInfo>> by lazy {
+        // stateIn, not shareIn: both consumers read it as a StateFlow with an empty initial value.
+        epg.airingNow().stateIn(appScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
     val favorites by lazy { FavoritesRepository(database.favoriteDao()) }
     val hidden by lazy { HiddenRepository(database.hiddenDao()) }

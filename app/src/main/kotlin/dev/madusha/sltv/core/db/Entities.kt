@@ -23,7 +23,7 @@ data class ChannelEntity(
 @Entity(
     tableName = "epg_entries",
     primaryKeys = ["channelId", "startMs"],
-    indices = [Index("endMs"), Index("showId")],
+    indices = [Index("endMs"), Index("showId"), Index(value = ["startMs", "endMs"])],
 )
 data class EpgEntity(
     val channelId: Long,

@@ -12,12 +12,17 @@ import androidx.room.RoomDatabase
         ChannelEntity::class, EpgEntity::class, FavoriteEntity::class, HiddenChannelEntity::class,
         AgeRatingEntity::class, ParentalEntity::class, ChannelOrderEntity::class, ChannelHealthEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     // 3 -> 4 only ADDS columns (all defaulted/nullable) and tables, so favourites + hidden list survive.
     // 4 -> 5 adds one nullable column (epg.replayUrl).
     // 5 -> 6 adds one new table (channel_order); nothing existing changes.
-    autoMigrations = [AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
+    // 6 -> 7 adds one new table (channel_health); nothing existing changes.
+    // 7 -> 8 adds one index on epg_entries (startMs, endMs) for "airing now"; no table changes.
+    autoMigrations = [
+        AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
+    ],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun channelDao(): ChannelDao

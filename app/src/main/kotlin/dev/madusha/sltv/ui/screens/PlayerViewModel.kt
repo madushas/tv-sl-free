@@ -24,7 +24,6 @@ import dev.madusha.sltv.core.player.StreamHeartbeat
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.core.provider.WatchNextItem
 import dev.madusha.sltv.core.util.catching
-import dev.madusha.sltv.core.util.stateInUi
 import dev.madusha.sltv.core.util.ticker
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -101,7 +100,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     val player: StateFlow<ExoPlayer?> = _player.asStateFlow()
 
     val channelList: StateFlow<List<Channel>?> = c.channels.channels
-    val airing = c.epg.airingNow().stateInUi(viewModelScope, emptyMap())
+    val airing = c.airingNow
 
     private var controller: PlayerController? = null
     private var current: Channel? = null
