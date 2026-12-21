@@ -30,7 +30,10 @@ class ChannelOrderTest {
     @Test
     fun numbersAreNotChanged() {
         val list = listOf(ch(1), ch(2))
-        assertEquals(listOf(1, 2), ChannelOrder.apply(list, listOf(2L, 1L)).map { it.number })
+        // Ordering only reorders the list; each channel keeps its own number.
+        val byId = ChannelOrder.apply(list, listOf(2L, 1L)).associateBy { it.id }
+        assertEquals(1, byId[1L]?.number)
+        assertEquals(2, byId[2L]?.number)
     }
 
     @Test
