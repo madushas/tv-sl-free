@@ -86,7 +86,10 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
         }
         // The server refused the stored session: back to the PEO sign-in.
         viewModelScope.launch {
-            c.peo.session.expired.collect { _stack.value = listOf(Screen.PeoLogin) }
+            c.peo.session.expired.collect {
+                c.wipeAccountData()
+                _stack.value = listOf(Screen.PeoLogin)
+            }
         }
     }
 

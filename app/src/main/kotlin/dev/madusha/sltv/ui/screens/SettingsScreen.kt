@@ -51,7 +51,12 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     val provider: TvProvider = c.provider
 
-    fun switchProvider(next: TvProvider) = (c.app as App).switchProvider(next)
+    fun switchProvider(next: TvProvider) {
+        viewModelScope.launch {
+            c.wipeAccountData()
+            (c.app as App).switchProvider(next)
+        }
+    }
 
     val settings: StateFlow<UserSettings> =
         c.settings.settings.stateInUi(viewModelScope, UserSettings())

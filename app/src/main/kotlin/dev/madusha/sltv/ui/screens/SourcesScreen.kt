@@ -66,12 +66,18 @@ class SourcesViewModel(private val c: AppContainer) : ViewModel() {
     fun signOutPeo(onDone: () -> Unit) {
         viewModelScope.launch {
             c.peoAccount.clear()
+            c.wipeAccountData() // entitlements and guide rows belong to the account, not the TV
             onDone()
         }
     }
 
     /** Persists the choice and restarts the process (the object graph is built per source). */
-    fun switchTo(next: TvProvider) = (c.app as App).switchProvider(next)
+    fun switchTo(next: TvProvider) {
+        viewModelScope.launch {
+            c.wipeAccountData()
+            (c.app as App).switchProvider(next)
+        }
+    }
 
     fun signOut(onDone: () -> Unit) {
         viewModelScope.launch {

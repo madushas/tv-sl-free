@@ -153,5 +153,12 @@ class AppContainer(val app: Application, val provider: TvProvider) {
     val account by lazy { AccountRepository(api, tokenStore) }
     val parental by lazy { ParentalRepository(database, api, settings) }
     val storage by lazy { StorageManager(app, httpCache, database, settings) }
+
+    /** Per-account data shared by both engines: cached API responses plus guide/lineup rows. */
+    suspend fun wipeAccountData() {
+        database.channelDao().clear()
+        database.epgDao().clear()
+        storage.clearHttpOnly()
+    }
     val watchNext by lazy { WatchNextPublisher(app, appScope) }
 }
