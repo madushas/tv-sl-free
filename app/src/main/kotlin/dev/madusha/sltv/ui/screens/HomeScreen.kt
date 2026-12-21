@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +55,9 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.player.DeviceTier
+import dev.madusha.sltv.ui.HomeMemoryViewModel
 import dev.madusha.sltv.ui.LocalContainer
+import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.nav.Tab
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.util.androidKeyCode
@@ -90,21 +93,31 @@ fun HomeScreen(
     onPeoSignedOut: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
-    val railFocus = remember { FocusRequester() }
+    val railFocuses = remember { Tab.entries.associateWith { FocusRequester() } }
     val contentFocus = remember { FocusRequester() }
     val guideEntry = remember { FocusRequester() }
     val diagnostics = LocalContainer.current.diagnostics
     var railHasFocus by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var switchJob by remember { mutableStateOf<Job?>(null) }
+    val memory = appViewModel { HomeMemoryViewModel() }
 
     // The Guide is a very wide scroller; relying on the geometric focus search to enter it lost focus straight back to the
     // rail (Right/OK did nothing). Enter it explicitly, on the first row's "now" block. False = not ready, use normal search.
     fun enterGuide(): Boolean = tab == Tab.Guide && runCatching { guideEntry.requestFocus() }.getOrDefault(false)
 
-    // Land in the content first (leanback): the rail is one Left-press away.
-    LaunchedEffect(Unit) { runCatching { contentFocus.requestFocus() } }
-    BackHandler(enabled = !railHasFocus) { runCatching { railFocus.requestFocus() } }
+    // Land in the content first (leanback): the rail is one Left-press away. Entering Home again from the
+    // player or a sub-screen re-focuses the item the tab was left on (the screen's items consume this);
+    // with nothing remembered the content takes focus as before.
+    LaunchedEffect(Unit) {
+        val target = memory.of(tab)
+        target.restoreKey = target.focusKey
+        if (target.focusKey == null) runCatching { contentFocus.requestFocus() }
+    }
+    // A pending restore belongs to the tab it was set for: switching tabs inside Home drops it.
+    DisposableEffect(tab) { onDispose { memory.of(tab).restoreKey = null } }
+
+    BackHandler(enabled = !railHasFocus) { runCatching { railFocuses.getValue(tab).requestFocus() } }
 
     val railWidth by animateDpAsState(
         if (railHasFocus) Dimens.RailExpanded else Dimens.RailCollapsed,
@@ -122,8 +135,8 @@ fun HomeScreen(
                 .focusRestorer(),
         ) {
             when (tab) {
-                Tab.Live -> LiveScreen(onChannelSelected = onChannelSelected, onOpenParental = onOpenParental)
-                Tab.Guide -> GuideScreen(onWatchLive = onChannelSelected, onCatchup = onCatchup, entryFocus = guideEntry)
+                Tab.Live -> LiveScreen(onChannelSelected = onChannelSelected, onOpenParental = onOpenParental, memory = memory.of(Tab.Live))
+                Tab.Guide -> GuideScreen(onWatchLive = onChannelSelected, onCatchup = onCatchup, entryFocus = guideEntry, memory = memory.of(Tab.Guide))
                 Tab.Rewind -> RewindScreen(onCatchup = onCatchup)
                 Tab.Settings -> SettingsScreen(onOpenDiagnostics, onOpenHidden, onOpenParental, onOpenSources = { onTabChange(Tab.Sources) })
                 Tab.Sources -> SourcesScreen(onOpenDevices = onOpenDevices, onSignedOut = onSignedOut, onPeoSignedOut = onPeoSignedOut)
@@ -141,8 +154,20 @@ fun HomeScreen(
                     ),
                 )
                 .padding(vertical = Dimens.SafeV, horizontal = 10.dp)
-                .focusRequester(railFocus)
-                .onFocusChanged { railHasFocus = it.hasFocus }
+                .onPreviewKeyEvent { e ->
+                    // Right leaves the rail: a tab switch still waiting out its debounce must not fire.
+                    if (e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) switchJob?.cancel()
+                    false
+                }
+                .onFocusChanged {
+                    railHasFocus = it.hasFocus
+                    if (it.hasFocus) {
+                        // The rail wins over a focus restore still waiting to run in the content.
+                        memory.of(tab).restoreKey = null
+                    } else {
+                        switchJob?.cancel()
+                    }
+                }
                 .focusRestorer(),
         ) {
             @Composable
@@ -150,11 +175,12 @@ fun HomeScreen(
                 tab = t,
                 selected = t == tab,
                 expanded = railHasFocus,
+                focus = railFocuses.getValue(t),
                 onFocused = {
                     switchJob?.cancel()
                     switchJob = scope.launch {
                         delay(200) // skimming past tabs must not instantiate each one
-                        onTabChange(t)
+                        if (railHasFocus) onTabChange(t)
                     }
                 },
                 onEnterRight = if (t == Tab.Guide) ({ enterGuide() }) else null,
@@ -179,6 +205,7 @@ private fun RailItem(
     tab: Tab,
     selected: Boolean,
     expanded: Boolean,
+    focus: FocusRequester,
     onFocused: () -> Unit,
     onEnterRight: (() -> Boolean)?,
     trace: (String) -> Unit,
@@ -190,6 +217,7 @@ private fun RailItem(
         modifier = Modifier
             .fillMaxWidth()
             .height(52.dp)
+            .focusRequester(focus)
             .onPreviewKeyEvent { e ->
                 onEnterRight != null && e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT && onEnterRight()
             }

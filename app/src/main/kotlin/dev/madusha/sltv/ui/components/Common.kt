@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import dev.madusha.sltv.ui.TabMemory
 
 
 @Composable
@@ -171,4 +172,23 @@ suspend fun FocusRequester.requestFocusWithRetry(attempts: Int = 6) {
         if (runCatching { requestFocus() }.isSuccess) return
         kotlinx.coroutines.delay(40)
     }
+}
+
+/**
+ * Keeps a tab's focus across navigation: records the focused item's [key] and, when the tab is
+ * entered again, puts focus back on the item with the remembered key.
+ * Apply before the focus target in the modifier chain.
+ */
+@Composable
+fun Modifier.focusMemory(key: String, memory: TabMemory): Modifier {
+    val requester = remember { FocusRequester() }
+    LaunchedEffect(key, memory.restoreKey) {
+        if (memory.restoreKey == key) {
+            requester.requestFocusWithRetry()
+            if (memory.restoreKey == key) memory.restoreKey = null
+        }
+    }
+    return this
+        .focusRequester(requester)
+        .onFocusChanged { if (it.isFocused) memory.focusKey = key }
 }

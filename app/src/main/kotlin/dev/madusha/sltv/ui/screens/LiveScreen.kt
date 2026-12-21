@@ -16,8 +16,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -37,6 +39,7 @@ import dev.madusha.sltv.core.data.Category
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.NowInfo
 import dev.madusha.sltv.core.util.stateInUi
+import dev.madusha.sltv.ui.TabMemory
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.ChannelActionsDialog
 import dev.madusha.sltv.ui.components.ChannelCard
@@ -44,6 +47,7 @@ import dev.madusha.sltv.ui.components.ErrorRetry
 import dev.madusha.sltv.ui.components.FilterChip
 import dev.madusha.sltv.ui.components.ScreenHeader
 import dev.madusha.sltv.ui.components.ToastBubble
+import dev.madusha.sltv.ui.components.focusMemory
 import dev.madusha.sltv.core.data.ChannelOrder
 import dev.madusha.sltv.ui.theme.Dimens
 import kotlinx.coroutines.Job
@@ -190,7 +194,7 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
 }
 
 @Composable
-fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit) {
+fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit, memory: TabMemory) {
     val vm = appViewModel { LiveViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
     var options by remember { mutableStateOf<Channel?>(null) }
@@ -212,7 +216,7 @@ fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit)
             all.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("No channels in your lineup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            else -> ChannelGrid(state, nowMs, vm, onChannelSelected, onOptions = { options = it }, unstableIds = unstableIds)
+            else -> ChannelGrid(state, nowMs, vm, onChannelSelected, onOptions = { options = it }, unstableIds = unstableIds, memory = memory)
         }
 
         state.toast?.let {
@@ -246,6 +250,7 @@ private fun ChannelGrid(
     onChannelSelected: (Channel) -> Unit,
     onOptions: (Channel) -> Unit,
     unstableIds: Set<Long>,
+    memory: TabMemory,
 ) {
     val all = state.channels.orEmpty()
     val favIds = state.favoriteIds
@@ -257,8 +262,17 @@ private fun ChannelGrid(
     }
     val plain = state.filter == LiveFilter.All && categoryIds == null
 
+    // The tab's scroll position comes back from the activity-scoped memory and is saved on the way out.
+    val gridState = rememberLazyGridState(memory.index, memory.offset)
+    DisposableEffect(gridState) {
+        onDispose {
+            memory.index = gridState.firstVisibleItemIndex
+            memory.offset = gridState.firstVisibleItemScrollOffset
+        }
+    }
+
     @Composable
-    fun card(ch: Channel, modifier: Modifier = Modifier) = ChannelCard(
+    fun card(ch: Channel, key: String, modifier: Modifier = Modifier) = ChannelCard(
         channel = ch,
         now = state.now[ch.id],
         nowMs = nowMs,
@@ -267,10 +281,11 @@ private fun ChannelGrid(
         unstable = ch.id in unstableIds,
         onClick = { onChannelSelected(ch) },
         onOptions = { onOptions(ch) },
-        modifier = modifier,
+        modifier = modifier.focusMemory(key, memory),
     )
 
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(minSize = 200.dp),
         modifier = Modifier.fillMaxSize().focusRestorer(),
         contentPadding = PaddingValues(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV),
@@ -300,7 +315,7 @@ private fun ChannelGrid(
                 item(key = "resume", span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Continue watching", style = MaterialTheme.typography.titleMedium)
-                        card(resume, Modifier.width(220.dp))
+                        card(resume, "resume-${resume.id}", Modifier.width(220.dp))
                     }
                 }
             }
@@ -313,7 +328,7 @@ private fun ChannelGrid(
                             horizontalArrangement = Arrangement.spacedBy(Dimens.Gap),
                             contentPadding = PaddingValues(vertical = 8.dp),
                         ) {
-                            items(state.favorites, key = { it.id }) { ch -> card(ch, Modifier.width(220.dp)) }
+                            items(state.favorites, key = { it.id }) { ch -> card(ch, "fav-${ch.id}", Modifier.width(220.dp)) }
                         }
                     }
                 }
@@ -331,6 +346,6 @@ private fun ChannelGrid(
             }
         }
 
-        items(shown, key = { it.id }, contentType = { "channel" }) { ch -> card(ch) }
+        items(shown, key = { it.id }, contentType = { "channel" }) { ch -> card(ch, "grid-${ch.id}") }
     }
 }

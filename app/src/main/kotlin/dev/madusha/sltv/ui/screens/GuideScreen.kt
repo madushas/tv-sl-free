@@ -69,9 +69,11 @@ import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.ImageUrls
 import dev.madusha.sltv.ui.LocalContainer
+import dev.madusha.sltv.ui.TabMemory
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.Badge
 import dev.madusha.sltv.ui.components.ToastBubble
+import dev.madusha.sltv.ui.components.focusMemory
 import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.util.clock
@@ -94,6 +96,13 @@ private val CHANNEL_COL = 176.dp
 private val ROW_HEIGHT = 64.dp
 private val RULER_HEIGHT = 28.dp
 private const val HOUR_MS = 3_600_000L
+
+/**
+ * Where the Guide opens horizontally: the remembered offset when returning, otherwise "now"
+ * (a negative lead-in is clamped to the start). Both are clamped into the measured range.
+ */
+internal fun guideOpenX(rememberedX: Int?, nowX: Int, maxX: Int): Int =
+    (rememberedX ?: nowX).coerceIn(0, maxX.coerceAtLeast(0))
 
 data class GuideState(
     val channels: List<Channel> = emptyList(),
@@ -169,7 +178,7 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
 
 @OptIn(FlowPreview::class, ExperimentalFoundationApi::class)
 @Composable
-fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Unit, entryFocus: FocusRequester) {
+fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Unit, entryFocus: FocusRequester, memory: TabMemory) {
     val vm = appViewModel { GuideViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
     val diagnostics = LocalContainer.current.diagnostics
@@ -194,8 +203,10 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
     }
 
     val density = LocalDensity.current
-    val scroll = rememberScrollState()
-    val listState = rememberLazyListState()
+    val scroll = rememberScrollState(memory.scrollX ?: 0)
+    val listState = rememberLazyListState(memory.index, memory.offset)
+    // Where to open: the offset remembered from the last visit, null on the first one (jump to "now").
+    val openX = memory.scrollX
     val totalWidth = DP_PER_MINUTE * ((state.windowEndMs - state.windowStartMs) / 60_000f)
     val pxPerMs = with(density) { DP_PER_MINUTE.toPx() } / 60_000f
     val labelPx = with(density) { CHANNEL_COL.toPx() }
@@ -216,11 +227,23 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
         }
     }
 
-    // Open scrolled to "now" once the content is measured.
+    // Open on the remembered position when returning; the first visit still jumps to "now".
     LaunchedEffect(state.windowStartMs) {
         snapshotFlow { scroll.maxValue }.first { it > 0 }
-        val x = ((System.currentTimeMillis() - state.windowStartMs) * pxPerMs).toInt() - with(density) { 120.dp.roundToPx() }
-        scroll.scrollTo(x.coerceAtLeast(0))
+        val nowX = ((System.currentTimeMillis() - state.windowStartMs) * pxPerMs).toInt() - with(density) { 120.dp.roundToPx() }
+        scroll.scrollTo(guideOpenX(openX, nowX, scroll.maxValue))
+    }
+    // Keep the tab's memory current: Home is disposed when the player or a sub-screen opens, and the
+    // remembered offset must not be the one from the last visit.
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.value }.collect { memory.scrollX = it }
+    }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (index, offset) ->
+                memory.index = index
+                memory.offset = offset
+            }
     }
     // Rows request their own EPG as they become visible.
     LaunchedEffect(state.channels) {
@@ -266,6 +289,7 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
                                     nowMs = nowMs,
                                     scrollX = { scroll.value },
                                     entry = if (channel.id == firstChannelId) entryFocus else null,
+                                    memory = memory,
                                     trace = trace,
                                     onFocused = { vm.select(channel, it) },
                                     onClick = { show ->
@@ -329,6 +353,7 @@ private fun GuideRow(
     nowMs: Long,
     scrollX: () -> Int,
     entry: FocusRequester?,
+    memory: TabMemory,
     trace: (String) -> Unit,
     onFocused: (EpgEntry) -> Unit,
     onClick: (EpgEntry) -> Unit,
@@ -350,6 +375,7 @@ private fun GuideRow(
                     ProgrammeBlock(
                         channel, show, nowMs, widthMs = show.endMs - start,
                         entry = if (entry != null && show.startMs == liveShow?.startMs) entry else null,
+                        memory = memory,
                         trace = trace,
                         onFocused = { onFocused(show) },
                         onClick = { onClick(show) },
@@ -367,6 +393,7 @@ private fun GuideRow(
                 .width(CHANNEL_COL)
                 .fillMaxHeight()
                 .padding(end = 4.dp)
+                .focusMemory("label-${channel.id}", memory)
                 .then(if (entry != null && liveShow == null) Modifier.focusRequester(entry) else Modifier)
                 .onFocusChanged { trace("guide label ${channel.name} ${if (it.isFocused) "+" else "−"}") },
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
@@ -392,6 +419,7 @@ private fun ProgrammeBlock(
     nowMs: Long,
     widthMs: Long,
     entry: FocusRequester?,
+    memory: TabMemory,
     trace: (String) -> Unit,
     onFocused: () -> Unit,
     onClick: () -> Unit,
@@ -408,6 +436,7 @@ private fun ProgrammeBlock(
             .width(DP_PER_MINUTE * (widthMs / 60_000f))
             .fillMaxHeight()
             .padding(horizontal = 1.5.dp, vertical = 2.dp)
+            .focusMemory("block-${channel.id}-${show.startMs}", memory)
             .then(if (entry != null) Modifier.focusRequester(entry) else Modifier)
             .onFocusChanged {
                 trace("guide block ${channel.name} ${clock(show.startMs)} ${if (it.isFocused) "+" else "−"}")
