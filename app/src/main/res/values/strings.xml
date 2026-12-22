@@ -1,3 +1,21 @@
 <resources>
     <string name="app_name">Free TV</string>
+
+    <!-- TV input (Live tab / EPG) -->
+    <string name="tv_input_label">Free TV</string>
+    <string name="tv_input_setup_title">Free TV in your Live tab</string>
+    <string name="tv_input_setup_body">Your channels and what\'s on now appear in the Android TV Live tab and guide. Playback uses the Free TV player.</string>
+    <string name="tv_input_add">Add channels</string>
+    <string name="tv_input_sync">Sync channels</string>
+    <string name="tv_input_remove">Remove from Live tab</string>
+    <string name="tv_input_syncing">Syncing channels…</string>
+    <string name="tv_input_added_state">Channels are in your Live tab.</string>
+    <string name="tv_input_not_added">Not added to the Live tab yet.</string>
+    <string name="tv_input_add_failed">Couldn\'t add channels. Open the Free TV app once, then try again.</string>
+    <string name="tv_input_no_channels">No channels yet. Sign in to the Free TV app first.</string>
+    <string name="tv_input_removed">Removed from the Live tab.</string>
+    <plurals name="tv_input_added">
+        <item quantity="one">%1$d channel added to the Live tab.</item>
+        <item quantity="other">%1$d channels added to the Live tab.</item>
+    </plurals>
 </resources>

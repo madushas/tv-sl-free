@@ -51,5 +51,31 @@
         <receiver
             android:name=".core.reminder.ReminderReceiver"
             android:exported="false" />
+
+        <!-- System TV input: the Live tab / EPG source. Same process on purpose (it needs the
+             app's container for the authenticated provider link). -->
+        <service
+            android:name=".core.tv.input.FreeTvInputService"
+            android:exported="true"
+            android:label="@string/tv_input_label"
+            android:permission="android.permission.BIND_TV_INPUT">
+            <intent-filter>
+                <action android:name="android.media.tv.TvInputService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.media.tv.input"
+                android:resource="@xml/tv_input_service" />
+        </service>
+
+        <!-- Channel setup for the input, launched by the system's Live TV settings. -->
+        <activity
+            android:name=".core.tv.input.TvInputSetupActivity"
+            android:exported="true"
+            android:theme="@style/Theme.FreeTv.App">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.media.tv.input.CATEGORY_TV_INPUT_SETUP" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

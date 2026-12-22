@@ -28,6 +28,8 @@ import dev.madusha.sltv.core.data.ReminderStore
 import dev.madusha.sltv.core.data.StorageManager
 import dev.madusha.sltv.core.db.AppDatabase
 import dev.madusha.sltv.core.reminder.ReminderWatcher
+import dev.madusha.sltv.core.tv.input.TvInputSync
+import dev.madusha.sltv.core.util.ticker
 import dev.madusha.sltv.core.network.ApiClient
 import dev.madusha.sltv.core.network.ApiConfig
 import dev.madusha.sltv.core.network.AuthInterceptor
@@ -51,6 +53,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -181,6 +184,7 @@ class AppContainer(val app: Application, val provider: TvProvider) {
     }
     val watchNext by lazy { WatchNextPublisher(app, appScope) }
     val previewChannels by lazy { PreviewChannelsPublisher(app, appScope) }
+    val tvInputSync by lazy { TvInputSync(app, this) }
 
     /**
      * Keeps the launcher's Free TV preview row in step with the lineup. The Watch Next toggle
@@ -213,4 +217,20 @@ class AppContainer(val app: Application, val provider: TvProvider) {
 
     /** Starts the reminder watcher once per process: due reminders become banners (and notifications when backgrounded). */
     fun startReminders() = reminderWatcher.start()
+
+    /**
+     * Keeps the system TV input's channel/programme rows in step with the lineup once the user has
+     * added the input from its setup activity. Syncs on lineup changes and periodically, because the
+     * guide is time-based and a long-running process would otherwise show a stale EPG.
+     */
+    fun startTvInputSync() {
+        appScope.launch {
+            combine(
+                channels.channels.filterNotNull().distinctUntilChanged(),
+                ticker(TvInputSync.REFRESH_MS),
+            ) { lineup, _ -> lineup }.collect {
+                if (tvInputSync.enabled) tvInputSync.sync()
+            }
+        }
+    }
 }

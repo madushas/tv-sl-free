@@ -30,6 +30,7 @@ class App : Application(), SingletonImageLoader.Factory {
         container = AppContainer(this, ProviderStore.get(this))
         container.startPreviewChannels()
         container.startReminders()
+        container.startTvInputSync()
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())
             StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().detectAll().penaltyLog().build())

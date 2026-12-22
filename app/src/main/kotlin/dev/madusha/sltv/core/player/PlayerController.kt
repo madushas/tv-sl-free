@@ -66,7 +66,14 @@ data class NowPlaying(val title: String, val channel: String? = null, val artUri
 enum class MediaKeyAction { PLAY, PAUSE, PLAY_PAUSE, NEXT, PREVIOUS, REWIND, FAST_FORWARD }
 
 @OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
-class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceTier, passthrough: Boolean) {
+class PlayerController(
+    context: Context,
+    httpClient: OkHttpClient,
+    tier: DeviceTier,
+    passthrough: Boolean,
+    /** MediaSession id: the app and the TV input session can be alive in the same process. */
+    sessionId: String = "free-tv-player",
+) {
     private val appContext = context.applicationContext
     var onReady: (() -> Unit)? = null
     var onError: ((PlaybackException) -> Unit)? = null
@@ -184,7 +191,7 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
         }
     }
     private val mediaSession = MediaSession.Builder(appContext, player)
-        .setId("free-tv-player")
+        .setId(sessionId)
         .setCallback(sessionCallback)
         .build()
 
