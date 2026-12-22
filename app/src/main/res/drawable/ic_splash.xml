@@ -5,7 +5,7 @@
     <!-- Splash mark: the launcher emblem inside a disc, matching the app's night-blue and coral. -->
     <path android:pathData="M144,144 m-144,0 a144,144 0 1 0 288,0 a144,144 0 1 0 -288,0">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startColor="#12203A" android:endColor="#080C14" android:angle="270" />
+            <gradient android:type="linear" android:startColor="#12203A" android:endColor="#080C14" android:startX="144" android:startY="0" android:endX="144" android:endY="288" />
         </aapt:attr>
     </path>
     <path android:fillColor="#FF5A5F"

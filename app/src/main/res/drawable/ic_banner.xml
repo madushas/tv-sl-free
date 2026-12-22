@@ -5,7 +5,7 @@
     <!-- Sarala TV banner: play triangle sending broadcast waves, wordmark set from Noto Sans Bold outlines. -->
     <path android:pathData="M0,0h320v180h-320z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startColor="#12203A" android:endColor="#080C14" android:angle="270" />
+            <gradient android:type="linear" android:startColor="#12203A" android:endColor="#080C14" android:startX="160" android:startY="0" android:endX="160" android:endY="180" />
         </aapt:attr>
     </path>
     <path android:fillColor="#FF5A5F"
