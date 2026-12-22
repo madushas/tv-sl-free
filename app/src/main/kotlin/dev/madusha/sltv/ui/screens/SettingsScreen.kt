@@ -184,7 +184,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
                 SettingsRow(
                     "Watch Next", { vm.setWatchNext(!settings.watchNextEnabled) },
                     value = if (settings.watchNextEnabled) "On" else "Off",
-                    supporting = "Continue watching on the TV home screen · turning it off also clears Free TV's entries",
+                    supporting = "Continue watching and the Free TV row on the TV home screen · turning it off clears Free TV's entries",
                 )
             }
             item {

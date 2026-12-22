@@ -9,6 +9,8 @@ import dev.madusha.sltv.core.data.ChannelRepository
 import dev.madusha.sltv.core.data.ChannelSource
 import dev.madusha.sltv.core.data.EpgSource
 import dev.madusha.sltv.core.data.NowInfo
+import dev.madusha.sltv.core.provider.PreviewChannelMapping
+import dev.madusha.sltv.core.provider.PreviewChannelsPublisher
 import dev.madusha.sltv.core.provider.ProviderStore
 import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.core.provider.WatchNextPublisher
@@ -45,7 +47,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -170,4 +176,34 @@ class AppContainer(val app: Application, val provider: TvProvider) {
         storage.clearHttpOnly()
     }
     val watchNext by lazy { WatchNextPublisher(app, appScope) }
+    val previewChannels by lazy { PreviewChannelsPublisher(app, appScope) }
+
+    /**
+     * Keeps the launcher's Free TV preview row in step with the lineup. The Watch Next toggle
+     * governs every TV-provider write, so opting out clears the row too, and an empty lineup
+     * (signed out, account data wiped) clears it as well.
+     */
+    fun startPreviewChannels() {
+        appScope.launch {
+            combine(
+                channels.channels,
+                settings.settings.map { it.watchNextEnabled }.distinctUntilChanged(),
+            ) { lineup, enabled -> lineup to enabled }
+                .distinctUntilChanged()
+                .collect { (lineup, enabled) ->
+                    when {
+                        !enabled || lineup?.isEmpty() == true -> previewChannels.clear()
+                        lineup == null -> Unit // Room has not answered yet: leave the launcher row alone.
+                        else -> {
+                            val top = lineup.take(PreviewChannelMapping.MAX_PROGRAMS)
+                            val now = System.currentTimeMillis()
+                            val guide = runCatching {
+                                epg.window(top.map { it.id }, now, now + PreviewChannelMapping.LOOKAHEAD_MS)
+                            }.getOrDefault(emptyList())
+                            previewChannels.publish(PreviewChannelMapping.programs(top, guide, now))
+                        }
+                    }
+                }
+        }
+    }
 }
