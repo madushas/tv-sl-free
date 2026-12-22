@@ -6,6 +6,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import dev.madusha.sltv.App
+import dev.madusha.sltv.core.data.ReminderLogic
+import dev.madusha.sltv.core.util.catching
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -45,6 +48,26 @@ class ReminderReceiver : BroadcastReceiver() {
         app.container.appScope.launch {
             try {
                 app.container.reminderWatcher.fireDue()
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
+
+/**
+ * Reboot target: AlarmManager forgets every alarm when the device restarts, so the next reminder is
+ * re-armed from Room. Same shape as [ReminderReceiver] (goAsync + appScope) because Room must not
+ * run on the main thread; a due reminder is also claimed right away by the watcher the process starts.
+ */
+class ReminderBootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val pending = goAsync()
+        val app = context.applicationContext as App
+        app.container.appScope.launch {
+            try {
+                val reminders = catching { app.container.reminders.all.first() }.getOrDefault(emptyList())
+                catching { ReminderAlarms.schedule(context, ReminderLogic.nextFireAt(reminders, System.currentTimeMillis())) }
             } finally {
                 pending.finish()
             }

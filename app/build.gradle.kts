@@ -85,6 +85,12 @@ android {
         isCoreLibraryDesugaringEnabled = true // java.time on API 24/25
     }
 
+    // The UI languages the app ships: drops the other locales AndroidX/Compose/Media3 bundle
+    // (smaller APK, faster install) without losing the app's own translations.
+    androidResources {
+        localeFilters += listOf("en", "si", "ta")
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

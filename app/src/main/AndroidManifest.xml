@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- API 33+: needed for the best-effort reminder notification; the in-app banner works without it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- AlarmManager drops every alarm on reboot: the boot receiver re-arms the next reminder. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
 
@@ -51,6 +53,15 @@
         <receiver
             android:name=".core.reminder.ReminderReceiver"
             android:exported="false" />
+
+        <!-- Reboot clears every alarm: re-arm the next reminder from Room. -->
+        <receiver
+            android:name=".core.reminder.ReminderBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- System TV input: the Live tab / EPG source. Same process on purpose (it needs the
              app's container for the authenticated provider link). -->

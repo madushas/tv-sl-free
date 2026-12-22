@@ -3,14 +3,19 @@ package dev.madusha.sltv.core.reminder
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import dev.madusha.sltv.MainActivity
 import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Reminder
 import dev.madusha.sltv.core.data.ReminderLogic
 import dev.madusha.sltv.core.data.ReminderStore
+import dev.madusha.sltv.core.provider.WatchNextMapping
 import dev.madusha.sltv.core.util.catching
 import java.text.DateFormat
 import java.util.Date
@@ -115,10 +120,19 @@ private object ReminderNotifications {
             )
         }
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(r.startMs))
+        // Tapping opens the player on the reminder's channel: the same deep link Watch Next publishes,
+        // parsed by MainActivity.openPlayIntent.
+        val openPlayer = PendingIntent.getActivity(
+            context,
+            r.channelId.hashCode(),
+            Intent(context, MainActivity::class.java).setData(Uri.parse(WatchNextMapping.deepLink(r.channelId))),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.reminder_notification_title, r.title))
             .setContentText(context.getString(R.string.reminder_notification_text, r.channelName, time))
+            .setContentIntent(openPlayer)
             .setAutoCancel(true)
             .build()
         runCatching { nm.notify("${r.channelId}-${r.startMs}".hashCode(), notification) }
