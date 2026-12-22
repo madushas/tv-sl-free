@@ -33,6 +33,7 @@ import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.data.Channel
+import dev.madusha.sltv.core.data.Reminder
 import dev.madusha.sltv.core.data.StorageUsage
 import dev.madusha.sltv.core.parental.ParentalState
 import dev.madusha.sltv.core.prefs.StreamQuality
@@ -44,6 +45,7 @@ import dev.madusha.sltv.ui.components.ScreenHeader
 import dev.madusha.sltv.ui.components.SettingsRow
 import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.theme.Dimens
+import dev.madusha.sltv.ui.util.dayTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,6 +70,8 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 
     val parental: StateFlow<ParentalState> =
         c.parental.state.stateInUi(viewModelScope, ParentalState())
+
+    val reminders: StateFlow<List<Reminder>> = c.reminders.all.stateInUi(viewModelScope, emptyList())
 
     private val _status = MutableStateFlow<Status?>(null)
     val status: StateFlow<Status?> = _status.asStateFlow()
@@ -98,6 +102,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
         if (!on) c.watchNext.clear()
     }
     fun unhide(channel: Channel) = viewModelScope.launch { c.hidden.unhide(channel.id) }
+    fun cancelReminder(r: Reminder) = viewModelScope.launch { c.reminders.cancel(r.channelId, r.startMs) }
     fun resetChannelOrder() = viewModelScope.launch { c.channelOrder.reset() }
     fun clearStreamHealth() = viewModelScope.launch { c.health.clear() }
 
@@ -148,6 +153,7 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
     val settings by vm.settings.collectAsStateWithLifecycle()
     val hidden by vm.hidden.collectAsStateWithLifecycle()
     val parental by vm.parental.collectAsStateWithLifecycle()
+    val reminders by vm.reminders.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
 
@@ -207,6 +213,26 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
                 )
             }
             item { SettingsRow("Refresh channel lineup", vm::refreshLineup, supporting = "The lineup is cached for 24 hours") }
+
+            item { Header("Reminders") }
+            if (reminders.isEmpty()) {
+                item {
+                    Text(
+                        "No reminders. Hold OK on a programme in the Guide to set one.",
+                        Modifier.padding(start = 16.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                items(reminders, key = { "reminder-${it.channelId}-${it.startMs}" }) { r ->
+                    SettingsRow(
+                        r.title, { vm.cancelReminder(r) },
+                        value = "Cancel",
+                        supporting = "${r.channelName} · ${dayTime(r.startMs)}",
+                    )
+                }
+            }
 
             item { Header("Storage") }
             item {

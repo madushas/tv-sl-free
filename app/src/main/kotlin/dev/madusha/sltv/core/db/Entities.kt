@@ -71,6 +71,19 @@ data class AgeRatingEntity(
     val minAge: Int,
 )
 
+/**
+ * A programme reminder set from the Guide, keyed like the EPG row it points at (channel + start).
+ * Title and channel name are copied in, so the reminder stays readable after the EPG window is pruned.
+ */
+@Entity(tableName = "reminders", primaryKeys = ["channelId", "startMs"])
+data class ReminderEntity(
+    val channelId: Long,
+    val startMs: Long,
+    val endMs: Long,
+    val title: String,
+    val channelName: String,
+)
+
 /** Single-row client-side parental settings (id is always 1). The PIN is never stored, only its PBKDF2 hash. */
 @Entity(tableName = "parental_settings")
 data class ParentalEntity(

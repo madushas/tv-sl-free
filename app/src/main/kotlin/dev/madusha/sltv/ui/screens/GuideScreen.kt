@@ -1,5 +1,10 @@
 package dev.madusha.sltv.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -25,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -53,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -70,6 +77,7 @@ import dev.madusha.sltv.core.data.CatchUp
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.ImageUrls
+import dev.madusha.sltv.core.data.Reminder
 import dev.madusha.sltv.core.util.catching
 import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.TabMemory
@@ -116,6 +124,10 @@ data class GuideState(
     val windowStartMs: Long = 0,
     val windowEndMs: Long = 0,
     val selected: Selected? = null,
+    /** Programmes with a reminder set — the bell on their block. */
+    val reminders: List<Reminder> = emptyList(),
+    /** Transient message for the toast host (long-press result, refused action). */
+    val notice: String? = null,
     /** Why guide data is missing (HTTP code / unrecognised response), or null. */
     val epgError: String? = null,
     /** The grid never resolved (lineup or fetch timed out/failed): offer Retry instead of "Loading" forever. */
@@ -162,6 +174,7 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
 
     init {
         viewModelScope.launch { c.epg.lastError.collect { e -> _state.update { it.copy(epgError = e) } } }
+        viewModelScope.launch { c.reminders.all.collect { list -> _state.update { it.copy(reminders = list) } } }
         load()
     }
 
@@ -209,6 +222,28 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
     /** Retry button: bypass freshness checks and the 15-minute failure back-off. */
     fun retry() = onVisible(lastVisible, force = true)
 
+    /**
+     * Long-press OK on a Guide block: adds or removes that programme's reminder. Only upcoming
+     * programmes can get one (a reminder for what is already airing would fire instantly);
+     * an existing one can always be removed.
+     */
+    fun toggleReminder(channel: Channel, entry: EpgEntry, nowMs: Long) {
+        viewModelScope.launch {
+            val has = _state.value.reminders.any { it.channelId == channel.id && it.startMs == entry.startMs }
+            if (!has && entry.startMs <= nowMs) {
+                notify("Only upcoming programmes can get a reminder")
+                return@launch
+            }
+            val added = c.reminders.toggle(channel, entry)
+            notify(if (added) "Reminder set · ${entry.title} at ${clock(entry.startMs)}" else "Reminder removed · ${entry.title}")
+        }
+    }
+
+    fun notify(text: String) = _state.update { it.copy(notice = text) }
+
+    /** The notice has had its 3 s (see ToastHost). */
+    fun dismissNotice() = _state.update { it.copy(notice = null) }
+
     /** Debounced: skimming across blocks must not fire a request per block. */
     fun select(channel: Channel, entry: EpgEntry) {
         selectJob?.cancel()
@@ -244,7 +279,16 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
             value = System.currentTimeMillis()
         }
     }
-    var toast by remember { mutableStateOf<String?>(null) }
+    // The notification is a best-effort extra: ask for POST_NOTIFICATIONS once per visit, when a reminder is first set.
+    val context = LocalContext.current
+    var askedNotifications by remember { mutableStateOf(false) }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun askForNotifications() {
+        if (askedNotifications || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        askedNotifications = true
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 
     val loadError = state.loadError
     if (state.windowEndMs == 0L) {
@@ -348,9 +392,15 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
                                         when (val action = guideAction(channel, show, nowMs)) {
                                             GuideAction.PlayLive -> onWatchLive(channel)
                                             is GuideAction.PlayFrom -> onCatchup(channel, action.startMs)
-                                            is GuideAction.Refused -> toast = action.message
+                                            is GuideAction.Refused -> vm.notify(action.message)
                                         }
                                     },
+                                    onLongClick = { show ->
+                                        val has = state.reminders.any { it.channelId == channel.id && it.startMs == show.startMs }
+                                        vm.toggleReminder(channel, show, nowMs)
+                                        if (!has && show.startMs > nowMs) askForNotifications()
+                                    },
+                                    reminders = state.reminders,
                                 )
                             }
                         }
@@ -369,8 +419,8 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
             }
         }
         ToastHost(
-            message = toast,
-            onTimeout = { toast = null },
+            message = state.notice,
+            onTimeout = vm::dismissNotice,
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp),
         )
     }
@@ -408,6 +458,8 @@ private fun GuideRow(
     trace: (String) -> Unit,
     onFocused: (EpgEntry) -> Unit,
     onClick: (EpgEntry) -> Unit,
+    onLongClick: (EpgEntry) -> Unit,
+    reminders: List<Reminder>,
 ) {
     val scheme = MaterialTheme.colorScheme
     val liveShow = shows.firstOrNull { it.isLive(nowMs) }
@@ -428,8 +480,10 @@ private fun GuideRow(
                         entry = if (entry != null && show.startMs == liveShow?.startMs) entry else null,
                         memory = memory,
                         trace = trace,
+                        hasReminder = reminders.any { it.channelId == channel.id && it.startMs == show.startMs },
                         onFocused = { onFocused(show) },
                         onClick = { onClick(show) },
+                        onLongClick = { onLongClick(show) },
                     )
                 }
                 cursor = show.endMs
@@ -473,8 +527,10 @@ private fun ProgrammeBlock(
     entry: FocusRequester?,
     memory: TabMemory,
     trace: (String) -> Unit,
+    hasReminder: Boolean,
     onFocused: () -> Unit,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val live = show.isLive(nowMs)
@@ -484,6 +540,7 @@ private fun ProgrammeBlock(
     val textAlpha = if (past && !replayable) 0.45f else 1f
     Surface(
         onClick = onClick,
+        onLongClick = onLongClick,
         modifier = Modifier
             .width(DP_PER_MINUTE * (widthMs / 60_000f))
             .fillMaxHeight()
@@ -516,6 +573,7 @@ private fun ProgrammeBlock(
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (replayable) Icon(Icons.Filled.Refresh, "Catch-up", Modifier.padding(start = 4.dp).size(14.dp), tint = scheme.secondary)
+                if (hasReminder) Icon(Icons.Filled.Notifications, "Reminder set", Modifier.padding(start = 4.dp).size(14.dp), tint = scheme.primary)
             }
             Text(
                 clock(show.startMs),

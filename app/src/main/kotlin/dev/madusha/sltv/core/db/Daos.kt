@@ -128,6 +128,21 @@ interface ChannelHealthDao {
 }
 
 @Dao
+interface ReminderDao {
+    @Query("SELECT * FROM reminders ORDER BY startMs")
+    fun observeAll(): Flow<List<ReminderEntity>>
+
+    @Query("SELECT * FROM reminders WHERE channelId = :channelId AND startMs = :startMs LIMIT 1")
+    suspend fun get(channelId: Long, startMs: Long): ReminderEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: ReminderEntity)
+
+    @Query("DELETE FROM reminders WHERE channelId = :channelId AND startMs = :startMs")
+    suspend fun remove(channelId: Long, startMs: Long)
+}
+
+@Dao
 interface AgeRatingDao {
     @Query("SELECT * FROM age_ratings ORDER BY minAge, id")
     fun observeAll(): Flow<List<AgeRatingEntity>>

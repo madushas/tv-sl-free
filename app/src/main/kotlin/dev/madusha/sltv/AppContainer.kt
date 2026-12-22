@@ -24,8 +24,10 @@ import dev.madusha.sltv.core.data.FavoritesRepository
 import dev.madusha.sltv.core.data.ChannelOrderRepository
 import dev.madusha.sltv.core.data.StreamHealthRepository
 import dev.madusha.sltv.core.data.HiddenRepository
+import dev.madusha.sltv.core.data.ReminderStore
 import dev.madusha.sltv.core.data.StorageManager
 import dev.madusha.sltv.core.db.AppDatabase
+import dev.madusha.sltv.core.reminder.ReminderWatcher
 import dev.madusha.sltv.core.network.ApiClient
 import dev.madusha.sltv.core.network.ApiConfig
 import dev.madusha.sltv.core.network.AuthInterceptor
@@ -165,6 +167,8 @@ class AppContainer(val app: Application, val provider: TvProvider) {
     val hidden by lazy { HiddenRepository(database.hiddenDao()) }
     val channelOrder by lazy { ChannelOrderRepository(database) }
     val health by lazy { StreamHealthRepository(database.channelHealthDao()) }
+    val reminders by lazy { ReminderStore(database.reminderDao()) }
+    val reminderWatcher by lazy { ReminderWatcher(app, reminders, appScope) }
     val account by lazy { AccountRepository(api, tokenStore) }
     val parental by lazy { ParentalRepository(database, api, settings) }
     val storage by lazy { StorageManager(app, httpCache, database, settings) }
@@ -206,4 +210,7 @@ class AppContainer(val app: Application, val provider: TvProvider) {
                 }
         }
     }
+
+    /** Starts the reminder watcher once per process: due reminders become banners (and notifications when backgrounded). */
+    fun startReminders() = reminderWatcher.start()
 }

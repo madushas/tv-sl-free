@@ -15,14 +15,18 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
@@ -32,6 +36,7 @@ import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.core.provider.WatchNextMapping
 import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.components.OfflineBanner
+import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.nav.AppViewModel
 import dev.madusha.sltv.ui.nav.Screen
 import dev.madusha.sltv.ui.screens.DevicesScreen
@@ -42,6 +47,7 @@ import dev.madusha.sltv.ui.screens.LoginScreen
 import dev.madusha.sltv.ui.screens.ParentalScreen
 import dev.madusha.sltv.ui.screens.PeoLoginScreen
 import dev.madusha.sltv.ui.screens.PlayerScreen
+import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.theme.FreeTvTheme
 import kotlin.math.roundToInt
 
@@ -67,6 +73,17 @@ class MainActivity : ComponentActivity() {
                 FreeTvTheme { AppRoot(appVm, inPip = inPip, onPlayerAspect = ::onPlayerAspect) }
             }
         }
+    }
+
+    // Reminders: with the UI showing the in-app banner, the watcher skips the system notification.
+    override fun onStart() {
+        super.onStart()
+        container.reminderWatcher.uiVisible = true
+    }
+
+    override fun onStop() {
+        container.reminderWatcher.uiVisible = false
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -124,6 +141,10 @@ private fun AppRoot(vm: AppViewModel, inPip: Boolean, onPlayerAspect: (Float) ->
     val screen = stack.lastOrNull() ?: return
     val online by LocalContainerOnline()
 
+    // Programme reminders: one app-wide banner, whatever screen is open (see ReminderWatcher).
+    var reminderNotice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(app) { app.container.reminderWatcher.notices.collect { reminderNotice = it } }
+
     BackHandler(enabled = stack.size > 1) { vm.pop() }
 
     Surface(Modifier.fillMaxSize()) {
@@ -165,6 +186,11 @@ private fun AppRoot(vm: AppViewModel, inPip: Boolean, onPlayerAspect: (Float) ->
                 Screen.Parental -> ParentalScreen(onSignedOut = { vm.reset(if (app.container.provider.hasAccount) Screen.Login else Screen.Home()) })
             }
             if (!online && screen !is Screen.Player) OfflineBanner(Modifier.align(Alignment.TopCenter))
+            ToastHost(
+                message = reminderNotice,
+                onTimeout = { reminderNotice = null },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Dimens.SafeV + 8.dp),
+            )
         }
     }
 }
