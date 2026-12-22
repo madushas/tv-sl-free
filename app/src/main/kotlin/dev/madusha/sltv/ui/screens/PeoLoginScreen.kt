@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -39,6 +40,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.provider.peo.PeoNumberState
 import dev.madusha.sltv.core.provider.peo.PeoOutcome
 import dev.madusha.sltv.ui.appViewModel
@@ -86,7 +88,7 @@ class PeoLoginViewModel(private val c: AppContainer) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _ui.update { it.copy(error = "Something went wrong (${e.javaClass.simpleName}). Try again.") }
+                _ui.update { it.copy(error = c.app.getString(R.string.peo_generic_error, e.javaClass.simpleName)) }
             } finally {
                 _ui.update { it.copy(busy = false) }
             }
@@ -99,7 +101,7 @@ class PeoLoginViewModel(private val c: AppContainer) : ViewModel() {
     fun checkNumber(raw: String) {
         val p = api.normalizePhone(raw)
         if (p == null) {
-            _ui.update { it.copy(error = "Enter a Sri Lankan mobile number, like 077 123 4567.") }
+            _ui.update { it.copy(error = c.app.getString(R.string.peo_number_invalid)) }
             return
         }
         launchOp {
@@ -111,7 +113,7 @@ class PeoLoginViewModel(private val c: AppContainer) : ViewModel() {
                     PeoNumberState.EXISTS -> go(PeoStep.Password)
                     PeoNumberState.NEW -> when (val s = api.sendSignupCode(p)) {
                         is PeoOutcome.Fail -> fail(s)
-                        is PeoOutcome.Ok -> { codeSentAt = now(); go(PeoStep.SignupCode, "We texted a code to ${pretty(p)}.") }
+                        is PeoOutcome.Ok -> { codeSentAt = now(); go(PeoStep.SignupCode, c.app.getString(R.string.peo_code_sent, pretty(p))) }
                     }
                 }
             }
@@ -121,7 +123,7 @@ class PeoLoginViewModel(private val c: AppContainer) : ViewModel() {
     fun login(password: String) {
         blockedMessage()?.let { m -> _ui.update { it.copy(error = m) }; return }
         if (password.isEmpty()) {
-            _ui.update { it.copy(error = "Enter your password.") }
+            _ui.update { it.copy(error = c.app.getString(R.string.peo_enter_password)) }
             return
         }
         launchOp {
@@ -148,7 +150,7 @@ class PeoLoginViewModel(private val c: AppContainer) : ViewModel() {
     fun resendCode() {
         val forgot = _ui.value.step == PeoStep.ForgotCode
         if (now() - codeSentAt < 30_000L) {
-            _ui.update { it.copy(error = "A code was just sent. Give it a moment, then try again.") }
+            _ui.update { it.copy(error = c.app.getString(R.string.common_code_just_sent)) }
             return
         }
         sendCode(forgot, then = _ui.value.step)
@@ -159,13 +161,13 @@ class PeoLoginViewModel(private val c: AppContainer) : ViewModel() {
             val r = if (forgot) api.sendResetCode(phone) else api.sendSignupCode(phone)
             when (r) {
                 is PeoOutcome.Fail -> fail(r)
-                is PeoOutcome.Ok -> { codeSentAt = now(); go(then, "We texted a code to ${pretty(phone)}.") }
+                is PeoOutcome.Ok -> { codeSentAt = now(); go(then, c.app.getString(R.string.peo_code_sent, pretty(phone))) }
             }
         }
     }
 
     fun verifyReset(code: String) {
-        if (code.length < 4) return _ui.update { it.copy(error = "Enter the code from the text message.") }
+        if (code.length < 4) return _ui.update { it.copy(error = c.app.getString(R.string.common_enter_code)) }
         launchOp {
             when (val r = api.verifyResetCode(phone, code.trim())) {
                 is PeoOutcome.Fail -> fail(r)
@@ -179,13 +181,13 @@ class PeoLoginViewModel(private val c: AppContainer) : ViewModel() {
         launchOp {
             when (val r = api.resetPassword(phone, pw)) {
                 is PeoOutcome.Fail -> fail(r)
-                is PeoOutcome.Ok -> go(PeoStep.Password, "Password updated. Sign in with the new one.")
+                is PeoOutcome.Ok -> go(PeoStep.Password, c.app.getString(R.string.peo_password_updated))
             }
         }
     }
 
     fun verifySignup(code: String) {
-        if (code.length < 4) return _ui.update { it.copy(error = "Enter the code from the text message.") }
+        if (code.length < 4) return _ui.update { it.copy(error = c.app.getString(R.string.common_enter_code)) }
         launchOp {
             when (val r = api.verifySignupCode(phone, code.trim())) {
                 is PeoOutcome.Fail -> fail(r)
@@ -195,7 +197,7 @@ class PeoLoginViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun signup(name: String, pw: String, again: String) {
-        if (name.isBlank()) return _ui.update { it.copy(error = "Enter your name.") }
+        if (name.isBlank()) return _ui.update { it.copy(error = c.app.getString(R.string.peo_enter_name)) }
         passwordProblem(pw, again)?.let { m -> return _ui.update { it.copy(error = m) } }
         launchOp {
             when (val r = api.signup(phone, pw, name.trim())) {
@@ -206,7 +208,7 @@ class PeoLoginViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun createProfile(name: String) {
-        if (name.isBlank()) return _ui.update { it.copy(error = "Give the profile a name.") }
+        if (name.isBlank()) return _ui.update { it.copy(error = c.app.getString(R.string.peo_profile_name_required)) }
         launchOp {
             when (val r = api.createProfile(name.trim())) {
                 is PeoOutcome.Fail -> fail(r)
@@ -225,14 +227,14 @@ class PeoLoginViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     private fun passwordProblem(pw: String, again: String): String? = when {
-        pw.length < 6 -> "Use at least 6 characters."
-        pw != again -> "The two passwords don't match."
+        pw.length < 6 -> c.app.getString(R.string.peo_password_short)
+        pw != again -> c.app.getString(R.string.peo_passwords_differ)
         else -> null
     }
 
     private fun blockedMessage(): String? {
         val left = blockedUntil - now()
-        return if (left > 0) "Please wait ${left / 1000 + 1} s before trying again." else null
+        return if (left > 0) c.app.getString(R.string.common_please_wait, left / 1000 + 1) else null
     }
 
     private fun now() = System.currentTimeMillis()
@@ -276,10 +278,10 @@ fun PeoLoginScreen(onSignedIn: () -> Unit, onUseFree: () -> Unit, onUseDialog: (
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("PEO TV", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Your account, on the big screen.", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.brand_peo_tv), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.peo_tagline), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Sign in with your PEO TV number, or create an account in a minute. Prefer not to? The Free engine needs no account.",
+                stringResource(R.string.peo_intro),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -287,13 +289,13 @@ fun PeoLoginScreen(onSignedIn: () -> Unit, onUseFree: () -> Unit, onUseDialog: (
 
         Column(Modifier.width(520.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
             val (title, subtitle) = when (ui.step) {
-                PeoStep.Phone -> "Sign in or sign up" to "Enter your mobile number. We'll check whether it already has a PEO TV account."
-                PeoStep.Password -> "Welcome back" to "Signing in as ${ui.shownPhone}."
-                PeoStep.ForgotCode -> "Reset your password" to "Enter the code we texted to ${ui.shownPhone}."
-                PeoStep.ForgotNew -> "Choose a new password" to "Use at least 6 characters."
-                PeoStep.SignupCode -> "Create your account" to "There's no PEO TV account for ${ui.shownPhone} yet. Enter the code we texted to create one."
-                PeoStep.SignupDetails -> "Almost there" to "Your name, and a password for this account."
-                PeoStep.Profile -> "Create your profile" to "Profiles keep viewing settings apart. You can manage them later in the PEO TV app."
+                PeoStep.Phone -> stringResource(R.string.peo_title_phone) to stringResource(R.string.peo_subtitle_phone)
+                PeoStep.Password -> stringResource(R.string.peo_title_password) to stringResource(R.string.peo_subtitle_password, ui.shownPhone)
+                PeoStep.ForgotCode -> stringResource(R.string.peo_title_forgot_code) to stringResource(R.string.peo_subtitle_forgot_code, ui.shownPhone)
+                PeoStep.ForgotNew -> stringResource(R.string.peo_title_forgot_new) to stringResource(R.string.peo_password_short)
+                PeoStep.SignupCode -> stringResource(R.string.peo_title_signup_code) to stringResource(R.string.peo_subtitle_signup_code, ui.shownPhone)
+                PeoStep.SignupDetails -> stringResource(R.string.peo_title_signup_details) to stringResource(R.string.peo_subtitle_signup_details)
+                PeoStep.Profile -> stringResource(R.string.peo_title_profile) to stringResource(R.string.peo_subtitle_profile)
             }
             Text(title, style = MaterialTheme.typography.headlineMedium)
             Text(
@@ -306,89 +308,89 @@ fun PeoLoginScreen(onSignedIn: () -> Unit, onUseFree: () -> Unit, onUseDialog: (
             when (ui.step) {
                 PeoStep.Phone -> {
                     TvTextField(
-                        value = phone, onValueChange = { phone = it }, label = "Mobile number",
+                        value = phone, onValueChange = { phone = it }, label = stringResource(R.string.peo_label_mobile),
                         modifier = Modifier.focusRequester(first),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.checkNumber(phone) }),
                     )
-                    Primary("Continue", ui.busy) { vm.checkNumber(phone) }
-                    Secondary("Use the Free engine instead", onUseFree)
-                    Secondary("Use Dialog Play instead", onUseDialog)
+                    Primary(stringResource(R.string.common_continue), ui.busy) { vm.checkNumber(phone) }
+                    Secondary(stringResource(R.string.common_use_free_engine), onUseFree)
+                    Secondary(stringResource(R.string.peo_use_dialog), onUseDialog)
                 }
                 PeoStep.Password -> {
                     TvTextField(
-                        value = pass, onValueChange = { pass = it }, label = "Password",
+                        value = pass, onValueChange = { pass = it }, label = stringResource(R.string.common_password),
                         modifier = Modifier.focusRequester(first),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.login(pass) }),
                     )
-                    Primary(if (ui.busy) "Signing in…" else "Sign in", ui.busy) { vm.login(pass) }
-                    Secondary("Forgot password?", vm::startForgot)
-                    Secondary("Use a different number", vm::back)
+                    Primary(if (ui.busy) stringResource(R.string.common_signing_in) else stringResource(R.string.common_sign_in), ui.busy) { vm.login(pass) }
+                    Secondary(stringResource(R.string.peo_forgot_password), vm::startForgot)
+                    Secondary(stringResource(R.string.common_use_different_number), vm::back)
                 }
                 PeoStep.ForgotCode, PeoStep.SignupCode -> {
                     TvTextField(
-                        value = code, onValueChange = { code = it.filter(Char::isDigit).take(8) }, label = "Code from the text message",
+                        value = code, onValueChange = { code = it.filter(Char::isDigit).take(8) }, label = stringResource(R.string.common_code_from_sms),
                         modifier = Modifier.focusRequester(first),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { if (ui.step == PeoStep.ForgotCode) vm.verifyReset(code) else vm.verifySignup(code) }),
                     )
-                    Primary("Verify", ui.busy) { if (ui.step == PeoStep.ForgotCode) vm.verifyReset(code) else vm.verifySignup(code) }
-                    Secondary("Send a new code", vm::resendCode)
-                    Secondary("Back", vm::back)
+                    Primary(stringResource(R.string.common_verify), ui.busy) { if (ui.step == PeoStep.ForgotCode) vm.verifyReset(code) else vm.verifySignup(code) }
+                    Secondary(stringResource(R.string.common_send_new_code), vm::resendCode)
+                    Secondary(stringResource(R.string.common_back), vm::back)
                 }
                 PeoStep.ForgotNew -> {
                     TvTextField(
-                        value = pass, onValueChange = { pass = it }, label = "New password",
+                        value = pass, onValueChange = { pass = it }, label = stringResource(R.string.peo_label_new_password),
                         modifier = Modifier.focusRequester(first),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     )
                     TvTextField(
-                        value = pass2, onValueChange = { pass2 = it }, label = "Repeat the new password",
+                        value = pass2, onValueChange = { pass2 = it }, label = stringResource(R.string.peo_label_repeat_new_password),
                         modifier = Modifier.padding(top = 16.dp),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.resetPassword(pass, pass2) }),
                     )
-                    Primary("Set password", ui.busy) { vm.resetPassword(pass, pass2) }
-                    Secondary("Back", vm::back)
+                    Primary(stringResource(R.string.peo_set_password), ui.busy) { vm.resetPassword(pass, pass2) }
+                    Secondary(stringResource(R.string.common_back), vm::back)
                 }
                 PeoStep.SignupDetails -> {
                     TvTextField(
-                        value = name, onValueChange = { name = it }, label = "Your name",
+                        value = name, onValueChange = { name = it }, label = stringResource(R.string.peo_label_your_name),
                         modifier = Modifier.focusRequester(first),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     )
                     TvTextField(
-                        value = pass, onValueChange = { pass = it }, label = "Password",
+                        value = pass, onValueChange = { pass = it }, label = stringResource(R.string.common_password),
                         modifier = Modifier.padding(top = 16.dp),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     )
                     TvTextField(
-                        value = pass2, onValueChange = { pass2 = it }, label = "Repeat the password",
+                        value = pass2, onValueChange = { pass2 = it }, label = stringResource(R.string.peo_label_repeat_password),
                         modifier = Modifier.padding(top = 16.dp),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.signup(name, pass, pass2) }),
                     )
-                    Primary(if (ui.busy) "Creating…" else "Create account", ui.busy) { vm.signup(name, pass, pass2) }
-                    Secondary("Back", vm::back)
+                    Primary(if (ui.busy) stringResource(R.string.peo_creating) else stringResource(R.string.peo_create_account), ui.busy) { vm.signup(name, pass, pass2) }
+                    Secondary(stringResource(R.string.common_back), vm::back)
                 }
                 PeoStep.Profile -> {
                     TvTextField(
-                        value = name, onValueChange = { name = it }, label = "Profile name",
+                        value = name, onValueChange = { name = it }, label = stringResource(R.string.peo_label_profile_name),
                         modifier = Modifier.focusRequester(first),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.createProfile(name) }),
                     )
-                    Primary(if (ui.busy) "Creating…" else "Create profile", ui.busy) { vm.createProfile(name) }
-                    if (ui.error != null) Secondary("Continue without a profile", vm::skipProfile)
+                    Primary(if (ui.busy) stringResource(R.string.peo_creating) else stringResource(R.string.peo_create_profile), ui.busy) { vm.createProfile(name) }
+                    if (ui.error != null) Secondary(stringResource(R.string.peo_continue_without_profile), vm::skipProfile)
                 }
             }
 

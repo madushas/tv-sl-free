@@ -1,6 +1,7 @@
 package dev.madusha.sltv.ui.screens
 
 import androidx.activity.compose.BackHandler
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,7 @@ import dev.madusha.sltv.core.auth.AuthRepository
 import dev.madusha.sltv.core.auth.AuthResult
 import dev.madusha.sltv.core.auth.OtpSendResult
 import dev.madusha.sltv.core.auth.TokenStore
+import dev.madusha.sltv.R
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.TvTextField
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,6 +71,7 @@ data class DialogLoginUi(
 class LoginViewModel(
     private val auth: AuthRepository,
     private val tokens: TokenStore,
+    private val res: Resources,
 ) : ViewModel() {
     private val _ui = MutableStateFlow(DialogLoginUi())
     val ui: StateFlow<DialogLoginUi> = _ui.asStateFlow()
@@ -82,7 +86,7 @@ class LoginViewModel(
     fun sendCode(raw: String) {
         val n = auth.normalizeNumber(raw)
         if (n == null) {
-            _ui.update { it.copy(error = "Enter the Dialog number on your account, like 077 123 4567 or 091 429 9106.") }
+            _ui.update { it.copy(error = res.getString(R.string.login_number_invalid)) }
             return
         }
         send(n, first = true)
@@ -90,7 +94,7 @@ class LoginViewModel(
 
     fun resend() {
         if (now() - codeSentAt < 30_000L) {
-            _ui.update { it.copy(error = "A code was just sent. Give it a moment, then try again.") }
+            _ui.update { it.copy(error = res.getString(R.string.common_code_just_sent)) }
             return
         }
         send(number, first = false)
@@ -108,7 +112,7 @@ class LoginViewModel(
                     _ui.update {
                         it.copy(
                             busy = false, step = DialogStep.Code, shownNumber = pretty(n), maskedTarget = r.maskedNumber,
-                            info = if (first) null else "A new code is on its way.",
+                            info = if (first) null else res.getString(R.string.login_new_code),
                         )
                     }
                 }
@@ -119,11 +123,11 @@ class LoginViewModel(
     fun verify(code: String, onSuccess: () -> Unit) {
         val wait = blockedUntil - now()
         if (wait > 0) {
-            _ui.update { it.copy(error = "Please wait ${wait / 1000 + 1} s before trying again.") }
+            _ui.update { it.copy(error = res.getString(R.string.common_please_wait, wait / 1000 + 1)) }
             return
         }
         if (code.length < 4) {
-            _ui.update { it.copy(error = "Enter the code from the text message.") }
+            _ui.update { it.copy(error = res.getString(R.string.common_enter_code)) }
             return
         }
         if (_ui.value.busy) return
@@ -176,7 +180,7 @@ class LoginViewModel(
 
 @Composable
 fun LoginScreen(onLoggedIn: () -> Unit, onUsePublicEngine: () -> Unit = {}, onUsePeoAccount: () -> Unit = {}) {
-    val vm = appViewModel { LoginViewModel(it.authRepository, it.tokenStore) }
+    val vm = appViewModel { LoginViewModel(it.authRepository, it.tokenStore, it.app.resources) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val first = remember { FocusRequester() }
@@ -206,10 +210,10 @@ fun LoginScreen(onLoggedIn: () -> Unit, onUsePublicEngine: () -> Unit = {}, onUs
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Dialog Play", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Your channels, on the big screen.", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.brand_dialog_play), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.login_tagline), style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Sign in with the Dialog number on your account. Only what your account is entitled to is shown, and video plays on a Dialog connection.",
+                stringResource(R.string.login_intro),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -217,9 +221,12 @@ fun LoginScreen(onLoggedIn: () -> Unit, onUsePublicEngine: () -> Unit = {}, onUs
 
         Column(Modifier.width(520.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
             val (title, subtitle) = when (ui.step) {
-                DialogStep.Number -> "Sign in to Dialog Play" to "Enter the Dialog mobile or broadband number on your account. We'll text a code to the number registered on it."
-                DialogStep.Code -> "Enter the code" to "We texted a code for ${ui.shownNumber}" + (ui.maskedTarget?.let { " to $it" } ?: "") + "."
-                DialogStep.Device -> "Sign in with a device ID" to "For a TV already paired with your Dialog account: enter its 16-character device ID (Dialog Play TV → Settings → About)."
+                DialogStep.Number -> stringResource(R.string.login_title_number) to stringResource(R.string.login_subtitle_number)
+                DialogStep.Code -> stringResource(R.string.login_title_code) to (
+                    ui.maskedTarget?.let { stringResource(R.string.login_subtitle_code_to, ui.shownNumber, it) }
+                        ?: stringResource(R.string.login_subtitle_code, ui.shownNumber)
+                    )
+                DialogStep.Device -> stringResource(R.string.login_title_device) to stringResource(R.string.login_subtitle_device)
             }
             Text(title, style = MaterialTheme.typography.headlineMedium)
             Text(
@@ -232,36 +239,36 @@ fun LoginScreen(onLoggedIn: () -> Unit, onUsePublicEngine: () -> Unit = {}, onUs
             when (ui.step) {
                 DialogStep.Number -> {
                     TvTextField(
-                        value = number, onValueChange = { number = it }, label = "Dialog number",
+                        value = number, onValueChange = { number = it }, label = stringResource(R.string.login_label_number),
                         modifier = Modifier.focusRequester(first),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.sendCode(number) }),
                     )
-                    Primary(if (ui.busy) "Sending…" else "Send code", ui.busy) { vm.sendCode(number) }
-                    Secondary("Sign in with a device ID instead", vm::showDevice)
-                    Secondary("Use the Free engine instead", onUsePublicEngine)
-                    Secondary("Use PEO TV instead", onUsePeoAccount)
+                    Primary(if (ui.busy) stringResource(R.string.login_sending) else stringResource(R.string.login_send_code), ui.busy) { vm.sendCode(number) }
+                    Secondary(stringResource(R.string.login_sign_in_device), vm::showDevice)
+                    Secondary(stringResource(R.string.common_use_free_engine), onUsePublicEngine)
+                    Secondary(stringResource(R.string.login_use_peo), onUsePeoAccount)
                 }
                 DialogStep.Code -> {
                     TvTextField(
-                        value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) }, label = "Code from the text message",
+                        value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) }, label = stringResource(R.string.common_code_from_sms),
                         modifier = Modifier.focusRequester(first),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.verify(code, onLoggedIn) }),
                     )
-                    Primary(if (ui.busy) "Signing in…" else "Sign in", ui.busy) { vm.verify(code, onLoggedIn) }
-                    Secondary("Send a new code", vm::resend)
-                    Secondary("Use a different number", vm::back)
+                    Primary(if (ui.busy) stringResource(R.string.common_signing_in) else stringResource(R.string.common_sign_in), ui.busy) { vm.verify(code, onLoggedIn) }
+                    Secondary(stringResource(R.string.common_send_new_code), vm::resend)
+                    Secondary(stringResource(R.string.common_use_different_number), vm::back)
                 }
                 DialogStep.Device -> {
                     TvTextField(
-                        value = deviceId, onValueChange = { deviceId = it.lowercase().take(16) }, label = "Device ID (16 hex characters)",
+                        value = deviceId, onValueChange = { deviceId = it.lowercase().take(16) }, label = stringResource(R.string.login_label_device_id),
                         modifier = Modifier.focusRequester(first),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.submitDevice(deviceId, onLoggedIn) }),
                     )
-                    Primary(if (ui.busy) "Signing in…" else "Sign in", ui.busy) { vm.submitDevice(deviceId, onLoggedIn) }
-                    Secondary("Back", vm::back)
+                    Primary(if (ui.busy) stringResource(R.string.common_signing_in) else stringResource(R.string.common_sign_in), ui.busy) { vm.submitDevice(deviceId, onLoggedIn) }
+                    Secondary(stringResource(R.string.common_back), vm::back)
                 }
             }
 

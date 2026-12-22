@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.StreamUnavailableException
@@ -181,7 +182,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             val list = c.channels.channels.filterNotNull().first()
             val channel = list.firstOrNull { it.id == channelId } ?: list.firstOrNull()
             if (channel == null) {
-                _state.update { it.copy(loading = false, error = "No channels available. Refresh the lineup in Settings.") }
+                _state.update { it.copy(loading = false, error = c.app.getString(R.string.player_no_channels)) }
                 return@launch
             }
             ensurePlayer()
@@ -247,12 +248,8 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 _state.update {
                     it.copy(
                         loading = false,
-                        error = if (c.provider.networkFenced) {
-                            "Stream stalled — the video CDN is unreachable from this network. " +
-                                "Playback needs a Dialog internet connection (SIM broadband or hotspot)."
-                        } else {
-                            "Stream stalled — check this TV's internet connection and try again."
-                        },
+                        error = if (c.provider.networkFenced) c.app.getString(R.string.player_stalled_fenced)
+                        else c.app.getString(R.string.player_stalled),
                     )
                 }
             }
@@ -329,10 +326,10 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch { c.hidden.hide(ch.id) }
         if (next != null) {
             tune(next)
-            notice("${ch.name} hidden")
+            notice(c.app.getString(R.string.player_channel_hidden, ch.name))
         } else {
             controller?.stopPlayback()
-            _state.update { it.copy(loading = false, error = "${ch.name} is hidden, and no other channels are visible.") }
+            _state.update { it.copy(loading = false, error = c.app.getString(R.string.player_channel_hidden_no_others, ch.name)) }
         }
     }
 
@@ -403,7 +400,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             }
             delay(RetryPolicy.linkBackoffMs(attempt))
         }
-        fail("Couldn't start this channel (${lastError?.message ?: "unknown error"}).")
+        fail(c.app.getString(R.string.player_start_failed, lastError?.message ?: c.app.getString(R.string.player_unknown_error)))
     }
 
     /** Diagnostics: how far back this live stream can be rewound, and how far behind live playback started. */
@@ -420,7 +417,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     private fun fail(message: String?) {
-        _state.update { it.copy(loading = false, error = message ?: "Playback failed.") }
+        _state.update { it.copy(loading = false, error = message ?: c.app.getString(R.string.player_playback_failed)) }
     }
 
     // ---- catch-up (§3) -----------------------------------------------------------------------
@@ -435,7 +432,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     fun playCatchup(channel: Channel, entry: EpgEntry) {
         if (entry.showId == null && entry.replayUrl == null) {
-            notice("This programme can't be replayed.")
+            notice(c.app.getString(R.string.player_cant_replay))
             return
         }
         tuneJob?.cancel()
@@ -457,7 +454,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                 controller?.armWatchdog()
                 controller?.play(it, quality)
                 heartbeat.start(it.limitToken)
-            }.onFailure { e -> fail((e as? StreamUnavailableException)?.message ?: "Couldn't start catch-up (${e.message}).") }
+            }.onFailure { e -> fail((e as? StreamUnavailableException)?.message ?: c.app.getString(R.string.player_catchup_failed, e.message)) }
         }
     }
 
@@ -501,10 +498,10 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
                     retry()
                 }
                 is VerifyResult.Wrong -> _state.update {
-                    it.copy(pinBusy = false, pinError = "Wrong PIN. ${r.attemptsLeft} attempt${if (r.attemptsLeft == 1) "" else "s"} left.")
+                    it.copy(pinBusy = false, pinError = c.app.getString(if (r.attemptsLeft == 1) R.string.pin_wrong_attempt else R.string.pin_wrong_attempts, r.attemptsLeft))
                 }
                 is VerifyResult.LockedOut -> _state.update {
-                    it.copy(pinBusy = false, pinError = "Too many attempts. Try again in ${((r.untilMs - System.currentTimeMillis()) / 60_000 + 1)} min.")
+                    it.copy(pinBusy = false, pinError = c.app.getString(R.string.player_too_many_attempts, ((r.untilMs - System.currentTimeMillis()) / 60_000 + 1)))
                 }
             }
         }
@@ -624,7 +621,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             delay(NUMBER_COMMIT_MS)
             val target = NumberEntry.toChannelNumber(entry)?.let { c.channels.byNumber(it) }
             _state.update { it.copy(numberEntry = null) }
-            if (target != null) tune(target) else notice("No channel $entry")
+            if (target != null) tune(target) else notice(c.app.getString(R.string.player_no_channel, entry))
         }
     }
 
@@ -714,7 +711,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     fun toggleFavorite(channel: Channel) {
         val fav = channel.id in _state.value.favoriteIds
         viewModelScope.launch { c.favorites.set(channel.id, !fav) }
-        notice(if (fav) "Removed from Favourites" else "Added to Favourites")
+        notice(c.app.getString(if (fav) R.string.live_removed_favourite else R.string.live_added_favourite))
     }
 
     // ---- menu actions ------------------------------------------------------------------------
@@ -757,9 +754,9 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         }
         notice(
             when (next) {
-                0 -> "Sleep timer off"
-                SleepSteps.UNTIL_PROGRAMME_END -> "Sleep when this programme ends"
-                else -> "Sleep timer: $next min"
+                0 -> c.app.getString(R.string.player_sleep_off)
+                SleepSteps.UNTIL_PROGRAMME_END -> c.app.getString(R.string.player_sleep_when_ends)
+                else -> c.app.getString(R.string.player_sleep_minutes, next)
             },
         )
     }
@@ -773,7 +770,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     fun seekBy(deltaMs: Long) {
         controller?.seekBy(deltaMs)
-        notice(if (deltaMs > 0) "+${deltaMs / 1000}s" else "−${-deltaMs / 1000}s")
+        notice(if (deltaMs > 0) c.app.getString(R.string.player_seek_forward, deltaMs / 1000) else c.app.getString(R.string.player_seek_back, -deltaMs / 1000))
         showOverlay()
     }
 
@@ -781,8 +778,8 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     fun rewindToProgrammeStart() {
         val now = _state.value.now ?: return
         closePanel()
-        if (controller?.seekToEpoch(now.startMs) == true) notice("Start of ${now.title}")
-        else notice("Programme start is outside the buffered window")
+        if (controller?.seekToEpoch(now.startMs) == true) notice(c.app.getString(R.string.player_start_of, now.title))
+        else notice(c.app.getString(R.string.player_start_outside_window))
     }
 
     private fun notice(text: String) {

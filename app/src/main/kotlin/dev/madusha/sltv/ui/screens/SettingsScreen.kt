@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.BuildConfig
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.Reminder
 import dev.madusha.sltv.core.data.StorageUsage
@@ -109,10 +111,10 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     /** forceRefresh = If-None-Match revalidation: an unchanged lineup costs four 304s, not four bodies. */
     fun refreshLineup() {
         viewModelScope.launch {
-            _status.value = Status("Refreshing lineup…")
+            _status.value = Status(c.app.getString(R.string.settings_refreshing))
             _status.value = c.channels.refresh(force = true).fold(
-                onSuccess = { Status("Lineup updated ($it channels).") },
-                onFailure = { Status("Couldn't refresh: ${it.message}", sticky = true) },
+                onSuccess = { Status(c.app.getString(R.string.settings_lineup_updated, it)) },
+                onFailure = { Status(c.app.getString(R.string.settings_refresh_failed, it.message), sticky = true) },
             )
         }
     }
@@ -120,7 +122,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     fun clearCache() {
         viewModelScope.launch {
             c.storage.clearCaches()
-            _status.value = Status("Cache cleared. Favourites, PIN and sign-in were kept.")
+            _status.value = Status(c.app.getString(R.string.settings_cache_cleared))
             refreshUsage()
         }
     }
@@ -142,7 +144,8 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     }
 }
 
-private fun mb(bytes: Long) = if (bytes < 1_000_000) "${bytes / 1000} KB" else "%.1f MB".format(bytes / 1_000_000.0)
+@Composable
+private fun mb(bytes: Long) = if (bytes < 1_000_000) stringResource(R.string.settings_size_kb, bytes / 1000) else stringResource(R.string.settings_size_mb, bytes / 1_000_000.0)
 
 /** Result of the last Settings action: transient unless [sticky] (errors stay until the next action). */
 data class Status(val text: String, val sticky: Boolean = false)
@@ -163,62 +166,62 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
             contentPadding = PaddingValues(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            item { ScreenHeader("Settings") }
+            item { ScreenHeader(stringResource(R.string.settings_title)) }
 
-            item { Header("TV source") }
+            item { Header(stringResource(R.string.settings_section_tv_source)) }
             item {
                 SettingsRow(
-                    "Sources & accounts", onOpenSources, value = vm.provider.displayName,
-                    supporting = "Free, PEO TV or Dialog Play: switch engine, sign in or out",
-                )
-            }
-
-            item { Header("Playback") }
-            item {
-                SettingsRow(
-                    "Video quality", vm::cycleQuality, value = settings.quality.label,
-                    supporting = "Press OK to change · this build caps video at ${PlatformProfile.MAX_VIDEO_HEIGHT}p",
-                )
-            }
-            item {
-                SettingsRow(
-                    "Resume last channel on launch", { vm.setResume(!settings.resumeLastChannel) },
-                    value = if (settings.resumeLastChannel) "On" else "Off",
-                )
-            }
-            item {
-                SettingsRow(
-                    "Watch Next", { vm.setWatchNext(!settings.watchNextEnabled) },
-                    value = if (settings.watchNextEnabled) "On" else "Off",
-                    supporting = "Continue watching and the Free TV row on the TV home screen · turning it off clears Free TV's entries",
-                )
-            }
-            item {
-                SettingsRow(
-                    "Audio passthrough (HDMI)", { vm.setAudioPassthrough(!settings.audioPassthrough) },
-                    value = if (settings.audioPassthrough) "On" else "Off",
-                    supporting = "Bitstream AC3, E-AC3 and DTS to an AV receiver · PCM when the receiver doesn't support it",
+                    stringResource(R.string.settings_sources_accounts), onOpenSources, value = vm.provider.displayName,
+                    supporting = stringResource(R.string.settings_sources_supporting),
                 )
             }
 
-            item { Header("Channels") }
-            item { SettingsRow("Hidden channels", onOpenHidden, value = hidden.size.toString()) }
-            item { SettingsRow("Reset channel order", vm::resetChannelOrder) }
-            item { SettingsRow("Clear stream health", vm::clearStreamHealth, supporting = "Forgets failure counts, so the warning icons go") }
+            item { Header(stringResource(R.string.settings_section_playback)) }
             item {
                 SettingsRow(
-                    "Parental controls", onOpenParental,
-                    value = if (!parental.hasPin) "Not set up" else if (parental.enabled) "On" else "Off",
-                    supporting = "PIN-lock channels and block programmes above an age rating",
+                    stringResource(R.string.settings_video_quality), vm::cycleQuality, value = stringResource(settings.quality.labelRes),
+                    supporting = stringResource(R.string.settings_video_quality_supporting, PlatformProfile.MAX_VIDEO_HEIGHT),
                 )
             }
-            item { SettingsRow("Refresh channel lineup", vm::refreshLineup, supporting = "The lineup is cached for 24 hours") }
+            item {
+                SettingsRow(
+                    stringResource(R.string.settings_resume), { vm.setResume(!settings.resumeLastChannel) },
+                    value = stringResource(if (settings.resumeLastChannel) R.string.common_on else R.string.common_off),
+                )
+            }
+            item {
+                SettingsRow(
+                    stringResource(R.string.settings_watch_next), { vm.setWatchNext(!settings.watchNextEnabled) },
+                    value = stringResource(if (settings.watchNextEnabled) R.string.common_on else R.string.common_off),
+                    supporting = stringResource(R.string.settings_watch_next_supporting),
+                )
+            }
+            item {
+                SettingsRow(
+                    stringResource(R.string.settings_audio_passthrough), { vm.setAudioPassthrough(!settings.audioPassthrough) },
+                    value = stringResource(if (settings.audioPassthrough) R.string.common_on else R.string.common_off),
+                    supporting = stringResource(R.string.settings_audio_passthrough_supporting),
+                )
+            }
 
-            item { Header("Reminders") }
+            item { Header(stringResource(R.string.settings_section_channels)) }
+            item { SettingsRow(stringResource(R.string.settings_hidden_channels), onOpenHidden, value = hidden.size.toString()) }
+            item { SettingsRow(stringResource(R.string.settings_reset_order), vm::resetChannelOrder) }
+            item { SettingsRow(stringResource(R.string.settings_clear_health), vm::clearStreamHealth, supporting = stringResource(R.string.settings_clear_health_supporting)) }
+            item {
+                SettingsRow(
+                    stringResource(R.string.parental_title), onOpenParental,
+                    value = if (!parental.hasPin) stringResource(R.string.settings_parental_not_setup) else stringResource(if (parental.enabled) R.string.common_on else R.string.common_off),
+                    supporting = stringResource(R.string.settings_parental_supporting),
+                )
+            }
+            item { SettingsRow(stringResource(R.string.settings_refresh_lineup), vm::refreshLineup, supporting = stringResource(R.string.settings_refresh_lineup_supporting)) }
+
+            item { Header(stringResource(R.string.settings_section_reminders)) }
             if (reminders.isEmpty()) {
                 item {
                     Text(
-                        "No reminders. Hold OK on a programme in the Guide to set one.",
+                        stringResource(R.string.settings_no_reminders),
                         Modifier.padding(start = 16.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -228,36 +231,36 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
                 items(reminders, key = { "reminder-${it.channelId}-${it.startMs}" }) { r ->
                     SettingsRow(
                         r.title, { vm.cancelReminder(r) },
-                        value = "Cancel",
+                        value = stringResource(R.string.settings_cancel),
                         supporting = "${r.channelName} · ${dayTime(r.startMs)}",
                     )
                 }
             }
 
-            item { Header("Storage") }
+            item { Header(stringResource(R.string.settings_section_storage)) }
             item {
                 SettingsRow(
-                    "Cached data", vm::refreshUsage,
+                    stringResource(R.string.settings_cached_data), vm::refreshUsage,
                     value = usage?.let { mb(it.totalBytes) } ?: "…",
-                    supporting = usage?.let { "Responses ${mb(it.httpBytes)} · images ${mb(it.imageBytes)} — makes launch and the guide instant" },
+                    supporting = usage?.let { stringResource(R.string.settings_cached_data_supporting, mb(it.httpBytes), mb(it.imageBytes)) },
                 )
             }
-            item { SettingsRow("Clear cache", vm::clearCache, supporting = "Keeps favourites, parental settings and your sign-in") }
+            item { SettingsRow(stringResource(R.string.settings_clear_cache), vm::clearCache, supporting = stringResource(R.string.settings_clear_cache_supporting)) }
 
-            item { Header("Support") }
-            item { SettingsRow("Diagnostics", onOpenDiagnostics) }
+            item { Header(stringResource(R.string.settings_section_support)) }
+            item { SettingsRow(stringResource(R.string.settings_diagnostics), onOpenDiagnostics) }
 
-            item { Header("About") }
+            item { Header(stringResource(R.string.settings_section_about)) }
             item {
                 Column(Modifier.padding(start = 16.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Free TV ${BuildConfig.VERSION_NAME} · ${PlatformProfile.NAME}")
+                    Text(stringResource(R.string.settings_about_version, BuildConfig.VERSION_NAME, PlatformProfile.NAME))
                     Text(
-                        "Licensed under Apache License 2.0. Independent, community-built client — not affiliated with or endorsed by Dialog Axiata.",
+                        stringResource(R.string.settings_about_license),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        "Built with Compose for TV, Media3, OkHttp, Room, DataStore, Coil and kotlinx.serialization — each under its own open-source licence (see NOTICE).",
+                        stringResource(R.string.settings_about_stack),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -290,13 +293,13 @@ fun HiddenChannelsScreen() {
     val vm = appViewModel { SettingsViewModel(it) }
     val hidden by vm.hidden.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV)) {
-        ScreenHeader("Hidden channels", subtitle = "Select a channel to show it again. This is a local filter; it never changes your entitlements.")
+        ScreenHeader(stringResource(R.string.settings_hidden_channels), subtitle = stringResource(R.string.settings_hidden_subtitle))
         if (hidden.isEmpty()) {
-            Text("Nothing is hidden.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.settings_nothing_hidden), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LazyColumn(Modifier.focusRestorer()) {
                 items(hidden, key = { it.id }) { ch ->
-                    SettingsRow(listOfNotNull(ch.number?.toString(), ch.name).joinToString("  "), { vm.unhide(ch) }, value = "Show")
+                    SettingsRow(listOfNotNull(ch.number?.toString(), ch.name).joinToString("  "), { vm.unhide(ch) }, value = stringResource(R.string.common_show))
                 }
             }
         }

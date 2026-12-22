@@ -1,8 +1,10 @@
 package dev.madusha.sltv.ui.nav
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.prefs.StartupHint
 import dev.madusha.sltv.core.prefs.UserSettings
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +16,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 
-enum class Tab(val label: String) { Live("Live TV"), Guide("Guide"), Search("Search"), Rewind("Rewind TV"), Settings("Settings"), Sources("Sources") }
+enum class Tab(@StringRes val labelRes: Int) {
+    Live(R.string.tab_live),
+    Guide(R.string.tab_guide),
+    Search(R.string.tab_search),
+    Rewind(R.string.tab_rewind),
+    Settings(R.string.tab_settings),
+    Sources(R.string.tab_sources),
+}
 
 sealed interface Screen {
     data object Login : Screen

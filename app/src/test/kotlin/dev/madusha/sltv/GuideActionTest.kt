@@ -4,7 +4,7 @@ import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.ui.screens.GuideAction
 import dev.madusha.sltv.ui.screens.guideAction
-import dev.madusha.sltv.ui.screens.label
+import dev.madusha.sltv.ui.screens.labelRes
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -27,14 +27,14 @@ class GuideActionTest {
     fun liveAndFutureProgrammesPlayLive() {
         assertEquals(GuideAction.PlayLive, guideAction(channel, show(at(11), at(13)), now))
         assertEquals(GuideAction.PlayLive, guideAction(channel, show(at(13), at(14)), now))
-        assertEquals("Play live", guideAction(channel, show(at(11), at(13)), now).label())
+        assertEquals(R.string.guide_action_play_live, guideAction(channel, show(at(11), at(13)), now).labelRes())
     }
 
     @Test
     fun replayableProgrammeStatesItsStartTime() {
         val action = guideAction(channel, show(at(8, 30), at(9, 30)), now)
         assertEquals(GuideAction.PlayFrom(at(8, 30)), action)
-        assertEquals("Play from 08:30", action.label())
+        assertEquals(R.string.guide_action_play_from, action.labelRes())
     }
 
     @Test
@@ -44,8 +44,8 @@ class GuideActionTest {
         val expired = guideAction(channel, show(now - 30 * 3_600_000L, now - 29 * 3_600_000L), now)
 
         assertTrue(unsupported is GuideAction.Refused)
-        assertEquals("No catch-up", unsupported.label())
-        assertEquals("No catch-up", blocked.label())
-        assertEquals("No catch-up", expired.label())
+        assertEquals(R.string.guide_action_no_catchup, unsupported.labelRes())
+        assertEquals(R.string.guide_action_no_catchup, blocked.labelRes())
+        assertEquals(R.string.guide_action_no_catchup, expired.labelRes())
     }
 }

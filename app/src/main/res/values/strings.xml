@@ -1,6 +1,385 @@
 <resources>
     <string name="app_name">Free TV</string>
 
+    <!-- Brands (not translated) -->
+    <string name="brand_dialog_play" translatable="false">Dialog Play</string>
+    <string name="brand_peo_tv" translatable="false">PEO TV</string>
+
+    <!-- Shared -->
+    <string name="common_retry">Retry</string>
+    <string name="common_offline">No network connection</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_back">Back</string>
+    <string name="common_on">On</string>
+    <string name="common_off">Off</string>
+    <string name="common_show">Show</string>
+    <string name="common_hide">Hide</string>
+    <string name="common_reset">Reset</string>
+    <string name="common_sign_in">Sign in</string>
+    <string name="common_signing_in">Signing in…</string>
+    <string name="common_sign_out">Sign out</string>
+    <string name="common_continue">Continue</string>
+    <string name="common_verify">Verify</string>
+    <string name="common_password">Password</string>
+    <string name="common_loading_channels">Loading channels…</string>
+    <string name="common_loading_details">Loading details…</string>
+    <string name="common_code_from_sms">Code from the text message</string>
+    <string name="common_enter_code">Enter the code from the text message.</string>
+    <string name="common_code_just_sent">A code was just sent. Give it a moment, then try again.</string>
+    <string name="common_please_wait">Please wait %1$d s before trying again.</string>
+    <string name="common_use_free_engine">Use the Free engine instead</string>
+    <string name="common_use_different_number">Use a different number</string>
+    <string name="common_send_new_code">Send a new code</string>
+
+    <!-- Content descriptions and badges -->
+    <string name="badge_live">LIVE</string>
+    <string name="badge_now">NOW</string>
+    <string name="badge_catchup">CATCH-UP</string>
+    <string name="badge_expired">EXPIRED</string>
+    <string name="badge_paused">PAUSED</string>
+    <string name="cd_locked">Locked</string>
+    <string name="cd_favourite">Favourite</string>
+    <string name="cd_unstable_stream">Unstable stream</string>
+    <string name="cd_catchup">Catch-up</string>
+    <string name="cd_reminder_set">Reminder set</string>
+
+    <!-- PIN pad -->
+    <string name="pin_dots_description">PIN, %1$d of 4 digits entered</string>
+    <string name="pin_checking">Checking…</string>
+
+    <!-- Channel card and actions -->
+    <string name="channel_on_air">On air</string>
+    <string name="channel_watch">Watch</string>
+    <string name="channel_remove_favourite">Remove from favourites</string>
+    <string name="channel_add_favourite">Add to favourites</string>
+    <string name="channel_remove_pin">Remove PIN lock</string>
+    <string name="channel_lock_pin">Lock with PIN</string>
+    <string name="channel_move_up">Move up</string>
+    <string name="channel_move_down">Move down</string>
+    <string name="channel_hide">Hide this channel</string>
+    <string name="channel_hide_note">Hidden channels can be restored in Settings. Hiding is a local filter, not parental control.</string>
+
+    <!-- Navigation tabs -->
+    <string name="tab_live">Live TV</string>
+    <string name="tab_guide">Guide</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_rewind">Rewind TV</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_sources">Sources</string>
+
+    <!-- Video quality -->
+    <string name="quality_auto">Auto (best available)</string>
+    <string name="quality_fhd">Up to 1080p</string>
+    <string name="quality_hd">Up to 720p</string>
+    <string name="quality_data_saver">Data saver (480p)</string>
+
+    <!-- Registered devices -->
+    <string name="devices_title">Registered devices</string>
+    <string name="devices_subtitle">Boxes signed in to this account. Manage or remove them in the official app.</string>
+    <string name="devices_loading">Loading devices…</string>
+    <string name="devices_empty">No devices returned.</string>
+    <string name="devices_load_failed">Couldn\'t load devices</string>
+    <string name="devices_device">Device %1$s</string>
+    <string name="devices_this_device">This device</string>
+
+    <!-- Parental controls -->
+    <string name="parental_title">Parental controls</string>
+    <string name="parental_subtitle">Local to this device. A convenience for the household — not a security boundary.</string>
+    <string name="parental_protected">Parental controls are protected</string>
+    <string name="parental_pins_mismatch">PINs didn\'t match — try again.</string>
+    <string name="parental_wrong_pin">Wrong PIN. %1$d left.</string>
+    <string name="parental_locked_out">Locked. Try again in %1$d min.</string>
+    <string name="pin_enter">Enter PIN</string>
+    <string name="pin_choose">Choose a 4-digit PIN</string>
+    <string name="pin_confirm">Confirm PIN</string>
+    <string name="pin_current">Current PIN</string>
+    <string name="pin_new">New PIN</string>
+    <string name="pin_confirm_new">Confirm new PIN</string>
+    <string name="parental_set_pin">Set a PIN</string>
+    <string name="parental_set_pin_supporting">Needed to lock channels or block programmes by age rating</string>
+    <string name="parental_require_above">Require PIN for programmes rated above</string>
+    <string name="parental_require_above_supporting">Press OK to change. Needs programme details, so it applies as titles load.</string>
+    <string name="parental_rating_value">%1$d+</string>
+    <string name="parental_locked_channels">Locked channels</string>
+    <string name="parental_locked_channels_subtitle">Locked channels ask for the PIN each time you open the player.</string>
+    <string name="parental_locked_badge">🔒 Locked</string>
+    <string name="parental_change_pin">Change PIN</string>
+    <string name="parental_forgot_pin">Forgot PIN</string>
+    <string name="parental_forgot_pin_supporting">Signs this device out and removes all parental settings</string>
+    <string name="parental_reset_title">Reset parental controls?</string>
+    <string name="parental_reset_body_account">This signs the device out and removes the PIN, locked channels and age limit. You\'ll need to sign in again.</string>
+    <string name="parental_reset_body">This removes the PIN, locked channels and age limit.</string>
+    <string name="parental_sign_out_and_reset">Sign out and reset</string>
+
+    <!-- Guide -->
+    <string name="guide_loading">Loading guide…</string>
+    <string name="guide_load_failed">The guide didn\'t load. Check the connection and try again.</string>
+    <string name="guide_today">Today</string>
+    <string name="guide_yesterday">Yesterday</string>
+    <string name="guide_refused_unsupported">No catch-up for this programme</string>
+    <string name="guide_refused_expired">No longer available (archive is %1$d h)</string>
+    <string name="guide_refused_blocked">This programme isn\'t available for replay</string>
+    <string name="guide_action_play_live">Play live</string>
+    <string name="guide_action_play_from">Play from %1$s</string>
+    <string name="guide_action_no_catchup">No catch-up</string>
+    <string name="guide_reminder_upcoming_only">Only upcoming programmes can get a reminder</string>
+    <string name="guide_reminder_set">Reminder set · %1$s at %2$s</string>
+    <string name="guide_reminder_removed">Reminder removed · %1$s</string>
+    <string name="guide_error_banner">Guide data couldn\'t load: %1$s. Settings → Diagnostics → epg shows the raw response shape.</string>
+    <string name="guide_move_over">Move over a programme for details.</string>
+    <string name="guide_no_description">No description.</string>
+    <string name="guide_detail_meta">%1$s · %2$s–%3$s · %4$d min</string>
+
+    <!-- Rewind TV -->
+    <string name="rewind_title">Rewind TV</string>
+    <string name="rewind_subtitle">Programmes that already aired. Pick one to watch it from the start.</string>
+    <string name="rewind_needs_account">Rewind TV needs a PEO TV account. Open Sources, switch to PEO TV and sign in.</string>
+    <string name="rewind_choose_channel">Choose a channel.</string>
+    <string name="rewind_loading_channel">Loading %1$s…</string>
+    <string name="rewind_nothing">Nothing to rewind on %1$s yet.</string>
+    <string name="rewind_load_failed">Couldn\'t load %1$s.</string>
+    <string name="rewind_time_range">%1$s – %2$s · %3$d min</string>
+
+    <!-- Dialog sign-in -->
+    <string name="login_tagline">Your channels, on the big screen.</string>
+    <string name="login_intro">Sign in with the Dialog number on your account. Only what your account is entitled to is shown, and video plays on a Dialog connection.</string>
+    <string name="login_title_number">Sign in to Dialog Play</string>
+    <string name="login_subtitle_number">Enter the Dialog mobile or broadband number on your account. We\'ll text a code to the number registered on it.</string>
+    <string name="login_title_code">Enter the code</string>
+    <string name="login_subtitle_code">We texted a code for %1$s.</string>
+    <string name="login_subtitle_code_to">We texted a code for %1$s to %2$s.</string>
+    <string name="login_title_device">Sign in with a device ID</string>
+    <string name="login_subtitle_device">For a TV already paired with your Dialog account: enter its 16-character device ID (Dialog Play TV → Settings → About).</string>
+    <string name="login_label_number">Dialog number</string>
+    <string name="login_send_code">Send code</string>
+    <string name="login_sending">Sending…</string>
+    <string name="login_sign_in_device">Sign in with a device ID instead</string>
+    <string name="login_use_peo">Use PEO TV instead</string>
+    <string name="login_label_device_id">Device ID (16 hex characters)</string>
+    <string name="login_number_invalid">Enter the Dialog number on your account, like 077 123 4567 or 091 429 9106.</string>
+    <string name="login_new_code">A new code is on its way.</string>
+
+    <!-- PEO TV sign-in -->
+    <string name="peo_tagline">Your account, on the big screen.</string>
+    <string name="peo_intro">Sign in with your PEO TV number, or create an account in a minute. Prefer not to? The Free engine needs no account.</string>
+    <string name="peo_title_phone">Sign in or sign up</string>
+    <string name="peo_subtitle_phone">Enter your mobile number. We\'ll check whether it already has a PEO TV account.</string>
+    <string name="peo_title_password">Welcome back</string>
+    <string name="peo_subtitle_password">Signing in as %1$s.</string>
+    <string name="peo_title_forgot_code">Reset your password</string>
+    <string name="peo_subtitle_forgot_code">Enter the code we texted to %1$s.</string>
+    <string name="peo_title_forgot_new">Choose a new password</string>
+    <string name="peo_title_signup_code">Create your account</string>
+    <string name="peo_subtitle_signup_code">There\'s no PEO TV account for %1$s yet. Enter the code we texted to create one.</string>
+    <string name="peo_title_signup_details">Almost there</string>
+    <string name="peo_subtitle_signup_details">Your name, and a password for this account.</string>
+    <string name="peo_title_profile">Create your profile</string>
+    <string name="peo_subtitle_profile">Profiles keep viewing settings apart. You can manage them later in the PEO TV app.</string>
+    <string name="peo_label_mobile">Mobile number</string>
+    <string name="peo_use_dialog">Use Dialog Play instead</string>
+    <string name="peo_forgot_password">Forgot password?</string>
+    <string name="peo_label_new_password">New password</string>
+    <string name="peo_label_repeat_new_password">Repeat the new password</string>
+    <string name="peo_set_password">Set password</string>
+    <string name="peo_label_your_name">Your name</string>
+    <string name="peo_label_repeat_password">Repeat the password</string>
+    <string name="peo_creating">Creating…</string>
+    <string name="peo_create_account">Create account</string>
+    <string name="peo_label_profile_name">Profile name</string>
+    <string name="peo_create_profile">Create profile</string>
+    <string name="peo_continue_without_profile">Continue without a profile</string>
+    <string name="peo_generic_error">Something went wrong (%1$s). Try again.</string>
+    <string name="peo_number_invalid">Enter a Sri Lankan mobile number, like 077 123 4567.</string>
+    <string name="peo_code_sent">We texted a code to %1$s.</string>
+    <string name="peo_enter_password">Enter your password.</string>
+    <string name="peo_password_updated">Password updated. Sign in with the new one.</string>
+    <string name="peo_enter_name">Enter your name.</string>
+    <string name="peo_profile_name_required">Give the profile a name.</string>
+    <string name="peo_password_short">Use at least 6 characters.</string>
+    <string name="peo_passwords_differ">The two passwords don\'t match.</string>
+
+    <!-- Live TV -->
+    <string name="live_title">Live TV</string>
+    <string name="live_subtitle">%1$s · %2$d channels · Hold OK for options</string>
+    <string name="live_empty_lineup">No channels in your lineup. Retry to fetch it again, or sign in from Settings → Sources &amp; accounts.</string>
+    <string name="live_couldnt_load">Couldn\'t load channels</string>
+    <string name="live_continue_watching">Continue watching</string>
+    <string name="live_favourites">Favourites</string>
+    <string name="live_all_channels">All channels  %1$d</string>
+    <string name="live_no_favourites">No favourites yet. Hold OK on any channel to add it — favourites are stored on this device.</string>
+    <string name="live_filter_all">All  %1$d</string>
+    <string name="live_filter_favourites">Favourites  %1$d</string>
+    <string name="live_filter_category">%1$s  %2$d</string>
+    <string name="live_added_favourite">Added to Favourites</string>
+    <string name="live_removed_favourite">Removed from Favourites</string>
+    <string name="live_channel_hidden">%1$s hidden — restore it in Settings</string>
+    <string name="live_already_top">Already at the top</string>
+    <string name="live_already_bottom">Already at the bottom</string>
+    <string name="live_pin_removed">PIN lock removed</string>
+    <string name="live_locked_pin">Locked with PIN</string>
+
+    <!-- Player -->
+    <string name="player_loading">Loading…</string>
+    <string name="pin_required">PIN required</string>
+    <string name="player_this_channel">This channel</string>
+    <string name="player_channel_locked">%1$s is locked.</string>
+    <string name="player_programme_rated">This programme is rated %1$d+.</string>
+    <string name="player_behind_live">−%1$s behind live</string>
+    <string name="player_catchup_time">CATCH-UP · %1$s</string>
+    <string name="player_cc">CC</string>
+    <string name="player_no_description">No description available.</string>
+    <string name="player_programme_info_loading">Programme information loading…</string>
+    <string name="player_next">Next %1$s   %2$s</string>
+    <string name="player_controls_live">◀ Channels    ▶ Options    ▲▼ Zap    OK Details</string>
+    <string name="player_controls_catchup">◀▶ Seek 10 s    OK Pause    ▲ Options    ▼ Channels</string>
+    <string name="player_no_favourites">No favourites yet — hold OK on a channel to add one.</string>
+    <string name="player_all">All</string>
+    <string name="player_star_favourites">★ Favourites</string>
+    <string name="player_section_playback">Playback</string>
+    <string name="player_section_past">Past programmes</string>
+    <string name="player_section_quality">Video quality</string>
+    <string name="player_section_channel">Channel</string>
+    <string name="player_section_audio">Audio</string>
+    <string name="player_section_subtitles">Subtitles</string>
+    <string name="player_back_to_live">Back to live</string>
+    <string name="player_watch_from_start">Watch from the start</string>
+    <string name="player_watch_from_start_supporting">Catch-up · %1$s</string>
+    <string name="player_back_to_start">Back to programme start</string>
+    <string name="player_back_to_start_supporting">Uses the live buffer</string>
+    <string name="player_rewind_30">Rewind 30 s</string>
+    <string name="player_forward_30">Forward 30 s</string>
+    <string name="player_speed">Speed</string>
+    <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_sleep_off_value">Off</string>
+    <string name="player_sleep_until_end_value">Until show ends</string>
+    <string name="player_sleep_min_value">%1$d min</string>
+    <string name="player_sleep_supporting">Stops playback and closes the player</string>
+    <string name="player_past_supporting">%1$s · %2$d min</string>
+    <string name="player_hide_supporting">Removes it from Live and zapping. Restore in Settings › Hidden channels</string>
+    <string name="player_no_channels">No channels available. Refresh the lineup in Settings.</string>
+    <string name="player_stalled_fenced">Stream stalled — the video CDN is unreachable from this network. Playback needs a Dialog internet connection (SIM broadband or hotspot).</string>
+    <string name="player_stalled">Stream stalled — check this TV\'s internet connection and try again.</string>
+    <string name="player_start_failed">Couldn\'t start this channel (%1$s).</string>
+    <string name="player_unknown_error">unknown error</string>
+    <string name="player_playback_failed">Playback failed.</string>
+    <string name="player_cant_replay">This programme can\'t be replayed.</string>
+    <string name="player_catchup_failed">Couldn\'t start catch-up (%1$s).</string>
+    <string name="pin_wrong_attempt">Wrong PIN. %1$d attempt left.</string>
+    <string name="pin_wrong_attempts">Wrong PIN. %1$d attempts left.</string>
+    <string name="player_too_many_attempts">Too many attempts. Try again in %1$d min.</string>
+    <string name="player_no_channel">No channel %1$s</string>
+    <string name="player_sleep_off">Sleep timer off</string>
+    <string name="player_sleep_when_ends">Sleep when this programme ends</string>
+    <string name="player_sleep_minutes">Sleep timer: %1$d min</string>
+    <string name="player_seek_forward">+%1$ds</string>
+    <string name="player_seek_back">−%1$ds</string>
+    <string name="player_start_of">Start of %1$s</string>
+    <string name="player_start_outside_window">Programme start is outside the buffered window</string>
+    <string name="player_channel_hidden">%1$s hidden</string>
+    <string name="player_channel_hidden_no_others">%1$s is hidden, and no other channels are visible.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_tv_source">TV source</string>
+    <string name="settings_sources_accounts">Sources &amp; accounts</string>
+    <string name="settings_sources_supporting">Free, PEO TV or Dialog Play: switch engine, sign in or out</string>
+    <string name="settings_section_playback">Playback</string>
+    <string name="settings_video_quality">Video quality</string>
+    <string name="settings_video_quality_supporting">Press OK to change · this build caps video at %1$dp</string>
+    <string name="settings_resume">Resume last channel on launch</string>
+    <string name="settings_watch_next">Watch Next</string>
+    <string name="settings_watch_next_supporting">Continue watching and the Free TV row on the TV home screen · turning it off clears Free TV\'s entries</string>
+    <string name="settings_audio_passthrough">Audio passthrough (HDMI)</string>
+    <string name="settings_audio_passthrough_supporting">Bitstream AC3, E-AC3 and DTS to an AV receiver · PCM when the receiver doesn\'t support it</string>
+    <string name="settings_section_channels">Channels</string>
+    <string name="settings_hidden_channels">Hidden channels</string>
+    <string name="settings_reset_order">Reset channel order</string>
+    <string name="settings_clear_health">Clear stream health</string>
+    <string name="settings_clear_health_supporting">Forgets failure counts, so the warning icons go</string>
+    <string name="settings_parental_not_setup">Not set up</string>
+    <string name="settings_parental_supporting">PIN-lock channels and block programmes above an age rating</string>
+    <string name="settings_refresh_lineup">Refresh channel lineup</string>
+    <string name="settings_refresh_lineup_supporting">The lineup is cached for 24 hours</string>
+    <string name="settings_section_reminders">Reminders</string>
+    <string name="settings_no_reminders">No reminders. Hold OK on a programme in the Guide to set one.</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_section_storage">Storage</string>
+    <string name="settings_cached_data">Cached data</string>
+    <string name="settings_cached_data_supporting">Responses %1$s · images %2$s — makes launch and the guide instant</string>
+    <string name="settings_clear_cache">Clear cache</string>
+    <string name="settings_clear_cache_supporting">Keeps favourites, parental settings and your sign-in</string>
+    <string name="settings_section_support">Support</string>
+    <string name="settings_diagnostics">Diagnostics</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_about_version">Free TV %1$s · %2$s</string>
+    <string name="settings_about_license">Licensed under Apache License 2.0. Independent, community-built client — not affiliated with or endorsed by Dialog Axiata.</string>
+    <string name="settings_about_stack">Built with Compose for TV, Media3, OkHttp, Room, DataStore, Coil and kotlinx.serialization — each under its own open-source licence (see NOTICE).</string>
+    <string name="settings_hidden_subtitle">Select a channel to show it again. This is a local filter; it never changes your entitlements.</string>
+    <string name="settings_nothing_hidden">Nothing is hidden.</string>
+    <string name="settings_size_kb">%1$d KB</string>
+    <string name="settings_size_mb">%1$.1f MB</string>
+    <string name="settings_refreshing">Refreshing lineup…</string>
+    <string name="settings_lineup_updated">Lineup updated (%1$d channels).</string>
+    <string name="settings_refresh_failed">Couldn\'t refresh: %1$s</string>
+    <string name="settings_cache_cleared">Cache cleared. Favourites, PIN and sign-in were kept.</string>
+
+    <!-- Sources & accounts -->
+    <string name="sources_title">Sources &amp; accounts</string>
+    <string name="sources_subtitle">Three engines. Switching restarts the app; favourites, hidden channels and parental settings are kept.</string>
+    <string name="sources_free_tagline">Guest mode — just watch.</string>
+    <string name="sources_free_fact_1">No account or sign-in</string>
+    <string name="sources_free_fact_2">About 17 free PEO TV channels</string>
+    <string name="sources_free_fact_3">Works on any connection</string>
+    <string name="sources_watching_engine">You\'re watching this engine.</string>
+    <string name="sources_switch_to">Switch to %1$s</string>
+    <string name="sources_peo_tagline">Your own PEO TV account.</string>
+    <string name="sources_peo_fact_1">Sign in or create an account</string>
+    <string name="sources_peo_fact_2">Replay of past programmes</string>
+    <string name="sources_peo_fact_3">Works on any connection</string>
+    <string name="sources_signed_in">Signed in</string>
+    <string name="sources_signed_in_as">Signed in · %1$s</string>
+    <string name="sources_not_signed_in">Not signed in</string>
+    <string name="sources_peo_signin_after_restart">You\'ll sign in or sign up after the restart.</string>
+    <string name="sources_dialog_tagline">Your own Dialog subscription.</string>
+    <string name="sources_dialog_fact_1">Full lineup with catch-up and age ratings</string>
+    <string name="sources_dialog_fact_2">Plays only on a Dialog connection</string>
+    <string name="sources_signin_after_restart">You\'ll be asked to sign in after the restart.</string>
+    <string name="sources_advanced_device_id">Advanced · device ID %1$s</string>
+    <string name="sources_device_forgotten">New device ID generated. Pair this TV again to sign in.</string>
+    <string name="sources_forget_device">Forget this device</string>
+    <string name="sources_forget_title">Forget this device?</string>
+    <string name="sources_forget_body">A new device ID is generated and this TV must be paired again to sign in.</string>
+    <string name="sources_forget">Forget</string>
+    <string name="sources_switch_title">Switch to %1$s?</string>
+    <string name="sources_switch_body">The app restarts. Favourites, hidden channels and parental settings are kept.</string>
+    <string name="sources_switch_restart">Switch and restart</string>
+    <string name="sources_active_badge">ACTIVE</string>
+    <string name="sources_fact_bullet">•  %1$s</string>
+
+    <!-- Search -->
+    <string name="search_title">Search</string>
+    <string name="search_subtitle">Channels by name or number, programmes by title.</string>
+    <string name="search_label">What are you looking for?</string>
+    <string name="search_hint">Type a channel name or number, or a programme title.</string>
+    <string name="search_searching">Searching…</string>
+    <string name="search_no_matches">Nothing matches \"%1$s\".</string>
+    <string name="search_section_channels">Channels</string>
+    <string name="search_section_programmes">Programmes</string>
+
+    <!-- Playback errors -->
+    <string name="playback_dns_failed">Can\'t resolve the stream host (your network\'s DNS is down — the app\'s DoH fallback also failed).</string>
+    <string name="playback_where_licence">licence/DRM</string>
+    <string name="playback_where_server">server</string>
+    <string name="playback_where_playback">playback</string>
+    <string name="playback_http_detail">" HTTP %1$d"</string>
+    <string name="playback_failed">Playback failed (%1$s%2$s · %3$s).</string>
+
+    <!-- Programme reminders -->
+    <string name="reminder_channel_name">Programme reminders</string>
+    <string name="reminder_notice">%1$s is starting on %2$s</string>
+    <string name="reminder_notification_title">%1$s is starting</string>
+    <string name="reminder_notification_text">%1$s · %2$s</string>
+
     <!-- TV input (Live tab / EPG) -->
     <string name="tv_input_label">Free TV</string>
     <string name="tv_input_setup_title">Free TV in your Live tab</string>

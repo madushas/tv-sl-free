@@ -34,6 +34,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -48,6 +49,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.NowInfo
 import dev.madusha.sltv.ui.theme.AppColors
@@ -134,9 +136,9 @@ fun ChannelCard(
                         Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color(0x99000000), RoundedCornerShape(10.dp)).padding(horizontal = 5.dp, vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        if (locked) Icon(Icons.Filled.Lock, "Locked", Modifier.size(15.dp), tint = Color.White)
-                        if (isFavorite) Icon(Icons.Filled.Star, "Favourite", Modifier.size(16.dp), tint = AppColors.Star)
-                        if (unstable) Icon(Icons.Filled.Warning, "Unstable stream", Modifier.size(15.dp), tint = AppColors.Live)
+                        if (locked) Icon(Icons.Filled.Lock, stringResource(R.string.cd_locked), Modifier.size(15.dp), tint = Color.White)
+                        if (isFavorite) Icon(Icons.Filled.Star, stringResource(R.string.cd_favourite), Modifier.size(16.dp), tint = AppColors.Star)
+                        if (unstable) Icon(Icons.Filled.Warning, stringResource(R.string.cd_unstable_stream), Modifier.size(15.dp), tint = AppColors.Live)
                     }
                 }
             }
@@ -148,9 +150,9 @@ fun ChannelCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (now != null) "NOW" else "LIVE", style = MaterialTheme.typography.labelSmall, color = AppColors.Live)
+                    Text(if (now != null) stringResource(R.string.badge_now) else stringResource(R.string.badge_live), style = MaterialTheme.typography.labelSmall, color = AppColors.Live)
                     Text(
-                        text = now?.title ?: "On air",
+                        text = now?.title ?: stringResource(R.string.channel_on_air),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
@@ -185,22 +187,22 @@ fun ChannelActionsDialog(
         Surface(shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(channel.name, style = MaterialTheme.typography.titleLarge)
-                Button(onClick = onPlay, modifier = Modifier.focusRequester(first).fillMaxWidth()) { Text("Watch") }
+                Button(onClick = onPlay, modifier = Modifier.focusRequester(first).fillMaxWidth()) { Text(stringResource(R.string.channel_watch)) }
                 Button(onClick = onToggleFavorite, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (isFavorite) "Remove from favourites" else "Add to favourites")
+                    Text(stringResource(if (isFavorite) R.string.channel_remove_favourite else R.string.channel_add_favourite))
                 }
                 if (isLocked != null) {
                     Button(onClick = onToggleLock, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (isLocked) "Remove PIN lock" else "Lock with PIN")
+                        Text(stringResource(if (isLocked) R.string.channel_remove_pin else R.string.channel_lock_pin))
                     }
                 }
                 if (canMove) {
-                    Button(onClick = onMoveUp, modifier = Modifier.fillMaxWidth()) { Text("Move up") }
-                    Button(onClick = onMoveDown, modifier = Modifier.fillMaxWidth()) { Text("Move down") }
+                    Button(onClick = onMoveUp, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.channel_move_up)) }
+                    Button(onClick = onMoveDown, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.channel_move_down)) }
                 }
-                Button(onClick = onHide, modifier = Modifier.fillMaxWidth()) { Text("Hide this channel") }
+                Button(onClick = onHide, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.channel_hide)) }
                 Text(
-                    "Hidden channels can be restored in Settings. Hiding is a local filter, not parental control.",
+                    stringResource(R.string.channel_hide_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

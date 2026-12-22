@@ -37,12 +37,14 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import dev.madusha.sltv.R
 import dev.madusha.sltv.ui.TabMemory
 
 
@@ -61,7 +63,7 @@ fun ErrorRetry(message: String, onRetry: () -> Unit, modifier: Modifier = Modifi
     ) {
         Text(message)
         Box(Modifier.height(16.dp))
-        Button(onClick = onRetry, modifier = Modifier.focusRequester(focus)) { Text("Retry") }
+        Button(onClick = onRetry, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.common_retry)) }
     }
 }
 
@@ -71,7 +73,7 @@ fun OfflineBanner(modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).padding(vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text("No network connection", color = MaterialTheme.colorScheme.onPrimary)
+        Text(stringResource(R.string.common_offline), color = MaterialTheme.colorScheme.onPrimary)
     }
 }
 

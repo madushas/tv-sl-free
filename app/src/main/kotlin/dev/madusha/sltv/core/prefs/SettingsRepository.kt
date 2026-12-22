@@ -1,11 +1,13 @@
 package dev.madusha.sltv.core.prefs
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.madusha.sltv.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -23,11 +25,11 @@ private val K_WATCH_NEXT = booleanPreferencesKey("watch_next")
 private val K_AUDIO_PASSTHROUGH = booleanPreferencesKey("audio_passthrough")
 
 /** Video caps applied through Media3 track selection (no extra stream variants needed). */
-enum class StreamQuality(val label: String, val maxWidth: Int, val maxHeight: Int, val maxBitrate: Int) {
-    AUTO("Auto (best available)", Int.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE),
-    FHD("Up to 1080p", 1920, 1080, 8_000_000),
-    HD("Up to 720p", 1280, 720, 4_000_000),
-    DATA_SAVER("Data saver (480p)", 854, 480, 1_500_000),
+enum class StreamQuality(@StringRes val labelRes: Int, val maxWidth: Int, val maxHeight: Int, val maxBitrate: Int) {
+    AUTO(R.string.quality_auto, Int.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE),
+    FHD(R.string.quality_fhd, 1920, 1080, 8_000_000),
+    HD(R.string.quality_hd, 1280, 720, 4_000_000),
+    DATA_SAVER(R.string.quality_data_saver, 854, 480, 1_500_000),
 }
 
 /**

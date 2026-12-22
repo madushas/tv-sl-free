@@ -12,12 +12,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.network.dto.DeviceInfoDto
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.ErrorRetry
@@ -40,7 +42,7 @@ class DevicesViewModel(private val c: AppContainer) : ViewModel() {
             _ui.value = DevicesUi(loading = true, myId = c.tokenStore.deviceId())
             c.account.devices().fold(
                 onSuccess = { list -> _ui.value = _ui.value.copy(loading = false, devices = list) },
-                onFailure = { e -> _ui.value = _ui.value.copy(loading = false, error = e.message ?: "Couldn't load devices") },
+                onFailure = { e -> _ui.value = _ui.value.copy(loading = false, error = e.message ?: c.app.getString(R.string.devices_load_failed)) },
             )
         }
     }
@@ -54,22 +56,22 @@ fun DevicesScreen() {
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.load() }
 
     Column(Modifier.fillMaxSize().padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV)) {
-        ScreenHeader("Registered devices", subtitle = "Boxes signed in to this account. Manage or remove them in the official app.")
+        ScreenHeader(stringResource(R.string.devices_title), subtitle = stringResource(R.string.devices_subtitle))
         when {
             ui.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Loading devices…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.devices_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             ui.error != null -> ErrorRetry(ui.error.orEmpty(), onRetry = vm::load)
             ui.devices.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No devices returned.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.devices_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> LazyColumn(Modifier.focusRestorer()) {
                 itemsIndexed(ui.devices, key = { i, _ -> i }) { _, d ->
                     val mine = ui.myId.isNotBlank() && d.uid?.contains(ui.myId, ignoreCase = true) == true
                     SettingsRow(
-                        title = d.label ?: "Device ${d.id ?: ""}".trim(),
+                        title = d.label ?: stringResource(R.string.devices_device, d.id ?: "").trim(),
                         onClick = {},
-                        value = if (mine) "This device" else null,
+                        value = if (mine) stringResource(R.string.devices_this_device) else null,
                         supporting = listOfNotNull(d.deviceClass, d.uid?.take(12)).joinToString(" · ").ifBlank { null },
                         // Read-only row: keep it out of the D-pad order instead of landing on a no-op.
                         modifier = Modifier.focusProperties { canFocus = false },

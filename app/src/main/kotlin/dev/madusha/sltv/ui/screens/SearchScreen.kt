@@ -1,5 +1,6 @@
 package dev.madusha.sltv.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -31,6 +34,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.ui.appViewModel
@@ -147,6 +151,7 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
 fun SearchScreen(onChannelSelected: (Channel) -> Unit, onCatchup: (Channel, Long) -> Unit) {
     val vm = appViewModel { SearchViewModel(it) }
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var text by remember { mutableStateOf(vm.query) }
     var toast by remember { mutableStateOf<String?>(null) }
     val nowMs by produceState(System.currentTimeMillis()) {
@@ -158,20 +163,20 @@ fun SearchScreen(onChannelSelected: (Channel) -> Unit, onCatchup: (Channel, Long
 
     Box(Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader("Search", subtitle = "Channels by name or number, programmes by title.")
+            ScreenHeader(stringResource(R.string.search_title), subtitle = stringResource(R.string.search_subtitle))
             TvTextField(
                 value = text,
                 onValueChange = { text = it; vm.onQueryChange(it) },
-                label = "What are you looking for?",
+                label = stringResource(R.string.search_label),
                 modifier = Modifier.fillMaxWidth(0.6f),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
             Spacer(Modifier.height(12.dp))
             when {
-                text.isBlank() -> Hint("Type a channel name or number, or a programme title.")
-                ui.searching -> Hint("Searching…")
-                ui.results.isEmpty -> Hint("Nothing matches \"$text\".")
-                else -> ResultsList(ui.results, nowMs, onChannelSelected, onCatchup) { toast = it }
+                text.isBlank() -> Hint(stringResource(R.string.search_hint))
+                ui.searching -> Hint(stringResource(R.string.search_searching))
+                ui.results.isEmpty -> Hint(stringResource(R.string.search_no_matches, text))
+                else -> ResultsList(ui.results, nowMs, onChannelSelected, onCatchup, context) { toast = it }
             }
         }
         ToastHost(
@@ -188,22 +193,23 @@ private fun ResultsList(
     nowMs: Long,
     onChannelSelected: (Channel) -> Unit,
     onCatchup: (Channel, Long) -> Unit,
+    context: Context,
     onRefused: (String) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
         if (results.channels.isNotEmpty()) {
-            item(key = "channels", contentType = "heading") { SectionLabel("Channels") }
+            item(key = "channels", contentType = "heading") { SectionLabel(stringResource(R.string.search_section_channels)) }
             items(results.channels, key = { "c${it.id}" }, contentType = { "channel" }) { ch ->
                 ListItem(
                     selected = false,
                     onClick = { onChannelSelected(ch) },
                     headlineContent = { Text(listOfNotNull(ch.number?.toString(), ch.name).joinToString("  "), maxLines = 1) },
-                    trailingContent = { Badge("LIVE") },
+                    trailingContent = { Badge(stringResource(R.string.badge_live)) },
                 )
             }
         }
         if (results.programmes.isNotEmpty()) {
-            item(key = "programmes", contentType = "heading") { SectionLabel("Programmes") }
+            item(key = "programmes", contentType = "heading") { SectionLabel(stringResource(R.string.search_section_programmes)) }
             items(
                 results.programmes,
                 key = { "p${it.entry.channelId}-${it.entry.startMs}" },
@@ -216,7 +222,7 @@ private fun ResultsList(
                         when (action) {
                             GuideAction.PlayLive -> onChannelSelected(hit.channel)
                             is GuideAction.PlayFrom -> onCatchup(hit.channel, action.startMs)
-                            is GuideAction.Refused -> onRefused(action.message)
+                            is GuideAction.Refused -> onRefused(context.getString(action.messageRes, *action.formatArgs.toTypedArray()))
                         }
                     },
                     headlineContent = { Text(hit.entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },

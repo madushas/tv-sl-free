@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,6 +74,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Availability
 import dev.madusha.sltv.core.data.CatchUp
 import dev.madusha.sltv.core.data.Channel
@@ -141,26 +144,34 @@ data class Selected(val channel: Channel, val entry: EpgEntry)
 internal sealed interface GuideAction {
     data object PlayLive : GuideAction
     data class PlayFrom(val startMs: Long) : GuideAction
-    /** Catch-up is not possible; [message] explains why. */
-    data class Refused(val message: String) : GuideAction
+    /** Catch-up is not possible; [messageRes] (with [formatArgs]) explains why. */
+    data class Refused(val messageRes: Int, val formatArgs: List<Any> = emptyList()) : GuideAction
 }
 
 internal fun guideAction(channel: Channel, entry: EpgEntry, nowMs: Long): GuideAction = when {
     entry.isLive(nowMs) || entry.startMs > nowMs -> GuideAction.PlayLive
     else -> when (CatchUp.availability(channel, entry, nowMs)) {
         Availability.Available -> GuideAction.PlayFrom(entry.startMs)
-        Availability.Unsupported -> GuideAction.Refused("No catch-up for this programme")
-        Availability.Expired -> GuideAction.Refused("No longer available (archive is ${channel.tsHours} h)")
-        Availability.Blocked -> GuideAction.Refused("This programme isn't available for replay")
+        Availability.Unsupported -> GuideAction.Refused(R.string.guide_refused_unsupported)
+        Availability.Expired -> GuideAction.Refused(R.string.guide_refused_expired, listOf(channel.tsHours))
+        Availability.Blocked -> GuideAction.Refused(R.string.guide_refused_blocked)
         Availability.NotFinished -> GuideAction.PlayLive
     }
 }
 
+/** The label's string id, for callers (and tests) that cannot resolve resources. */
+internal fun GuideAction.labelRes(): Int = when (this) {
+    GuideAction.PlayLive -> R.string.guide_action_play_live
+    is GuideAction.PlayFrom -> R.string.guide_action_play_from
+    is GuideAction.Refused -> R.string.guide_action_no_catchup
+}
+
 /** The exact OK action, stated in the detail panel. */
+@Composable
 internal fun GuideAction.label(): String = when (this) {
-    GuideAction.PlayLive -> "Play live"
-    is GuideAction.PlayFrom -> "Play from ${clock(startMs)}"
-    is GuideAction.Refused -> "No catch-up"
+    GuideAction.PlayLive -> stringResource(R.string.guide_action_play_live)
+    is GuideAction.PlayFrom -> stringResource(R.string.guide_action_play_from, clock(startMs))
+    is GuideAction.Refused -> stringResource(R.string.guide_action_no_catchup)
 }
 
 class GuideViewModel(private val c: AppContainer) : ViewModel() {
@@ -197,7 +208,7 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
                 }
             }.getOrNull()
             if (loaded == null) {
-                _state.update { it.copy(loadError = "The guide didn't load. Check the connection and try again.") }
+                _state.update { it.copy(loadError = c.app.getString(R.string.guide_load_failed)) }
             } else {
                 val (list, shows, window) = loaded
                 _state.update { it.copy(channels = list, shows = shows, windowStartMs = window.first, windowEndMs = window.second) }
@@ -231,11 +242,14 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             val has = _state.value.reminders.any { it.channelId == channel.id && it.startMs == entry.startMs }
             if (!has && entry.startMs <= nowMs) {
-                notify("Only upcoming programmes can get a reminder")
+                notify(c.app.getString(R.string.guide_reminder_upcoming_only))
                 return@launch
             }
             val added = c.reminders.toggle(channel, entry)
-            notify(if (added) "Reminder set · ${entry.title} at ${clock(entry.startMs)}" else "Reminder removed · ${entry.title}")
+            notify(
+                if (added) c.app.getString(R.string.guide_reminder_set, entry.title, clock(entry.startMs))
+                else c.app.getString(R.string.guide_reminder_removed, entry.title),
+            )
         }
     }
 
@@ -281,6 +295,7 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
     }
     // The notification is a best-effort extra: ask for POST_NOTIFICATIONS once per visit, when a reminder is first set.
     val context = LocalContext.current
+    val resources = LocalResources.current
     var askedNotifications by remember { mutableStateOf(false) }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun askForNotifications() {
@@ -293,7 +308,7 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
     val loadError = state.loadError
     if (state.windowEndMs == 0L) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (loadError != null) ErrorRetry(loadError, onRetry = vm::load) else Text("Loading guide…")
+            if (loadError != null) ErrorRetry(loadError, onRetry = vm::load) else Text(stringResource(R.string.guide_loading))
         }
         return
     }
@@ -392,7 +407,7 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
                                         when (val action = guideAction(channel, show, nowMs)) {
                                             GuideAction.PlayLive -> onWatchLive(channel)
                                             is GuideAction.PlayFrom -> onCatchup(channel, action.startMs)
-                                            is GuideAction.Refused -> vm.notify(action.message)
+                                            is GuideAction.Refused -> vm.notify(resources.getString(action.messageRes, *action.formatArgs.toTypedArray()))
                                         }
                                     },
                                     onLongClick = { show ->
@@ -572,8 +587,8 @@ private fun ProgrammeBlock(
                     color = scheme.onSurface.copy(alpha = textAlpha),
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (replayable) Icon(Icons.Filled.Refresh, "Catch-up", Modifier.padding(start = 4.dp).size(14.dp), tint = scheme.secondary)
-                if (hasReminder) Icon(Icons.Filled.Notifications, "Reminder set", Modifier.padding(start = 4.dp).size(14.dp), tint = scheme.primary)
+                if (replayable) Icon(Icons.Filled.Refresh, stringResource(R.string.cd_catchup), Modifier.padding(start = 4.dp).size(14.dp), tint = scheme.secondary)
+                if (hasReminder) Icon(Icons.Filled.Notifications, stringResource(R.string.cd_reminder_set), Modifier.padding(start = 4.dp).size(14.dp), tint = scheme.primary)
             }
             Text(
                 clock(show.startMs),
@@ -592,13 +607,13 @@ private fun ErrorBanner(error: String, onRetry: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            "Guide data couldn't load: $error. Settings → Diagnostics → epg shows the raw response shape.",
+            stringResource(R.string.guide_error_banner, error),
             modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        androidx.tv.material3.Button(onClick = onRetry) { Text("Retry") }
+        androidx.tv.material3.Button(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
     }
 }
 
@@ -612,7 +627,7 @@ private fun DetailPanel(sel: Selected?, nowMs: Long, modifier: Modifier) {
     ) {
         if (sel == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                Text("Move over a programme for details.", color = scheme.onSurfaceVariant)
+                Text(stringResource(R.string.guide_move_over), color = scheme.onSurfaceVariant)
             }
             return@Row
         }
@@ -642,22 +657,22 @@ private fun DetailPanel(sel: Selected?, nowMs: Long, modifier: Modifier) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${sel.channel.name} · ${clock(e.startMs)}–${clock(e.endMs)} · ${(e.endMs - e.startMs) / 60_000} min",
+                    stringResource(R.string.guide_detail_meta, sel.channel.name, clock(e.startMs), clock(e.endMs), (e.endMs - e.startMs) / 60_000),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                 )
                 when {
-                    e.isLive(nowMs) -> Badge("LIVE")
+                    e.isLive(nowMs) -> Badge(stringResource(R.string.badge_live))
                     e.endMs <= nowMs -> when (CatchUp.availability(sel.channel, e, nowMs)) {
-                        Availability.Available -> Badge("CATCH-UP", AppColors.Live)
-                        Availability.Expired -> Badge("EXPIRED", AppColors.Warn)
+                        Availability.Available -> Badge(stringResource(R.string.badge_catchup), AppColors.Live)
+                        Availability.Expired -> Badge(stringResource(R.string.badge_expired), AppColors.Warn)
                         else -> Unit
                     }
                 }
             }
             e.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Text(
-                e.description ?: if (e.infoLoaded) "No description." else "Loading details…",
+                e.description ?: if (e.infoLoaded) stringResource(R.string.guide_no_description) else stringResource(R.string.common_loading_details),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 3,

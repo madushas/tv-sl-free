@@ -17,7 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,6 +28,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.replayable
@@ -72,7 +75,7 @@ class RewindViewModel(private val c: AppContainer) : ViewModel() {
             delay(200)
             _ui.value = catching { c.epg.replayable(channel, c.channels.lineupIds) }.fold(
                 onSuccess = { RewindUi(channel = channel, shows = it) },
-                onFailure = { RewindUi(channel = channel, error = it.message ?: "Couldn't load ${channel.name}.") },
+                onFailure = { RewindUi(channel = channel, error = it.message ?: c.app.getString(R.string.rewind_load_failed, channel.name)) },
             )
         }
     }
@@ -104,9 +107,9 @@ fun RewindScreen(onCatchup: (Channel, Long) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
-        ScreenHeader("Rewind TV", subtitle = "Programmes that already aired. Pick one to watch it from the start.")
+        ScreenHeader(stringResource(R.string.rewind_title), subtitle = stringResource(R.string.rewind_subtitle))
         if (vm.provider == TvProvider.PEO_PUBLIC) {
-            Note("Rewind TV needs a PEO TV account. Open Sources, switch to PEO TV and sign in.")
+            Note(stringResource(R.string.rewind_needs_account))
         } else {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 LazyColumn(Modifier.width(300.dp).fillMaxHeight().focusRestorer()) {
@@ -123,11 +126,11 @@ fun RewindScreen(onCatchup: (Channel, Long) -> Unit) {
                     val channel = ui.channel
                     val error = ui.error
                     when {
-                        channels == null -> Note("Loading channels…")
-                        channel == null -> Note("Choose a channel.")
-                        ui.loading -> Note("Loading ${channel.name}…")
+                        channels == null -> Note(stringResource(R.string.common_loading_channels))
+                        channel == null -> Note(stringResource(R.string.rewind_choose_channel))
+                        ui.loading -> Note(stringResource(R.string.rewind_loading_channel, channel.name))
                         error != null -> ErrorRetry(error, onRetry = vm::retry, autoFocus = false)
-                        ui.shows.isEmpty() -> Note("Nothing to rewind on ${channel.name} yet.")
+                        ui.shows.isEmpty() -> Note(stringResource(R.string.rewind_nothing, channel.name))
                         else -> ProgrammeList(channel, ui.shows, onCatchup)
                     }
                 }
@@ -138,11 +141,12 @@ fun RewindScreen(onCatchup: (Channel, Long) -> Unit) {
 
 @Composable
 private fun ProgrammeList(channel: Channel, shows: List<EpgEntry>, onCatchup: (Channel, Long) -> Unit) {
+    val context = LocalContext.current
     val rows = remember(shows) {
         buildList<RewindRow> {
             var last: String? = null
             shows.forEach { e ->
-                val label = dayLabel(e.startMs)
+                val label = dayLabel(context, e.startMs)
                 if (label != last) { add(RewindRow.Day(label)); last = label }
                 add(RewindRow.Show(e))
             }
@@ -161,7 +165,7 @@ private fun ProgrammeList(channel: Channel, shows: List<EpgEntry>, onCatchup: (C
                     selected = false,
                     onClick = { onCatchup(channel, row.entry.startMs) },
                     headlineContent = { Text(row.entry.title, maxLines = 1) },
-                    supportingContent = { Text("${clock(row.entry.startMs)} – ${clock(row.entry.endMs)} · ${(row.entry.endMs - row.entry.startMs) / 60_000} min") },
+                    supportingContent = { Text(stringResource(R.string.rewind_time_range, clock(row.entry.startMs), clock(row.entry.endMs), (row.entry.endMs - row.entry.startMs) / 60_000)) },
                 )
             }
         }
@@ -173,13 +177,13 @@ private fun Note(text: String) {
     Text(text, modifier = Modifier.padding(start = 16.dp, top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-private fun dayLabel(ms: Long): String {
+private fun dayLabel(context: android.content.Context, ms: Long): String {
     val zone = ZoneId.systemDefault()
     val day = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
     val today = LocalDate.now(zone)
     return when (day) {
-        today -> "Today"
-        today.minusDays(1) -> "Yesterday"
+        today -> context.getString(R.string.guide_today)
+        today.minusDays(1) -> context.getString(R.string.guide_yesterday)
         else -> DateTimeFormatter.ofPattern("EEEE d MMM", Locale.getDefault()).format(day)
     }
 }

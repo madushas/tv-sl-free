@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.ViewModel
@@ -33,6 +34,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.madusha.sltv.App
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.ScreenHeader
@@ -119,8 +121,8 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
         Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV),
     ) {
         ScreenHeader(
-            "Sources & accounts",
-            subtitle = "Three engines. Switching restarts the app; favourites, hidden channels and parental settings are kept.",
+            stringResource(R.string.sources_title),
+            subtitle = stringResource(R.string.sources_subtitle),
         )
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             val freeActive = vm.active == TvProvider.PEO_PUBLIC
@@ -130,16 +132,20 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
             SourceCard(
                 modifier = Modifier.weight(1f),
                 name = TvProvider.PEO_PUBLIC.displayName,
-                tagline = "Guest mode — just watch.",
-                facts = listOf("No account or sign-in", "About 17 free PEO TV channels", "Works on any connection"),
+                tagline = stringResource(R.string.sources_free_tagline),
+                facts = listOf(
+                    stringResource(R.string.sources_free_fact_1),
+                    stringResource(R.string.sources_free_fact_2),
+                    stringResource(R.string.sources_free_fact_3),
+                ),
                 status = null,
                 active = freeActive,
             ) {
                 if (freeActive) {
-                    Text("You're watching this engine.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.sources_watching_engine), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Button(onClick = { confirm = TvProvider.PEO_PUBLIC }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Switch to ${TvProvider.PEO_PUBLIC.displayName}")
+                        Text(stringResource(R.string.sources_switch_to, TvProvider.PEO_PUBLIC.displayName))
                     }
                 }
             }
@@ -147,77 +153,84 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
             SourceCard(
                 modifier = Modifier.weight(1f),
                 name = TvProvider.PEO_ACCOUNT.displayName,
-                tagline = "Your own PEO TV account.",
-                facts = listOf("Sign in or create an account", "Replay of past programmes", "Works on any connection"),
+                tagline = stringResource(R.string.sources_peo_tagline),
+                facts = listOf(
+                    stringResource(R.string.sources_peo_fact_1),
+                    stringResource(R.string.sources_peo_fact_2),
+                    stringResource(R.string.sources_peo_fact_3),
+                ),
                 status = when (peoSignedIn) {
-                    true -> peoPhone?.let { "Signed in · $it" } ?: "Signed in"
-                    false -> "Not signed in"
+                    true -> peoPhone?.let { stringResource(R.string.sources_signed_in_as, it) } ?: stringResource(R.string.sources_signed_in)
+                    false -> stringResource(R.string.sources_not_signed_in)
                     null -> null
                 },
                 active = peoActive,
             ) {
                 if (!peoActive) {
                     Button(onClick = { confirm = TvProvider.PEO_ACCOUNT }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Switch to ${TvProvider.PEO_ACCOUNT.displayName}")
+                        Text(stringResource(R.string.sources_switch_to, TvProvider.PEO_ACCOUNT.displayName))
                     }
                     if (peoSignedIn == false) {
                         Text(
-                            "You'll sign in or sign up after the restart.",
+                            stringResource(R.string.sources_peo_signin_after_restart),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 } else {
-                    Button(onClick = { vm.signOutPeo(onPeoSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+                    Button(onClick = { vm.signOutPeo(onPeoSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_sign_out)) }
                 }
             }
 
             SourceCard(
                 modifier = Modifier.weight(1f),
                 name = TvProvider.DIALOG.displayName,
-                tagline = "Your own Dialog subscription.",
-                facts = listOf("Full lineup with catch-up and age ratings", "Plays only on a Dialog connection"),
+                tagline = stringResource(R.string.sources_dialog_tagline),
+                facts = listOf(
+                    stringResource(R.string.sources_dialog_fact_1),
+                    stringResource(R.string.sources_dialog_fact_2),
+                ),
                 status = when (signedIn) {
-                    true -> "Signed in"
-                    false -> "Not signed in"
+                    true -> stringResource(R.string.sources_signed_in)
+                    false -> stringResource(R.string.sources_not_signed_in)
                     null -> null
                 },
                 active = dialogActive,
             ) {
                 if (!dialogActive) {
                     Button(onClick = { confirm = TvProvider.DIALOG }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Switch to ${TvProvider.DIALOG.displayName}")
+                        Text(stringResource(R.string.sources_switch_to, TvProvider.DIALOG.displayName))
                     }
                     if (signedIn == false) {
                         Text(
-                            "You'll be asked to sign in after the restart.",
+                            stringResource(R.string.sources_signin_after_restart),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 } else {
-                    Button(onClick = onOpenDevices, modifier = Modifier.fillMaxWidth()) { Text("Registered devices") }
-                    Button(onClick = { vm.signOut(onSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+                    Button(onClick = onOpenDevices, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.devices_title)) }
+                    Button(onClick = { vm.signOut(onSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_sign_out)) }
                     if (deviceId.isNotBlank()) {
                         var reveal by remember { mutableStateOf(false) }
                         var confirmForget by remember { mutableStateOf(false) }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                "Advanced · device ID ${if (reveal) deviceId else maskDeviceId(deviceId)}",
+                                stringResource(R.string.sources_advanced_device_id, if (reveal) deviceId else maskDeviceId(deviceId)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Button(onClick = { reveal = !reveal }) { Text(if (reveal) "Hide" else "Show") }
+                            Button(onClick = { reveal = !reveal }) { Text(stringResource(if (reveal) R.string.common_hide else R.string.common_show)) }
                         }
                         if (deviceForgotten) {
                             Text(
-                                "New device ID generated. Pair this TV again to sign in.",
+                                stringResource(R.string.sources_device_forgotten),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         } else {
                             Button(onClick = { confirmForget = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text("Forget this device")
+                                Text(stringResource(R.string.sources_forget_device))
                             }
                         }
                         if (confirmForget) {
@@ -226,15 +239,15 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                                     Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         val cancelFocus = remember { FocusRequester() }
                                         LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
-                                        Text("Forget this device?", style = MaterialTheme.typography.titleLarge)
+                                        Text(stringResource(R.string.sources_forget_title), style = MaterialTheme.typography.titleLarge)
                                         Text(
-                                            "A new device ID is generated and this TV must be paired again to sign in.",
+                                            stringResource(R.string.sources_forget_body),
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        Button(onClick = { confirmForget = false; vm.forgetDevice() }) { Text("Forget") }
+                                        Button(onClick = { confirmForget = false; vm.forgetDevice() }) { Text(stringResource(R.string.sources_forget)) }
                                         Button(onClick = { confirmForget = false }, modifier = Modifier.focusRequester(cancelFocus)) {
-                                            Text("Cancel")
+                                            Text(stringResource(R.string.common_cancel))
                                         }
                                     }
                                 }
@@ -252,14 +265,14 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                 Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val cancelFocus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
-                    Text("Switch to ${next.displayName}?", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.sources_switch_title, next.displayName), style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "The app restarts. Favourites, hidden channels and parental settings are kept.",
+                        stringResource(R.string.sources_switch_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = { vm.switchTo(next) }) { Text("Switch and restart") }
-                    Button(onClick = { confirm = null }, modifier = Modifier.focusRequester(cancelFocus)) { Text("Cancel") }
+                    Button(onClick = { vm.switchTo(next) }) { Text(stringResource(R.string.sources_switch_restart)) }
+                    Button(onClick = { confirm = null }, modifier = Modifier.focusRequester(cancelFocus)) { Text(stringResource(R.string.common_cancel)) }
                 }
             }
         }
@@ -289,13 +302,13 @@ private fun SourceCard(
             Text(name, style = MaterialTheme.typography.headlineSmall)
             if (active) {
                 Box(Modifier.background(scheme.primary.copy(alpha = 0.22f), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) {
-                    Text("ACTIVE", style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                    Text(stringResource(R.string.sources_active_badge), style = MaterialTheme.typography.labelSmall, color = scheme.primary)
                 }
             }
         }
         Text(tagline, style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            facts.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium) }
+            facts.forEach { Text(stringResource(R.string.sources_fact_bullet, it), style = MaterialTheme.typography.bodyMedium) }
         }
         status?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = scheme.primary) }
         Spacer(Modifier.weight(1f))

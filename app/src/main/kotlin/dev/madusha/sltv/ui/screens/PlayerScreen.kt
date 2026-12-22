@@ -44,6 +44,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +61,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.ImageUrls
 import dev.madusha.sltv.core.data.NowInfo
@@ -142,7 +144,7 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspec
         // PiP is video only: overlays, panels and the PIN gate come back when the window expands.
         if (!inPip) {
             if (state.loading && state.error == null && state.gate == null) {
-                Text("Loading…", Modifier.align(Alignment.Center), color = Color.White.copy(alpha = 0.75f))
+                Text(stringResource(R.string.player_loading), Modifier.align(Alignment.Center), color = Color.White.copy(alpha = 0.75f))
             }
             state.error?.let { ErrorRetry(it, onRetry = vm::retry) }
             if (!online) OfflineBanner(Modifier.align(Alignment.TopCenter))
@@ -187,10 +189,10 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspec
 
             state.gate?.let { reason ->
                 PinOverlay(
-                    title = "PIN required",
+                    title = stringResource(R.string.pin_required),
                     subtitle = when (reason) {
-                        BlockReason.ChannelLocked -> "${state.channel?.name ?: "This channel"} is locked."
-                        is BlockReason.Rating -> "This programme is rated ${reason.minAge}+."
+                        BlockReason.ChannelLocked -> stringResource(R.string.player_channel_locked, state.channel?.name ?: stringResource(R.string.player_this_channel))
+                        is BlockReason.Rating -> stringResource(R.string.player_programme_rated, reason.minAge)
                     },
                     error = state.pinError,
                     busy = state.pinBusy,
@@ -259,12 +261,12 @@ private fun PlayerBanner(s: PlayerState) {
                 color = Color.White,
             )
             when (val m = s.mode) {
-                PlayMode.Live -> if (s.behindLiveMs > 0) Badge("−${fmtDuration(s.behindLiveMs)} behind live", AppColors.Warn) else Badge("LIVE")
-                is PlayMode.CatchUp -> Badge("CATCH-UP · ${dayTime(m.entry.startMs)}", AppColors.Warn)
+                PlayMode.Live -> if (s.behindLiveMs > 0) Badge(stringResource(R.string.player_behind_live, fmtDuration(s.behindLiveMs)), AppColors.Warn) else Badge(stringResource(R.string.badge_live))
+                is PlayMode.CatchUp -> Badge(stringResource(R.string.player_catchup_time, dayTime(m.entry.startMs)), AppColors.Warn)
             }
-            if (s.paused) Badge("PAUSED", Color.White)
+            if (s.paused) Badge(stringResource(R.string.badge_paused), Color.White)
             if (s.playbackSpeed != 1f) Badge("${s.playbackSpeed}x", Color.White)
-            if (s.captionsOn) Badge("CC", Color.White)
+            if (s.captionsOn) Badge(stringResource(R.string.player_cc), Color.White)
         }
         if (now != null) {
             Text(
@@ -290,7 +292,7 @@ private fun PlayerBanner(s: PlayerState) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         now.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White) }
                         Text(
-                            now.description ?: if (now.infoLoaded) "No description available." else "Loading details…",
+                            now.description ?: if (now.infoLoaded) stringResource(R.string.player_no_description) else stringResource(R.string.common_loading_details),
                             style = MaterialTheme.typography.bodyMedium,
                             color = scheme.onSurfaceVariant,
                             maxLines = 5,
@@ -300,13 +302,13 @@ private fun PlayerBanner(s: PlayerState) {
                 }
             }
         } else if (s.isLive) {
-            Text("Programme information loading…", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            Text(stringResource(R.string.player_programme_info_loading), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         }
         s.next?.takeIf { s.isLive }?.let {
-            Text("Next ${clock(it.startMs)}   ${it.title}", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(R.string.player_next, clock(it.startMs), it.title), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
-            if (s.isLive) "◀ Channels    ▶ Options    ▲▼ Zap    OK Details" else "◀▶ Seek 10 s    OK Pause    ▲ Options    ▼ Channels",
+            if (s.isLive) stringResource(R.string.player_controls_live) else stringResource(R.string.player_controls_catchup),
             style = MaterialTheme.typography.labelLarge,
             color = scheme.onSurfaceVariant,
         )
@@ -337,11 +339,11 @@ private fun ChannelPanel(
     LaunchedEffect(favoritesOnly) { currentFocus.requestFocusWithRetry() }
     Column(modifier.width(400.dp).fillMaxHeight().background(AppColors.Scrim)) {
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilterChip("All", !favoritesOnly, { if (favoritesOnly) onToggleFilter() })
-            FilterChip("★ Favourites", favoritesOnly, { if (!favoritesOnly) onToggleFilter() })
+            FilterChip(stringResource(R.string.player_all), !favoritesOnly, { if (favoritesOnly) onToggleFilter() })
+            FilterChip(stringResource(R.string.player_star_favourites), favoritesOnly, { if (!favoritesOnly) onToggleFilter() })
         }
         if (shown.isEmpty()) {
-            Text("No favourites yet — hold OK on a channel to add one.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.player_no_favourites), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         LazyColumn(state = listState, modifier = Modifier.weight(1f).focusRestorer(), contentPadding = PaddingValues(12.dp)) {
             itemsIndexed(shown, key = { _, ch -> ch.id }, contentType = { _, _ -> "ch" }) { i, ch ->
@@ -352,7 +354,7 @@ private fun ChannelPanel(
                     headlineContent = { Text(listOfNotNull(ch.number?.toString(), ch.name).joinToString("  "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = airing[ch.id]?.let { n -> { Text(n.title, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                     trailingContent = if (ch.id in favoriteIds) {
-                        { Icon(Icons.Filled.Star, "Favourite", tint = AppColors.Star) }
+                        { Icon(Icons.Filled.Star, stringResource(R.string.cd_favourite), tint = AppColors.Star) }
                     } else null,
                     modifier = if (i == index) Modifier.focusRequester(currentFocus) else Modifier,
                 )
@@ -381,7 +383,7 @@ private fun FlipStrip(channels: List<Channel>, airingFlow: StateFlow<Map<Long, N
             ) {
                 Text(ch.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, color = Color.White)
                 Text(
-                    airing[ch.id]?.title ?: "On air",
+                    airing[ch.id]?.title ?: stringResource(R.string.channel_on_air),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall,
@@ -414,15 +416,17 @@ internal fun trackMenuItems(
     text: List<TextOption>,
     onAudio: (AudioOption) -> Unit,
     onText: (TextOption) -> Unit,
+    audioTitle: String,
+    subtitlesTitle: String,
 ): List<MenuItem> = buildList {
     if (audio.size > 1) {
-        add(MenuItem.Section("Audio"))
+        add(MenuItem.Section(audioTitle))
         audio.forEachIndexed { i, opt ->
             add(MenuItem.Action(opt.label, { onAudio(opt) }, value = if (opt.selected) "●" else null, selected = opt.selected, key = "audio:$i:${opt.label}"))
         }
     }
     if (text.size > 1) {
-        add(MenuItem.Section("Subtitles"))
+        add(MenuItem.Section(subtitlesTitle))
         text.forEachIndexed { i, opt ->
             add(MenuItem.Action(opt.label, { onText(opt) }, value = if (opt.selected) "●" else null, selected = opt.selected, key = "text:$i:${opt.label}"))
         }
@@ -437,37 +441,37 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
     // optional "Back to live"/"Watch from the start" rows, so on a normal live channel nothing could take
     // focus and the panel opened but the D-pad did nothing.
     val items = buildList<MenuItem> {
-        add(MenuItem.Section("Playback"))
+        add(MenuItem.Section(stringResource(R.string.player_section_playback)))
         if (!s.isLive) {
-            add(MenuItem.Action("Back to live", vm::backToLive))
+            add(MenuItem.Action(stringResource(R.string.player_back_to_live), vm::backToLive))
         } else if (s.canWatchFromStart) {
-            add(MenuItem.Action("Watch from the start", vm::watchFromStart, supporting = "Catch-up · ${s.now?.title}"))
+            add(MenuItem.Action(stringResource(R.string.player_watch_from_start), vm::watchFromStart, supporting = stringResource(R.string.player_watch_from_start_supporting, s.now?.title.orEmpty())))
         }
         if (s.isLive && s.now != null) {
-            add(MenuItem.Action("Back to programme start", vm::rewindToProgrammeStart, supporting = "Uses the live buffer"))
+            add(MenuItem.Action(stringResource(R.string.player_back_to_start), vm::rewindToProgrammeStart, supporting = stringResource(R.string.player_back_to_start_supporting)))
         }
-        add(MenuItem.Action("Rewind 30 s", { vm.seekBy(-30_000) }))
-        add(MenuItem.Action("Forward 30 s", { vm.seekBy(30_000) }))
-        add(MenuItem.Action("Speed", vm::cycleSpeed, value = "${s.playbackSpeed}x"))
-        add(MenuItem.Action("Sleep timer", vm::cycleSleepTimer, value = when (s.sleepMinutes) {
-            0 -> "Off"
-            SleepSteps.UNTIL_PROGRAMME_END -> "Until show ends"
-            else -> "${s.sleepMinutes} min"
-        }, supporting = "Stops playback and closes the player"))
-        if (ch != null) add(MenuItem.Action(if (fav) "Remove from favourites" else "Add to favourites", { vm.toggleFavorite(ch) }))
+        add(MenuItem.Action(stringResource(R.string.player_rewind_30), { vm.seekBy(-30_000) }))
+        add(MenuItem.Action(stringResource(R.string.player_forward_30), { vm.seekBy(30_000) }))
+        add(MenuItem.Action(stringResource(R.string.player_speed), vm::cycleSpeed, value = "${s.playbackSpeed}x"))
+        add(MenuItem.Action(stringResource(R.string.player_sleep_timer), vm::cycleSleepTimer, value = when (s.sleepMinutes) {
+            0 -> stringResource(R.string.player_sleep_off_value)
+            SleepSteps.UNTIL_PROGRAMME_END -> stringResource(R.string.player_sleep_until_end_value)
+            else -> stringResource(R.string.player_sleep_min_value, s.sleepMinutes)
+        }, supporting = stringResource(R.string.player_sleep_supporting)))
+        if (ch != null) add(MenuItem.Action(stringResource(if (fav) R.string.channel_remove_favourite else R.string.channel_add_favourite), { vm.toggleFavorite(ch) }))
         if (s.past.isNotEmpty()) {
-            add(MenuItem.Section("Past programmes"))
+            add(MenuItem.Section(stringResource(R.string.player_section_past)))
             s.past.forEach { e ->
-                add(MenuItem.Action(e.title, { vm.playPast(e) }, supporting = "${dayTime(e.startMs)} · ${(e.endMs - e.startMs) / 60_000} min"))
+                add(MenuItem.Action(e.title, { vm.playPast(e) }, supporting = stringResource(R.string.player_past_supporting, dayTime(e.startMs), (e.endMs - e.startMs) / 60_000)))
             }
         }
-        add(MenuItem.Section("Video quality"))
+        add(MenuItem.Section(stringResource(R.string.player_section_quality)))
         StreamQuality.entries.forEach { q ->
-            add(MenuItem.Action(q.label, { vm.setQuality(q) }, value = if (q == s.quality) "●" else null, selected = q == s.quality))
+            add(MenuItem.Action(stringResource(q.labelRes), { vm.setQuality(q) }, value = if (q == s.quality) "●" else null, selected = q == s.quality))
         }
-        addAll(trackMenuItems(s.audio, s.text, vm::selectAudio, vm::selectText))
-        add(MenuItem.Section("Channel"))
-        add(MenuItem.Action("Hide this channel", vm::hideCurrent, supporting = "Removes it from Live and zapping. Restore in Settings › Hidden channels"))
+        addAll(trackMenuItems(s.audio, s.text, vm::selectAudio, vm::selectText, stringResource(R.string.player_section_audio), stringResource(R.string.player_section_subtitles)))
+        add(MenuItem.Section(stringResource(R.string.player_section_channel)))
+        add(MenuItem.Action(stringResource(R.string.channel_hide), vm::hideCurrent, supporting = stringResource(R.string.player_hide_supporting)))
     }
     val firstAction = items.indexOfFirst { it is MenuItem.Action }
     val listFocus = remember { FocusRequester() }

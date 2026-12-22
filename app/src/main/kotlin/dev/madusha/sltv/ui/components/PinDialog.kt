@@ -27,6 +27,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import dev.madusha.sltv.ui.util.androidKeyCode
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import dev.madusha.sltv.R
 
 
 /**
@@ -53,6 +55,7 @@ fun PinPad(
 ) {
     var pin by remember { mutableStateOf("") }
     val first = remember { FocusRequester() }
+    val dotsDescription = stringResource(R.string.pin_dots_description, pin.length)
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     LaunchedEffect(error) { if (error != null) pin = "" } // wrong PIN → start over
 
@@ -82,7 +85,7 @@ fun PinPad(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier
                 .padding(vertical = 6.dp)
-                .semantics { contentDescription = "PIN, ${pin.length} of 4 digits entered" },
+                .semantics { contentDescription = dotsDescription },
         ) {
             repeat(4) { i ->
                 Box(
@@ -94,7 +97,7 @@ fun PinPad(
             }
         }
         Text(
-            error ?: if (busy) "Checking…" else " ",
+            error ?: if (busy) stringResource(R.string.pin_checking) else " ",
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodySmall,
             color = if (error != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,

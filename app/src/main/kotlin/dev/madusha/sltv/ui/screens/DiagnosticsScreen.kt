@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.Request
 
+// Developer-facing screen: its labels stay in English on purpose (only user-facing UI copy is localised).
+
 data class HostProbe(val host: String, val reachable: Boolean, val ms: Long, val detail: String)
 
 class DiagnosticsViewModel(private val c: AppContainer) : ViewModel() {

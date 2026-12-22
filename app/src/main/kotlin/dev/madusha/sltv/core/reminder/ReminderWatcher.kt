@@ -83,7 +83,7 @@ class ReminderWatcher(
         val due = catching { store.claimDue(System.currentTimeMillis()) }.getOrDefault(emptyList())
         if (due.isEmpty()) return
         // tryEmit: no suspension point between the claim and the banner, so a cancelled loop cannot eat it.
-        _notices.tryEmit(due.joinToString(" · ") { "${it.title} is starting on ${it.channelName}" })
+        _notices.tryEmit(due.joinToString(" · ") { context.getString(R.string.reminder_notice, it.title, it.channelName) })
         if (!uiVisible) due.forEach { ReminderNotifications.post(context, it) }
     }
 
@@ -111,14 +111,14 @@ private object ReminderNotifications {
         if (!nm.areNotificationsEnabled()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Programme reminders", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(CHANNEL_ID, context.getString(R.string.reminder_channel_name), NotificationManager.IMPORTANCE_DEFAULT),
             )
         }
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(r.startMs))
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("${r.title} is starting")
-            .setContentText("${r.channelName} · $time")
+            .setContentTitle(context.getString(R.string.reminder_notification_title, r.title))
+            .setContentText(context.getString(R.string.reminder_notification_text, r.channelName, time))
             .setAutoCancel(true)
             .build()
         runCatching { nm.notify("${r.channelId}-${r.startMs}".hashCode(), notification) }

@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,6 +36,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Category
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.NowInfo
@@ -145,7 +147,7 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
             bits.update { it.copy(error = null) }
             val result = if (force) c.channels.refresh(force = true) else c.channels.refreshIfStale()
             result?.onFailure { e ->
-                if (c.channels.channels.value.isNullOrEmpty()) bits.update { it.copy(error = e.message ?: "Couldn't load channels") }
+                if (c.channels.channels.value.isNullOrEmpty()) bits.update { it.copy(error = e.message ?: c.app.getString(R.string.live_couldnt_load)) }
             }
         }
     }
@@ -156,12 +158,12 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
     fun toggleFavorite(channel: Channel) {
         val fav = channel.id in state.value.favoriteIds
         viewModelScope.launch { c.favorites.set(channel.id, !fav) }
-        toast(if (fav) "Removed from Favourites" else "Added to Favourites")
+        toast(c.app.getString(if (fav) R.string.live_removed_favourite else R.string.live_added_favourite))
     }
 
     fun hide(channel: Channel) {
         viewModelScope.launch { c.hidden.hide(channel.id) }
-        toast("${channel.name} hidden — restore it in Settings")
+        toast(c.app.getString(R.string.live_channel_hidden, channel.name))
     }
 
     /** Moves one step within the full lineup and saves the whole order (see ChannelOrder). */
@@ -169,7 +171,7 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         val visible = c.channels.channels.value.orEmpty().map { it.id }
         val ids = ChannelOrder.moved(visible, channel.id, delta)
         if (ids == null) {
-            toast(if (delta < 0) "Already at the top" else "Already at the bottom")
+            toast(c.app.getString(if (delta < 0) R.string.live_already_top else R.string.live_already_bottom))
             return
         }
         viewModelScope.launch { c.channelOrder.save(ids) }
@@ -178,7 +180,7 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
     fun toggleLock(channel: Channel) {
         val locked = channel.id in state.value.lockedIds
         viewModelScope.launch { c.parental.setChannelLocked(channel.id, !locked) }
-        toast(if (locked) "PIN lock removed" else "Locked with PIN")
+        toast(c.app.getString(if (locked) R.string.live_pin_removed else R.string.live_locked_pin))
     }
 
     private fun toast(text: String) = bits.update { it.copy(toast = text) }
@@ -205,10 +207,10 @@ fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit,
     val all = state.channels
     Box(Modifier.fillMaxSize()) {
         when {
-            all == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading channels…") }
+            all == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.common_loading_channels)) }
             all.isEmpty() && state.error != null -> ErrorRetry(state.error.orEmpty(), onRetry = { vm.refresh(force = true) })
             all.isEmpty() -> ErrorRetry(
-                "No channels in your lineup. Retry to fetch it again, or sign in from Settings → Sources & accounts.",
+                stringResource(R.string.live_empty_lineup),
                 onRetry = { vm.refresh(force = true) },
             )
             else -> ChannelGrid(state, nowMs, vm, onChannelSelected, onOptions = { options = it }, unstableIds = unstableIds, memory = memory)
@@ -291,16 +293,16 @@ private fun ChannelGrid(
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                ScreenHeader("Live TV", subtitle = "${vm.engineName} · ${all.size} channels · Hold OK for options")
+                ScreenHeader(stringResource(R.string.live_title), subtitle = stringResource(R.string.live_subtitle, vm.engineName, all.size))
                 LazyRow(
                     modifier = Modifier.focusRestorer(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(vertical = 2.dp),
                 ) {
-                    item(key = "all") { FilterChip("All  ${all.size}", plain, { vm.setFilter(LiveFilter.All) }) }
-                    item(key = "fav") { FilterChip("Favourites  ${state.favorites.size}", state.filter == LiveFilter.Favorites, { vm.setFilter(LiveFilter.Favorites) }) }
+                    item(key = "all") { FilterChip(stringResource(R.string.live_filter_all, all.size), plain, { vm.setFilter(LiveFilter.All) }) }
+                    item(key = "fav") { FilterChip(stringResource(R.string.live_filter_favourites, state.favorites.size), state.filter == LiveFilter.Favorites, { vm.setFilter(LiveFilter.Favorites) }) }
                     items(state.categories, key = { "cat-${it.name}" }) { cat ->
-                        FilterChip("${cat.name}  ${cat.channelIds.size}", state.category == cat.name, { vm.setCategory(cat.name) })
+                        FilterChip(stringResource(R.string.live_filter_category, cat.name, cat.channelIds.size), state.category == cat.name, { vm.setCategory(cat.name) })
                     }
                 }
             }
@@ -311,7 +313,7 @@ private fun ChannelGrid(
             if (resume != null) {
                 item(key = "resume", span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Continue watching", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.live_continue_watching), style = MaterialTheme.typography.titleMedium)
                         card(resume, "resume-${resume.id}", Modifier.width(220.dp))
                     }
                 }
@@ -319,7 +321,7 @@ private fun ChannelGrid(
             if (state.favorites.isNotEmpty()) {
                 item(key = "favRow", span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Favourites", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.live_favourites), style = MaterialTheme.typography.titleMedium)
                         LazyRow(
                             modifier = Modifier.focusRestorer(),
                             horizontalArrangement = Arrangement.spacedBy(Dimens.Gap),
@@ -331,12 +333,12 @@ private fun ChannelGrid(
                 }
             }
             item(key = "allTitle", span = { GridItemSpan(maxLineSpan) }) {
-                Text("All channels  ${shown.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+                Text(stringResource(R.string.live_all_channels, shown.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
             }
         } else if (shown.isEmpty()) {
             item(key = "noFav", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    "No favourites yet. Hold OK on any channel to add it — favourites are stored on this device.",
+                    stringResource(R.string.live_no_favourites),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 24.dp),
                 )

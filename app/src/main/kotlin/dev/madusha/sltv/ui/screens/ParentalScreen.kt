@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +24,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
+import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.parental.ParentalState
 import dev.madusha.sltv.core.parental.VerifyResult
@@ -103,7 +105,7 @@ class ParentalViewModel(private val c: AppContainer) : ViewModel() {
     private fun confirmNew(pin: String, current: String?) {
         if (pin != pending) {
             pending = null
-            _ui.value = ParentalUi(step = if (current == null) ParentalStep.SetNew else ParentalStep.ChangeNew, error = "PINs didn't match — try again.")
+            _ui.value = ParentalUi(step = if (current == null) ParentalStep.SetNew else ParentalStep.ChangeNew, error = c.app.getString(R.string.parental_pins_mismatch))
             return
         }
         viewModelScope.launch {
@@ -122,9 +124,9 @@ class ParentalViewModel(private val c: AppContainer) : ViewModel() {
             _ui.update { it.copy(busy = true, error = null) }
             when (val r = c.parental.verify(pin)) {
                 VerifyResult.Ok -> { _ui.update { it.copy(busy = false) }; onOk() }
-                is VerifyResult.Wrong -> _ui.update { it.copy(busy = false, error = "Wrong PIN. ${r.attemptsLeft} left.") }
+                is VerifyResult.Wrong -> _ui.update { it.copy(busy = false, error = c.app.getString(R.string.parental_wrong_pin, r.attemptsLeft)) }
                 is VerifyResult.LockedOut -> _ui.update {
-                    it.copy(busy = false, error = "Locked. Try again in ${(r.untilMs - System.currentTimeMillis()) / 60_000 + 1} min.")
+                    it.copy(busy = false, error = c.app.getString(R.string.parental_locked_out, (r.untilMs - System.currentTimeMillis()) / 60_000 + 1))
                 }
             }
         }
@@ -172,12 +174,12 @@ fun ParentalScreen(onSignedOut: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         when (ui.step) {
-            ParentalStep.Enter -> PinOverlay("Enter PIN", vm::onPin, subtitle = "Parental controls are protected", error = ui.error, busy = ui.busy)
-            ParentalStep.SetNew -> PinOverlay("Choose a 4-digit PIN", vm::onPin, error = ui.error, onCancel = { vm.goTo(ParentalStep.Menu) })
-            ParentalStep.SetConfirm -> PinOverlay("Confirm PIN", vm::onPin, busy = ui.busy, error = ui.error, onCancel = { vm.goTo(ParentalStep.Menu) })
-            ParentalStep.ChangeCurrent -> PinOverlay("Current PIN", vm::onPin, error = ui.error, busy = ui.busy, onCancel = { vm.goTo(ParentalStep.Menu) })
-            ParentalStep.ChangeNew -> PinOverlay("New PIN", vm::onPin, error = ui.error, onCancel = { vm.goTo(ParentalStep.Menu) })
-            ParentalStep.ChangeConfirm -> PinOverlay("Confirm new PIN", vm::onPin, busy = ui.busy, error = ui.error, onCancel = { vm.goTo(ParentalStep.Menu) })
+            ParentalStep.Enter -> PinOverlay(stringResource(R.string.pin_enter), vm::onPin, subtitle = stringResource(R.string.parental_protected), error = ui.error, busy = ui.busy)
+            ParentalStep.SetNew -> PinOverlay(stringResource(R.string.pin_choose), vm::onPin, error = ui.error, onCancel = { vm.goTo(ParentalStep.Menu) })
+            ParentalStep.SetConfirm -> PinOverlay(stringResource(R.string.pin_confirm), vm::onPin, busy = ui.busy, error = ui.error, onCancel = { vm.goTo(ParentalStep.Menu) })
+            ParentalStep.ChangeCurrent -> PinOverlay(stringResource(R.string.pin_current), vm::onPin, error = ui.error, busy = ui.busy, onCancel = { vm.goTo(ParentalStep.Menu) })
+            ParentalStep.ChangeNew -> PinOverlay(stringResource(R.string.pin_new), vm::onPin, error = ui.error, onCancel = { vm.goTo(ParentalStep.Menu) })
+            ParentalStep.ChangeConfirm -> PinOverlay(stringResource(R.string.pin_confirm_new), vm::onPin, busy = ui.busy, error = ui.error, onCancel = { vm.goTo(ParentalStep.Menu) })
             ParentalStep.Channels -> ChannelLocks(channels, st, vm)
             ParentalStep.ConfirmForgot -> ForgotConfirm(onCancel = { vm.goTo(ParentalStep.Menu) }, onConfirm = { vm.forgotPin(onSignedOut) }, hasAccount = vm.hasAccount)
             ParentalStep.Menu -> MenuList(vm, st, ui.error)
@@ -193,27 +195,27 @@ private fun MenuList(vm: ParentalViewModel, st: ParentalState, error: String?) {
     ) {
         item {
             ScreenHeader(
-                "Parental controls",
-                subtitle = "Local to this device. A convenience for the household — not a security boundary.",
+                stringResource(R.string.parental_title),
+                subtitle = stringResource(R.string.parental_subtitle),
             )
         }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)) } }
         if (!st.hasPin) {
-            item { SettingsRow("Set a PIN", { vm.goTo(ParentalStep.SetNew) }, supporting = "Needed to lock channels or block programmes by age rating") }
+            item { SettingsRow(stringResource(R.string.parental_set_pin), { vm.goTo(ParentalStep.SetNew) }, supporting = stringResource(R.string.parental_set_pin_supporting)) }
         } else {
-            item { SettingsRow("Parental controls", { vm.setEnabled(!st.enabled) }, value = if (st.enabled) "On" else "Off") }
+            item { SettingsRow(stringResource(R.string.parental_title), { vm.setEnabled(!st.enabled) }, value = stringResource(if (st.enabled) R.string.common_on else R.string.common_off)) }
             item {
                 SettingsRow(
-                    "Require PIN for programmes rated above", vm::cycleMaxRating,
-                    value = "${st.maxRating}+", supporting = "Press OK to change. Needs programme details, so it applies as titles load.",
+                    stringResource(R.string.parental_require_above), vm::cycleMaxRating,
+                    value = stringResource(R.string.parental_rating_value, st.maxRating), supporting = stringResource(R.string.parental_require_above_supporting),
                 )
             }
-            item { SettingsRow("Locked channels", { vm.goTo(ParentalStep.Channels) }, value = st.lockedChannelIds.size.toString()) }
-            item { SettingsRow("Change PIN", { vm.goTo(ParentalStep.ChangeCurrent) }) }
+            item { SettingsRow(stringResource(R.string.parental_locked_channels), { vm.goTo(ParentalStep.Channels) }, value = st.lockedChannelIds.size.toString()) }
+            item { SettingsRow(stringResource(R.string.parental_change_pin), { vm.goTo(ParentalStep.ChangeCurrent) }) }
             item {
                 SettingsRow(
-                    "Forgot PIN", { vm.goTo(ParentalStep.ConfirmForgot) },
-                    supporting = "Signs this device out and removes all parental settings",
+                    stringResource(R.string.parental_forgot_pin), { vm.goTo(ParentalStep.ConfirmForgot) },
+                    supporting = stringResource(R.string.parental_forgot_pin_supporting),
                 )
             }
         }
@@ -223,13 +225,13 @@ private fun MenuList(vm: ParentalViewModel, st: ParentalState, error: String?) {
 @Composable
 private fun ChannelLocks(channels: List<Channel>, st: ParentalState, vm: ParentalViewModel) {
     Column(Modifier.fillMaxSize().padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV)) {
-        ScreenHeader("Locked channels", subtitle = "Locked channels ask for the PIN each time you open the player.")
+        ScreenHeader(stringResource(R.string.parental_locked_channels), subtitle = stringResource(R.string.parental_locked_channels_subtitle))
         LazyColumn(Modifier.focusRestorer()) {
             items(channels, key = { it.id }) { ch ->
                 SettingsRow(
                     listOfNotNull(ch.number?.toString(), ch.name).joinToString("  "),
                     { vm.toggleLock(ch) },
-                    value = if (ch.id in st.lockedChannelIds) "🔒 Locked" else "",
+                    value = if (ch.id in st.lockedChannelIds) stringResource(R.string.parental_locked_badge) else "",
                 )
             }
         }
@@ -240,14 +242,14 @@ private fun ChannelLocks(channels: List<Channel>, st: ParentalState, vm: Parenta
 private fun ForgotConfirm(onCancel: () -> Unit, onConfirm: () -> Unit, hasAccount: Boolean) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(48.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-            Text("Reset parental controls?", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.parental_reset_title), style = MaterialTheme.typography.headlineSmall)
             Text(
-                if (hasAccount) "This signs the device out and removes the PIN, locked channels and age limit. You'll need to sign in again."
-                else "This removes the PIN, locked channels and age limit.",
+                if (hasAccount) stringResource(R.string.parental_reset_body_account)
+                else stringResource(R.string.parental_reset_body),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onCancel) { Text("Cancel") }
-            Button(onClick = onConfirm) { Text(if (hasAccount) "Sign out and reset" else "Reset") }
+            Button(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
+            Button(onClick = onConfirm) { Text(stringResource(if (hasAccount) R.string.parental_sign_out_and_reset else R.string.common_reset)) }
         }
     }
 }

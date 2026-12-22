@@ -29,7 +29,7 @@ class PlayerMenuItemsTest {
             ),
         )
 
-        val keys = trackMenuItems(audio, text, {}, {}).filterIsInstance<MenuItem.Action>().map { it.key }
+        val keys = trackMenuItems(audio, text, {}, {}, "Audio", "Subtitles").filterIsInstance<MenuItem.Action>().map { it.key }
 
         assertEquals(listOf("audio:0:English", "audio:1:English", "text:0:Off", "text:1:English"), keys)
     }
