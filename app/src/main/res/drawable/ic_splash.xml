@@ -1,6 +1,19 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="288dp" android:height="288dp"
     android:viewportWidth="288" android:viewportHeight="288">
-    <path android:fillColor="#E5484D" android:pathData="M144,144m-72,0a72,72 0,1 1,144 0a72,72 0,1 1,-144 0" />
-    <path android:fillColor="#FFFFFF" android:pathData="M126,108L126,180L186,144Z" />
+    <!-- Splash mark: the launcher emblem inside a disc, matching the app's night-blue and coral. -->
+    <path android:pathData="M144,144 m-144,0 a144,144 0 1 0 288,0 a144,144 0 1 0 -288,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startColor="#12203A" android:endColor="#080C14" android:angle="270" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF5A5F"
+        android:pathData="M108,106 Q100,106 100,114 L100,174 Q100,182 108,182 L156,150.5 Q162,147.3 162,144 Q162,140.7 156,137.5 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeAlpha="0.92"
+        android:pathData="M180.4,128.6 A24,24 0 0 1 180.4,159.4" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeAlpha="0.55"
+        android:pathData="M188.0,122.1 A34,34 0 0 1 188.0,165.9" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeAlpha="0.3"
+        android:pathData="M195.7,115.7 A44,44 0 0 1 195.7,172.3" />
 </vector>

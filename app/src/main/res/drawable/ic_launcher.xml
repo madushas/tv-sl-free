@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp" android:height="288dp"
+    android:viewportWidth="288" android:viewportHeight="288">
+    <!-- Sarala TV mark: a play triangle sending out broadcast waves, on the app's night-blue. -->
+    <path android:pathData="M64,0 L224,0 Q288,0 288,64 L288,224 Q288,288 224,288 L64,288 Q0,288 0,224 L0,64 Q0,0 64,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startColor="#12203A" android:endColor="#080C14" android:angle="270" />
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF5A5F"
+        android:pathData="M108,106 Q100,106 100,114 L100,174 Q100,182 108,182 L156,150.5 Q162,147.3 162,144 Q162,140.7 156,137.5 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeAlpha="0.92"
+        android:pathData="M180.4,128.6 A24,24 0 0 1 180.4,159.4" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeAlpha="0.55"
+        android:pathData="M188.0,122.1 A34,34 0 0 1 188.0,165.9" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeAlpha="0.3"
+        android:pathData="M195.7,115.7 A44,44 0 0 1 195.7,172.3" />
+</vector>
