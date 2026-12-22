@@ -1,15 +1,19 @@
 package dev.madusha.sltv.core.tv.input
 
+import android.media.tv.TvContentRating
 import android.media.tv.TvInputManager
 import android.media.tv.TvInputService
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import android.view.KeyEvent
 import android.view.Surface
 import androidx.media3.common.C
 import dev.madusha.sltv.App
+import dev.madusha.sltv.BuildConfig
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.LiveLink
+import dev.madusha.sltv.core.parental.BlockReason
 import dev.madusha.sltv.core.player.DeviceTier
 import dev.madusha.sltv.core.player.NowPlaying
 import dev.madusha.sltv.core.player.PlayerController
@@ -52,7 +56,6 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
 
     override fun onTune(channelUri: Uri): Boolean {
         if (channelUri == tunedUri) return true
-        notifyContentAllowed()
         tuneJob?.cancel()
         tuneJob = scope.launch {
             val channelId = c.tvInputSync.channelIdFor(channelUri)
@@ -125,6 +128,18 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
 
     private suspend fun play(target: Channel, channelUri: Uri, retune: Boolean) {
         channel = target
+        val block = parentalBlock(target)
+        if (block != null) {
+            // The system Live tab must not bypass the app's PIN/channel locks. The TV app owns the
+            // PIN dialog; the session only refuses the content and reports why.
+            player?.stopPlayback()
+            tunedUri = null
+            notifyContentBlocked(TvContentRating.UNRATED)
+            c.diagnostics.note("parental", "Live tab blocked ${target.name}: $block")
+            if (BuildConfig.DEBUG) Log.w(TAG, "Parental lock, not playing channel ${target.id}: $block")
+            return
+        }
+        notifyContentAllowed()
         notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_TUNING)
         val link = fetchLink(target)
         if (link == null) {
@@ -138,6 +153,13 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
         pc.play(link, settings.quality)
         tunedUri = channelUri
         notifyChannel(channelUri, retune)
+    }
+
+    /** Why the Live tab must not play [target], or null: the same PIN state and channel locks as the player. */
+    private suspend fun parentalBlock(target: Channel): BlockReason? {
+        val state = c.parental.state.first()
+        // The input session has no EPG entry: channel locks are the part that can be checked here.
+        return c.parental.blockReason(state, target, null, emptyMap())
     }
 
     /**
@@ -203,6 +225,7 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
     }
 
     private companion object {
+        const val TAG = "FreeTvInput"
         val HANDLED_KEYS = setOf(
             KeyEvent.KEYCODE_MEDIA_PLAY,
             KeyEvent.KEYCODE_MEDIA_PAUSE,
