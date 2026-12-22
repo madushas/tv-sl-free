@@ -1,17 +1,25 @@
 package dev.madusha.sltv
 
+import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,12 +43,19 @@ import dev.madusha.sltv.ui.screens.ParentalScreen
 import dev.madusha.sltv.ui.screens.PeoLoginScreen
 import dev.madusha.sltv.ui.screens.PlayerScreen
 import dev.madusha.sltv.ui.theme.FreeTvTheme
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as App).container }
     private val appVm: AppViewModel by viewModels {
         viewModelFactory { initializer { AppViewModel(container) } }
     }
+
+    /** True while the activity is the PiP window: the player drops its overlays. */
+    private var inPip by mutableStateOf(false)
+
+    /** Latest video aspect (width / height) reported by the player, used for the PiP window shape. */
+    private var playerAspect = 16f / 9f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen() // before super.onCreate
@@ -49,7 +64,7 @@ class MainActivity : ComponentActivity() {
         openPlayIntent(intent)
         setContent {
             CompositionLocalProvider(LocalContainer provides container) {
-                FreeTvTheme { AppRoot(appVm) }
+                FreeTvTheme { AppRoot(appVm, inPip = inPip, onPlayerAspect = ::onPlayerAspect) }
             }
         }
     }
@@ -60,6 +75,42 @@ class MainActivity : ComponentActivity() {
         openPlayIntent(intent)
     }
 
+    /**
+     * Home while watching shrinks the player into picture-in-picture instead of backgrounding it.
+     * Playback keeps running: a PiP activity is paused but still started, so the player's ON_STOP
+     * release does not fire, and expanding it back resumes without a re-tune.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (appVm.stack.value.lastOrNull() !is Screen.Player) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isInPictureInPictureMode) return
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        enterPictureInPictureMode(pipParams(playerAspect))
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+    }
+
+    /** The player reports its video aspect; while in PiP, reshape the window to match it. */
+    private fun onPlayerAspect(aspect: Float) {
+        playerAspect = aspect
+        if (isInPictureInPictureMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            setPictureInPictureParams(pipParams(aspect))
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun pipParams(aspect: Float): PictureInPictureParams {
+        // The system accepts 1/2.39 … 2.39; clamp (rounded to thousandths) so it never rejects the ratio.
+        val safe = if (aspect.isFinite() && aspect > 0f) aspect.coerceIn(0.42f, 2.39f) else 16f / 9f
+        return PictureInPictureParams.Builder()
+            .setAspectRatio(Rational((safe * 1000).roundToInt(), 1000))
+            .build()
+    }
+
     private fun openPlayIntent(intent: Intent?) {
         val link = WatchNextMapping.parseDeepLink(intent?.dataString) ?: return
         appVm.openPlayLink(link.channelId, link.catchupStartMs)
@@ -67,7 +118,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AppRoot(vm: AppViewModel) {
+private fun AppRoot(vm: AppViewModel, inPip: Boolean, onPlayerAspect: (Float) -> Unit) {
     val stack by vm.stack.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext as App
     val screen = stack.lastOrNull() ?: return
@@ -100,7 +151,13 @@ private fun AppRoot(vm: AppViewModel) {
                     onSignedOut = { vm.reset(Screen.Login) },
                     onPeoSignedOut = { vm.reset(Screen.PeoLogin) },
                 )
-                is Screen.Player -> PlayerScreen(channelId = screen.channelId, catchupStartMs = screen.catchupStartMs, onExit = vm::pop)
+                is Screen.Player -> PlayerScreen(
+                    channelId = screen.channelId,
+                    catchupStartMs = screen.catchupStartMs,
+                    inPip = inPip,
+                    onAspect = onPlayerAspect,
+                    onExit = vm::pop,
+                )
                 Screen.Diagnostics -> DiagnosticsScreen()
                 Screen.HiddenChannels -> HiddenChannelsScreen()
                 Screen.Devices -> DevicesScreen()

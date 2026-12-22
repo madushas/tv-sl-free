@@ -94,7 +94,7 @@ import kotlinx.coroutines.flow.StateFlow
  */
 @Composable
 @OptIn(markerClass = [UnstableApi::class])
-fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
+fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspect: (Float) -> Unit, onExit: () -> Unit) {
     val vm = appViewModel { PlayerViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
     val exo by vm.player.collectAsStateWithLifecycle()
@@ -113,6 +113,8 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
     }
     BackHandler { if (!vm.onBack()) onExit() }
     LaunchedEffect(state.sleepFired) { if (state.sleepFired) onExit() }
+    // The PiP window follows the video shape; this also runs while the activity is paused in PiP.
+    LaunchedEffect(state.aspect) { onAspect(state.aspect) }
 
     Box(
         Modifier
@@ -137,62 +139,65 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, onExit: () -> Unit) {
             modifier = Modifier.fillMaxSize(),
         )
 
-        if (state.loading && state.error == null && state.gate == null) {
-            Text("Loading…", Modifier.align(Alignment.Center), color = Color.White.copy(alpha = 0.75f))
-        }
-        state.error?.let { ErrorRetry(it, onRetry = vm::retry) }
-        if (!online) OfflineBanner(Modifier.align(Alignment.TopCenter))
-        ToastHost(
-            message = state.notice,
-            onTimeout = vm::dismissNotice,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 32.dp),
-        )
-        state.numberEntry?.let {
-            Text(it, Modifier.align(Alignment.TopEnd).padding(48.dp), style = MaterialTheme.typography.displayLarge, color = Color.White)
-        }
-
-        AnimatedVisibility(
-            visible = state.overlay && state.error == null && state.gate == null,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) { PlayerBanner(state) }
-
-        AnimatedVisibility(
-            visible = state.flip.isNotEmpty() && state.error == null && state.panel == Panel.None,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 32.dp),
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) { FlipStrip(state.flip, vm.airing, state.channel?.id) }
-
-        when (state.panel) {
-            Panel.Channels -> ChannelPanel(
-                channelsFlow = vm.channelList,
-                airingFlow = vm.airing,
-                currentId = state.channel?.id,
-                favoriteIds = state.favoriteIds,
-                favoritesOnly = state.favoritesOnly,
-                onPick = vm::tuneTo,
-                onToggleFavorite = vm::toggleFavorite,
-                onToggleFilter = vm::toggleFavoritesOnly,
-                modifier = Modifier.align(Alignment.CenterStart),
+        // PiP is video only: overlays, panels and the PIN gate come back when the window expands.
+        if (!inPip) {
+            if (state.loading && state.error == null && state.gate == null) {
+                Text("Loading…", Modifier.align(Alignment.Center), color = Color.White.copy(alpha = 0.75f))
+            }
+            state.error?.let { ErrorRetry(it, onRetry = vm::retry) }
+            if (!online) OfflineBanner(Modifier.align(Alignment.TopCenter))
+            ToastHost(
+                message = state.notice,
+                onTimeout = vm::dismissNotice,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 32.dp),
             )
-            Panel.Menu -> MenuPanel(state, vm, Modifier.align(Alignment.CenterEnd))
-            Panel.None -> Unit
-        }
+            state.numberEntry?.let {
+                Text(it, Modifier.align(Alignment.TopEnd).padding(48.dp), style = MaterialTheme.typography.displayLarge, color = Color.White)
+            }
 
-        state.gate?.let { reason ->
-            PinOverlay(
-                title = "PIN required",
-                subtitle = when (reason) {
-                    BlockReason.ChannelLocked -> "${state.channel?.name ?: "This channel"} is locked."
-                    is BlockReason.Rating -> "This programme is rated ${reason.minAge}+."
-                },
-                error = state.pinError,
-                busy = state.pinBusy,
-                onSubmit = vm::submitPin,
-                onCancel = onExit,
-            )
+            AnimatedVisibility(
+                visible = state.overlay && state.error == null && state.gate == null,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) { PlayerBanner(state) }
+
+            AnimatedVisibility(
+                visible = state.flip.isNotEmpty() && state.error == null && state.panel == Panel.None,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 32.dp),
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) { FlipStrip(state.flip, vm.airing, state.channel?.id) }
+
+            when (state.panel) {
+                Panel.Channels -> ChannelPanel(
+                    channelsFlow = vm.channelList,
+                    airingFlow = vm.airing,
+                    currentId = state.channel?.id,
+                    favoriteIds = state.favoriteIds,
+                    favoritesOnly = state.favoritesOnly,
+                    onPick = vm::tuneTo,
+                    onToggleFavorite = vm::toggleFavorite,
+                    onToggleFilter = vm::toggleFavoritesOnly,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                )
+                Panel.Menu -> MenuPanel(state, vm, Modifier.align(Alignment.CenterEnd))
+                Panel.None -> Unit
+            }
+
+            state.gate?.let { reason ->
+                PinOverlay(
+                    title = "PIN required",
+                    subtitle = when (reason) {
+                        BlockReason.ChannelLocked -> "${state.channel?.name ?: "This channel"} is locked."
+                        is BlockReason.Rating -> "This programme is rated ${reason.minAge}+."
+                    },
+                    error = state.pinError,
+                    busy = state.pinBusy,
+                    onSubmit = vm::submitPin,
+                    onCancel = onExit,
+                )
+            }
         }
     }
 }
