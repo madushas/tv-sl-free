@@ -1,6 +1,6 @@
-# Free TV
+# Sarala TV
 
-Free TV is a clean-room, remote-first Android TV client that supports several
+Sarala TV is a clean-room, remote-first Android TV client that supports several
 live-TV engines behind one TV-native experience.
 
 It focuses on live playback, guide data, fast channel switching and reliable

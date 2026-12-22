@@ -4,7 +4,7 @@ import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 
 /**
- * One card in the launcher's Free TV preview row. Pure data: [PreviewChannelsPublisher] turns it
+ * One card in the launcher's Sarala TV preview row. Pure data: [PreviewChannelsPublisher] turns it
  * into TvContract.PreviewPrograms values, so the mapping stays testable off-device.
  */
 data class PreviewProgram(
@@ -22,9 +22,9 @@ data class PreviewProgram(
  */
 object PreviewChannelMapping {
     /** Row name on the launcher: the app name, never an engine name. */
-    const val CHANNEL_NAME = "Free TV"
+    const val CHANNEL_NAME = "Sarala TV"
     const val CHANNEL_DESCRIPTION = "Live channels and what's on now"
-    const val LIVE_DESCRIPTION = "Live on Free TV"
+    const val LIVE_DESCRIPTION = "Live on Sarala TV"
 
     /** Cards per snapshot; a launcher row only shows a handful before scrolling. */
     const val MAX_PROGRAMS = 8

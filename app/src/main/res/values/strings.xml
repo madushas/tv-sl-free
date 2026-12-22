@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Free TV</string>
+    <string name="app_name" translatable="false">Sarala TV</string>
 
     <!-- Brands (not translated) -->
     <string name="brand_dialog_play" translatable="false">Dialog Play</string>
@@ -288,7 +288,7 @@
     <string name="settings_video_quality_supporting">Press OK to change · this build caps video at %1$dp</string>
     <string name="settings_resume">Resume last channel on launch</string>
     <string name="settings_watch_next">Watch Next</string>
-    <string name="settings_watch_next_supporting">Continue watching and the Free TV row on the TV home screen · turning it off clears Free TV\'s entries</string>
+    <string name="settings_watch_next_supporting">Continue watching and the Sarala TV row on the TV home screen · turning it off clears Sarala TV\'s entries</string>
     <string name="settings_audio_passthrough">Audio passthrough (HDMI)</string>
     <string name="settings_audio_passthrough_supporting">Bitstream AC3, E-AC3 and DTS to an AV receiver · PCM when the receiver doesn\'t support it</string>
     <string name="settings_section_channels">Channels</string>
@@ -311,7 +311,7 @@
     <string name="settings_section_support">Support</string>
     <string name="settings_diagnostics">Diagnostics</string>
     <string name="settings_section_about">About</string>
-    <string name="settings_about_version">Free TV %1$s · %2$s</string>
+    <string name="settings_about_version">Sarala TV %1$s · %2$s</string>
     <string name="settings_about_license">Licensed under Apache License 2.0. Independent, community-built client — not affiliated with or endorsed by Dialog Axiata.</string>
     <string name="settings_about_stack">Built with Compose for TV, Media3, OkHttp, Room, DataStore, Coil and kotlinx.serialization — each under its own open-source licence (see NOTICE).</string>
     <string name="settings_hidden_subtitle">Select a channel to show it again. This is a local filter; it never changes your entitlements.</string>
@@ -381,17 +381,17 @@
     <string name="reminder_notification_text">%1$s · %2$s</string>
 
     <!-- TV input (Live tab / EPG) -->
-    <string name="tv_input_label">Free TV</string>
-    <string name="tv_input_setup_title">Free TV in your Live tab</string>
-    <string name="tv_input_setup_body">Your channels and what\'s on now appear in the Android TV Live tab and guide. Playback uses the Free TV player.</string>
+    <string name="tv_input_label">Sarala TV</string>
+    <string name="tv_input_setup_title">Sarala TV in your Live tab</string>
+    <string name="tv_input_setup_body">Your channels and what\'s on now appear in the Android TV Live tab and guide. Playback uses the Sarala TV player.</string>
     <string name="tv_input_add">Add channels</string>
     <string name="tv_input_sync">Sync channels</string>
     <string name="tv_input_remove">Remove from Live tab</string>
     <string name="tv_input_syncing">Syncing channels…</string>
     <string name="tv_input_added_state">Channels are in your Live tab.</string>
     <string name="tv_input_not_added">Not added to the Live tab yet.</string>
-    <string name="tv_input_add_failed">Couldn\'t add channels. Open the Free TV app once, then try again.</string>
-    <string name="tv_input_no_channels">No channels yet. Sign in to the Free TV app first.</string>
+    <string name="tv_input_add_failed">Couldn\'t add channels. Open the Sarala TV app once, then try again.</string>
+    <string name="tv_input_no_channels">No channels yet. Sign in to the Sarala TV app first.</string>
     <string name="tv_input_removed">Removed from the Live tab.</string>
     <plurals name="tv_input_added">
         <item quantity="one">%1$d channel added to the Live tab.</item>

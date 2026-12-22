@@ -283,7 +283,7 @@
     <string name="settings_video_quality_supporting">වෙනස් කිරීමට OK ඔබන්න · මෙම අනුවාදය වීඩියෝ %1$dp ට සීමා කරයි</string>
     <string name="settings_resume">ආරම්භයේදී අවසන් නාලිකාව දිගටම යන්න</string>
     <string name="settings_watch_next">Watch Next</string>
-    <string name="settings_watch_next_supporting">නැරඹීම දිගටම කරගෙන යාම සහ රූපවාහිනී මුල් තිරයේ Free TV පේළිය · අක්‍රිය කිරීම Free TV සටහන් ඉවත් කරයි</string>
+    <string name="settings_watch_next_supporting">නැරඹීම දිගටම කරගෙන යාම සහ රූපවාහිනී මුල් තිරයේ Sarala TV පේළිය · අක්‍රිය කිරීම Sarala TV සටහන් ඉවත් කරයි</string>
     <string name="settings_audio_passthrough">ශ්‍රව්‍ය ඍජු සම්ප්‍රේෂණය (HDMI)</string>
     <string name="settings_audio_passthrough_supporting">AC3, E-AC3 සහ DTS AV රිසීවරයකට බිට්ස්ට්‍රීම් කරයි · රිසීවරය නොසහාය දක්වන විට PCM</string>
     <string name="settings_section_channels">නාලිකා</string>
@@ -306,7 +306,7 @@
     <string name="settings_section_support">සහාය</string>
     <string name="settings_diagnostics">රෝග විනිශ්චය</string>
     <string name="settings_section_about">පිළිබඳව</string>
-    <string name="settings_about_version">Free TV %1$s · %2$s</string>
+    <string name="settings_about_version">Sarala TV %1$s · %2$s</string>
     <string name="settings_about_license">Apache License 2.0 යටතේ බලපත්‍රිතයි. ස්වාධීන, ප්‍රජාව විසින් නිර්මිත සේවාදායකයක් — Dialog Axiata සමඟ සම්බන්ධ නොවේ, ඔවුන් අනුමත නොකරයි.</string>
     <string name="settings_about_stack">Compose for TV, Media3, OkHttp, Room, DataStore, Coil සහ kotlinx.serialization සමඟ නිර්මිතයි — එක් එක් දෙය තමන්ගේ විවෘත මූලාශ්‍ර බලපත්‍රය යටතේ (NOTICE බලන්න).</string>
     <string name="settings_hidden_subtitle">නැවත පෙන්වීමට නාලිකාවක් තෝරන්න. මෙය දේශීය පෙරහනක්; එය ඔබේ හිමිකම් කිසිවිටෙකත් වෙනස් නොකරයි.</string>
@@ -376,17 +376,17 @@
     <string name="reminder_notification_text">%1$s · %2$s</string>
 
     <!-- TV input (Live tab / EPG) -->
-    <string name="tv_input_label">Free TV</string>
-    <string name="tv_input_setup_title">ඔබේ Live ටැබයේ Free TV</string>
-    <string name="tv_input_setup_body">ඔබේ නාලිකා සහ දැන් විකාශය වන දේ Android TV Live ටැබයේ සහ මාර්ගෝපදේශයේ දිස්වේ. වාදනය Free TV වාදකය භාවිත කරයි.</string>
+    <string name="tv_input_label">Sarala TV</string>
+    <string name="tv_input_setup_title">ඔබේ Live ටැබයේ Sarala TV</string>
+    <string name="tv_input_setup_body">ඔබේ නාලිකා සහ දැන් විකාශය වන දේ Android TV Live ටැබයේ සහ මාර්ගෝපදේශයේ දිස්වේ. වාදනය Sarala TV වාදකය භාවිත කරයි.</string>
     <string name="tv_input_add">නාලිකා එක් කරන්න</string>
     <string name="tv_input_sync">නාලිකා සමමුහුර්ත කරන්න</string>
     <string name="tv_input_remove">Live ටැබයෙන් ඉවත් කරන්න</string>
     <string name="tv_input_syncing">නාලිකා සමමුහුර්ත වෙමින්…</string>
     <string name="tv_input_added_state">නාලිකා ඔබේ Live ටැබයේ ඇත.</string>
     <string name="tv_input_not_added">තවම Live ටැබයට එක් කර නැත.</string>
-    <string name="tv_input_add_failed">නාලිකා එක් කළ නොහැකි විය. Free TV යෙදුම එක් වරක් විවෘත කර නැවත උත්සාහ කරන්න.</string>
-    <string name="tv_input_no_channels">තවම නාලිකා නැත. පළමුව Free TV යෙදුමට පිවිසෙන්න.</string>
+    <string name="tv_input_add_failed">නාලිකා එක් කළ නොහැකි විය. Sarala TV යෙදුම එක් වරක් විවෘත කර නැවත උත්සාහ කරන්න.</string>
+    <string name="tv_input_no_channels">තවම නාලිකා නැත. පළමුව Sarala TV යෙදුමට පිවිසෙන්න.</string>
     <string name="tv_input_removed">Live ටැබයෙන් ඉවත් කරන ලදී.</string>
     <plurals name="tv_input_added">
         <item quantity="one">Live ටැබයට නාලිකා %1$d එක් කරන ලදී.</item>

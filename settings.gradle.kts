@@ -12,6 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "free-tv"
+rootProject.name = "sarala-tv"
 include(":app")
 include(":baselineprofile")
