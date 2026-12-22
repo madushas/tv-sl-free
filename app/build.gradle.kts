@@ -85,11 +85,6 @@ android {
         isCoreLibraryDesugaringEnabled = true // java.time on API 24/25
     }
 
-    // English-only UI: drops every other locale's strings that AndroidX/Compose/Media3 ship (smaller APK, faster install/dex).
-    androidResources {
-        localeFilters += "en"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true

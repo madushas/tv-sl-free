@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Free TV</string>
+    <string name="app_name" translatable="false">Free TV</string>
 
     <!-- Brands (not translated) -->
     <string name="brand_dialog_play" translatable="false">Dialog Play</string>

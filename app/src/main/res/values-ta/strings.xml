@@ -1,0 +1,395 @@
+<resources>
+
+    <!-- Shared -->
+    <string name="common_retry">மீண்டும் முயற்சி</string>
+    <string name="common_offline">நெட்வொர்க் இணைப்பு இல்லை</string>
+    <string name="common_cancel">ரத்து செய்</string>
+    <string name="common_back">பின்செல்</string>
+    <string name="common_on">இயக்கத்தில்</string>
+    <string name="common_off">அணைப்பில்</string>
+    <string name="common_show">காட்டு</string>
+    <string name="common_hide">மறை</string>
+    <string name="common_reset">மீட்டமை</string>
+    <string name="common_sign_in">உள்நுழை</string>
+    <string name="common_signing_in">உள்நுழைகிறது…</string>
+    <string name="common_sign_out">வெளியேறு</string>
+    <string name="common_continue">தொடர்க</string>
+    <string name="common_verify">சரிபார்</string>
+    <string name="common_password">கடவுச்சொல்</string>
+    <string name="common_loading_channels">சேனல்கள் ஏற்றப்படுகின்றன…</string>
+    <string name="common_loading_details">விவரங்கள் ஏற்றப்படுகின்றன…</string>
+    <string name="common_code_from_sms">குறுஞ்செய்தியில் வந்த குறியீடு</string>
+    <string name="common_enter_code">குறுஞ்செய்தியில் வந்த குறியீட்டை உள்ளிடவும்.</string>
+    <string name="common_code_just_sent">குறியீடு இப்போது அனுப்பப்பட்டது. சிறிது காத்திருந்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="common_please_wait">மீண்டும் முயற்சிக்கும் முன் %1$d வினாடிகள் காத்திருங்கள்.</string>
+    <string name="common_use_free_engine">அதற்குப் பதிலாக Free இன்ஜினைப் பயன்படுத்து</string>
+    <string name="common_use_different_number">வேறு எண்ணைப் பயன்படுத்து</string>
+    <string name="common_send_new_code">புதிய குறியீட்டை அனுப்பு</string>
+
+    <!-- Content descriptions and badges -->
+    <string name="badge_live">நேரலை</string>
+    <string name="badge_now">இப்போது</string>
+    <string name="badge_catchup">மீள்பார்வை</string>
+    <string name="badge_expired">காலாவதியானது</string>
+    <string name="badge_paused">இடைநிறுத்தப்பட்டது</string>
+    <string name="cd_locked">பூட்டப்பட்டது</string>
+    <string name="cd_favourite">பிடித்தது</string>
+    <string name="cd_unstable_stream">நிலையற்ற ஸ்ட்ரீம்</string>
+    <string name="cd_catchup">மீள்பார்வை</string>
+    <string name="cd_reminder_set">நினைவூட்டல் அமைக்கப்பட்டது</string>
+
+    <!-- PIN pad -->
+    <string name="pin_dots_description">PIN, 4 இலக்கங்களில் %1$d உள்ளிடப்பட்டது</string>
+    <string name="pin_checking">சரிபார்க்கிறது…</string>
+
+    <!-- Channel card and actions -->
+    <string name="channel_on_air">ஒளிபரப்பில்</string>
+    <string name="channel_watch">பார்</string>
+    <string name="channel_remove_favourite">பிடித்தவற்றிலிருந்து நீக்கு</string>
+    <string name="channel_add_favourite">பிடித்தவற்றில் சேர்</string>
+    <string name="channel_remove_pin">PIN பூட்டை நீக்கு</string>
+    <string name="channel_lock_pin">PIN மூலம் பூட்டு</string>
+    <string name="channel_move_up">மேலே நகர்த்து</string>
+    <string name="channel_move_down">கீழே நகர்த்து</string>
+    <string name="channel_hide">இந்தச் சேனலை மறை</string>
+    <string name="channel_hide_note">மறைக்கப்பட்ட சேனல்களை அமைப்புகளில் மீட்டெடுக்கலாம். மறைப்பது உள்ளூர் வடிகட்டி, பெற்றோர் கட்டுப்பாடு அல்ல.</string>
+
+    <!-- Navigation tabs -->
+    <string name="tab_live">நேரலை டிவி</string>
+    <string name="tab_guide">வழிகாட்டி</string>
+    <string name="tab_search">தேடல்</string>
+    <string name="tab_rewind">மீள்பார்வை</string>
+    <string name="tab_settings">அமைப்புகள்</string>
+    <string name="tab_sources">மூலங்கள்</string>
+
+    <!-- Video quality -->
+    <string name="quality_auto">தானியங்கி (சிறந்தது)</string>
+    <string name="quality_fhd">1080p வரை</string>
+    <string name="quality_hd">720p வரை</string>
+    <string name="quality_data_saver">தரவு சேமிப்பு (480p)</string>
+
+    <!-- Registered devices -->
+    <string name="devices_title">பதிவுசெய்யப்பட்ட சாதனங்கள்</string>
+    <string name="devices_subtitle">இந்தக் கணக்கில் உள்நுழைந்த பெட்டிகள். அதிகாரப்பூர்வ பயன்பாட்டில் அவற்றை நிர்வகிக்கவும் அல்லது நீக்கவும்.</string>
+    <string name="devices_loading">சாதனங்கள் ஏற்றப்படுகின்றன…</string>
+    <string name="devices_empty">சாதனங்கள் எதுவும் வரவில்லை.</string>
+    <string name="devices_load_failed">சாதனங்களை ஏற்ற முடியவில்லை</string>
+    <string name="devices_device">சாதனம் %1$s</string>
+    <string name="devices_this_device">இந்தச் சாதனம்</string>
+
+    <!-- Parental controls -->
+    <string name="parental_title">பெற்றோர் கட்டுப்பாடுகள்</string>
+    <string name="parental_subtitle">இந்தச் சாதனத்திற்கு மட்டும். குடும்பத்திற்கான வசதி — பாதுகாப்பு எல்லை அல்ல.</string>
+    <string name="parental_protected">பெற்றோர் கட்டுப்பாடுகள் பாதுகாக்கப்பட்டுள்ளன</string>
+    <string name="parental_pins_mismatch">PIN-கள் பொருந்தவில்லை — மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="parental_wrong_pin">தவறான PIN. %1$d மீதம்.</string>
+    <string name="parental_locked_out">பூட்டப்பட்டது. %1$d நிமிடங்களில் மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="pin_enter">PIN உள்ளிடவும்</string>
+    <string name="pin_choose">4 இலக்க PIN தேர்வுசெய்யவும்</string>
+    <string name="pin_confirm">PIN உறுதிசெய்யவும்</string>
+    <string name="pin_current">தற்போதைய PIN</string>
+    <string name="pin_new">புதிய PIN</string>
+    <string name="pin_confirm_new">புதிய PIN உறுதிசெய்யவும்</string>
+    <string name="parental_set_pin">PIN அமைக்கவும்</string>
+    <string name="parental_set_pin_supporting">சேனல்களைப் பூட்ட அல்லது வயது தரத்தின்படி நிகழ்ச்சிகளைத் தடுக்க தேவை</string>
+    <string name="parental_require_above">இதற்கு மேல் தரமிடப்பட்ட நிகழ்ச்சிகளுக்கு PIN தேவை</string>
+    <string name="parental_require_above_supporting">மாற்ற OK அழுத்தவும். நிகழ்ச்சி விவரங்கள் தேவை என்பதால் தலைப்புகள் ஏற்றப்படும்போது பொருந்தும்.</string>
+    <string name="parental_rating_value">%1$d+</string>
+    <string name="parental_locked_channels">பூட்டப்பட்ட சேனல்கள்</string>
+    <string name="parental_locked_channels_subtitle">பூட்டப்பட்ட சேனல்கள் ஒளிபரப்பியைத் திறக்கும் ஒவ்வொரு முறையும் PIN கேட்கும்.</string>
+    <string name="parental_locked_badge">🔒 பூட்டப்பட்டது</string>
+    <string name="parental_change_pin">PIN மாற்று</string>
+    <string name="parental_forgot_pin">PIN மறந்துவிட்டதா</string>
+    <string name="parental_forgot_pin_supporting">இந்தச் சாதனத்தை வெளியேற்றி அனைத்து பெற்றோர் அமைப்புகளையும் நீக்கும்</string>
+    <string name="parental_reset_title">பெற்றோர் கட்டுப்பாடுகளை மீட்டமைக்கவா?</string>
+    <string name="parental_reset_body_account">இது சாதனத்தை வெளியேற்றி PIN, பூட்டப்பட்ட சேனல்கள் மற்றும் வயது வரம்பை நீக்கும். மீண்டும் உள்நுழைய வேண்டும்.</string>
+    <string name="parental_reset_body">இது PIN, பூட்டப்பட்ட சேனல்கள் மற்றும் வயது வரம்பை நீக்கும்.</string>
+    <string name="parental_sign_out_and_reset">வெளியேறி மீட்டமை</string>
+
+    <!-- Guide -->
+    <string name="guide_loading">வழிகாட்டி ஏற்றப்படுகிறது…</string>
+    <string name="guide_load_failed">வழிகாட்டி ஏற்றப்படவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="guide_today">இன்று</string>
+    <string name="guide_yesterday">நேற்று</string>
+    <string name="guide_refused_unsupported">இந்த நிகழ்ச்சிக்கு மீள்பார்வை இல்லை</string>
+    <string name="guide_refused_expired">இனி கிடைக்காது (காப்பகம் %1$d மணி)</string>
+    <string name="guide_refused_blocked">இந்த நிகழ்ச்சி மறுஒளிபரப்புக்குக் கிடைக்காது</string>
+    <string name="guide_action_play_live">நேரலையில் பார்</string>
+    <string name="guide_action_play_from">%1$s முதல் பார்</string>
+    <string name="guide_action_no_catchup">மீள்பார்வை இல்லை</string>
+    <string name="guide_reminder_upcoming_only">வரவிருக்கும் நிகழ்ச்சிகளுக்கு மட்டுமே நினைவூட்டல் அமைக்க முடியும்</string>
+    <string name="guide_reminder_set">நினைவூட்டல் அமைக்கப்பட்டது · %1$s %2$s மணிக்கு</string>
+    <string name="guide_reminder_removed">நினைவூட்டல் நீக்கப்பட்டது · %1$s</string>
+    <string name="guide_error_banner">வழிகாட்டி தரவை ஏற்ற முடியவில்லை: %1$s. அமைப்புகள் → கண்டறிதல் → epg மூலப் பதிலின் வடிவத்தைக் காட்டும்.</string>
+    <string name="guide_move_over">விவரங்களுக்கு ஒரு நிகழ்ச்சியின் மேல் நகரவும்.</string>
+    <string name="guide_no_description">விவரம் இல்லை.</string>
+    <string name="guide_detail_meta">%1$s · %2$s–%3$s · %4$d நிமிடம்</string>
+
+    <!-- Rewind TV -->
+    <string name="rewind_title">மீள்பார்வை</string>
+    <string name="rewind_subtitle">ஏற்கனவே ஒளிபரப்பான நிகழ்ச்சிகள். ஆரம்பத்திலிருந்து பார்க்க ஒன்றைத் தேர்வுசெய்யவும்.</string>
+    <string name="rewind_needs_account">மீள்பார்வைக்கு PEO TV கணக்கு தேவை. மூலங்களைத் திறந்து PEO TV-க்கு மாறி உள்நுழையவும்.</string>
+    <string name="rewind_choose_channel">ஒரு சேனலைத் தேர்வுசெய்யவும்.</string>
+    <string name="rewind_loading_channel">%1$s ஏற்றப்படுகிறது…</string>
+    <string name="rewind_nothing">%1$s-ல் இன்னும் மீள்பார்வைக்கு எதுவும் இல்லை.</string>
+    <string name="rewind_load_failed">%1$s ஏற்ற முடியவில்லை.</string>
+    <string name="rewind_time_range">%1$s – %2$s · %3$d நிமிடம்</string>
+
+    <!-- Dialog sign-in -->
+    <string name="login_tagline">உங்கள் சேனல்கள், பெரிய திரையில்.</string>
+    <string name="login_intro">உங்கள் கணக்கின் Dialog எண்ணுடன் உள்நுழையவும். உங்கள் கணக்கிற்கு உரியவை மட்டுமே காட்டப்படும், வீடியோ Dialog இணைப்பில் இயங்கும்.</string>
+    <string name="login_title_number">Dialog Play-ல் உள்நுழையவும்</string>
+    <string name="login_subtitle_number">உங்கள் கணக்கின் Dialog மொபைல் அல்லது பிராட்பேண்ட் எண்ணை உள்ளிடவும். அதில் பதிவுசெய்யப்பட்ட எண்ணுக்கு குறியீட்டை குறுஞ்செய்தியாக அனுப்புவோம்.</string>
+    <string name="login_title_code">குறியீட்டை உள்ளிடவும்</string>
+    <string name="login_subtitle_code">%1$s-க்கு குறியீட்டை அனுப்பியுள்ளோம்.</string>
+    <string name="login_subtitle_code_to">%1$s-க்கான குறியீட்டை %2$s-க்கு அனுப்பியுள்ளோம்.</string>
+    <string name="login_title_device">சாதன ID மூலம் உள்நுழையவும்</string>
+    <string name="login_subtitle_device">உங்கள் Dialog கணக்குடன் ஏற்கனவே இணைக்கப்பட்ட டிவிக்கு: அதன் 16 எழுத்து சாதன ID-ஐ உள்ளிடவும் (Dialog Play TV → அமைப்புகள் → பற்றி).</string>
+    <string name="login_label_number">Dialog எண்</string>
+    <string name="login_send_code">குறியீட்டை அனுப்பு</string>
+    <string name="login_sending">அனுப்புகிறது…</string>
+    <string name="login_sign_in_device">அதற்குப் பதிலாக சாதன ID மூலம் உள்நுழையவும்</string>
+    <string name="login_use_peo">அதற்குப் பதிலாக PEO TV பயன்படுத்தவும்</string>
+    <string name="login_label_device_id">சாதன ID (16 hex எழுத்துகள்)</string>
+    <string name="login_number_invalid">உங்கள் கணக்கின் Dialog எண்ணை உள்ளிடவும், எ.கா. 077 123 4567 அல்லது 091 429 9106.</string>
+    <string name="login_new_code">புதிய குறியீடு வந்துகொண்டிருக்கிறது.</string>
+
+    <!-- PEO TV sign-in -->
+    <string name="peo_tagline">உங்கள் கணக்கு, பெரிய திரையில்.</string>
+    <string name="peo_intro">உங்கள் PEO TV எண்ணுடன் உள்நுழையவும், அல்லது ஒரு நிமிடத்தில் கணக்கை உருவாக்கவும். விருப்பமில்லையா? Free இன்ஜினுக்கு கணக்கு தேவையில்லை.</string>
+    <string name="peo_title_phone">உள்நுழையவும் அல்லது பதிவுசெய்யவும்</string>
+    <string name="peo_subtitle_phone">உங்கள் மொபைல் எண்ணை உள்ளிடவும். அதற்கு ஏற்கனவே PEO TV கணக்கு உள்ளதா என்று பார்ப்போம்.</string>
+    <string name="peo_title_password">மீண்டும் வருக</string>
+    <string name="peo_subtitle_password">%1$s ஆக உள்நுழைகிறது.</string>
+    <string name="peo_title_forgot_code">கடவுச்சொல்லை மீட்டமைக்கவும்</string>
+    <string name="peo_subtitle_forgot_code">%1$s-க்கு அனுப்பிய குறியீட்டை உள்ளிடவும்.</string>
+    <string name="peo_title_forgot_new">புதிய கடவுச்சொல்லைத் தேர்வுசெய்யவும்</string>
+    <string name="peo_title_signup_code">உங்கள் கணக்கை உருவாக்கவும்</string>
+    <string name="peo_subtitle_signup_code">%1$s-க்கு இன்னும் PEO TV கணக்கு இல்லை. ஒன்றை உருவாக்க அனுப்பிய குறியீட்டை உள்ளிடவும்.</string>
+    <string name="peo_title_signup_details">கிட்டத்தட்ட முடிந்தது</string>
+    <string name="peo_subtitle_signup_details">உங்கள் பெயர், இந்தக் கணக்கிற்கான கடவுச்சொல்.</string>
+    <string name="peo_title_profile">உங்கள் சுயவிவரத்தை உருவாக்கவும்</string>
+    <string name="peo_subtitle_profile">சுயவிவரங்கள் பார்வை அமைப்புகளைத் தனித்தனியாக வைத்திருக்கும். அவற்றை PEO TV பயன்பாட்டில் பின்னர் நிர்வகிக்கலாம்.</string>
+    <string name="peo_label_mobile">மொபைல் எண்</string>
+    <string name="peo_use_dialog">அதற்குப் பதிலாக Dialog Play பயன்படுத்தவும்</string>
+    <string name="peo_forgot_password">கடவுச்சொல் மறந்துவிட்டதா?</string>
+    <string name="peo_label_new_password">புதிய கடவுச்சொல்</string>
+    <string name="peo_label_repeat_new_password">புதிய கடவுச்சொல்லை மீண்டும் உள்ளிடவும்</string>
+    <string name="peo_set_password">கடவுச்சொல்லை அமைக்கவும்</string>
+    <string name="peo_label_your_name">உங்கள் பெயர்</string>
+    <string name="peo_label_repeat_password">கடவுச்சொல்லை மீண்டும் உள்ளிடவும்</string>
+    <string name="peo_creating">உருவாக்குகிறது…</string>
+    <string name="peo_create_account">கணக்கை உருவாக்கு</string>
+    <string name="peo_label_profile_name">சுயவிவரப் பெயர்</string>
+    <string name="peo_create_profile">சுயவிவரத்தை உருவாக்கு</string>
+    <string name="peo_continue_without_profile">சுயவிவரம் இல்லாமல் தொடரவும்</string>
+    <string name="peo_generic_error">ஏதோ தவறு நடந்தது (%1$s). மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="peo_number_invalid">இலங்கை மொபைல் எண்ணை உள்ளிடவும், எ.கா. 077 123 4567.</string>
+    <string name="peo_code_sent">%1$s-க்கு குறியீடு அனுப்பப்பட்டது.</string>
+    <string name="peo_enter_password">கடவுச்சொல்லை உள்ளிடவும்.</string>
+    <string name="peo_password_updated">கடவுச்சொல் புதுப்பிக்கப்பட்டது. புதியதுடன் உள்நுழையவும்.</string>
+    <string name="peo_enter_name">பெயரை உள்ளிடவும்.</string>
+    <string name="peo_profile_name_required">சுயவிவரத்திற்கு ஒரு பெயர் கொடுக்கவும்.</string>
+    <string name="peo_password_short">குறைந்தது 6 எழுத்துகளைப் பயன்படுத்தவும்.</string>
+    <string name="peo_passwords_differ">இரண்டு கடவுச்சொற்களும் பொருந்தவில்லை.</string>
+
+    <!-- Live TV -->
+    <string name="live_title">நேரலை டிவி</string>
+    <string name="live_subtitle">%1$s · %2$d சேனல்கள் · விருப்பங்களுக்கு OK-ஐ அழுத்திப் பிடிக்கவும்</string>
+    <string name="live_empty_lineup">உங்கள் பட்டியலில் சேனல்கள் இல்லை. மீண்டும் பெற முயற்சிக்கவும், அல்லது அமைப்புகள் → மூலங்கள் &amp; கணக்குகளில் உள்நுழையவும்.</string>
+    <string name="live_couldnt_load">சேனல்களை ஏற்ற முடியவில்லை</string>
+    <string name="live_continue_watching">பார்ப்பதைத் தொடரவும்</string>
+    <string name="live_favourites">பிடித்தவை</string>
+    <string name="live_all_channels">அனைத்து சேனல்கள்  %1$d</string>
+    <string name="live_no_favourites">இன்னும் பிடித்தவை இல்லை. சேர்க்க எந்தச் சேனலின் மேலும் OK-ஐ அழுத்திப் பிடிக்கவும் — பிடித்தவை இந்தச் சாதனத்தில் சேமிக்கப்படும்.</string>
+    <string name="live_added_favourite">பிடித்தவற்றில் சேர்க்கப்பட்டது</string>
+    <string name="live_filter_all">அனைத்தும்  %1$d</string>
+    <string name="live_filter_favourites">பிடித்தவை  %1$d</string>
+    <string name="live_filter_category">%1$s  %2$d</string>
+    <string name="live_removed_favourite">பிடித்தவற்றிலிருந்து நீக்கப்பட்டது</string>
+    <string name="live_channel_hidden">%1$s மறைக்கப்பட்டது — அமைப்புகளில் மீட்டெடுக்கவும்</string>
+    <string name="live_already_top">ஏற்கனவே மேலே உள்ளது</string>
+    <string name="live_already_bottom">ஏற்கனவே கீழே உள்ளது</string>
+    <string name="live_pin_removed">PIN பூட்டு நீக்கப்பட்டது</string>
+    <string name="live_locked_pin">PIN மூலம் பூட்டப்பட்டது</string>
+
+    <!-- Player -->
+    <string name="player_loading">ஏற்றப்படுகிறது…</string>
+    <string name="pin_required">PIN தேவை</string>
+    <string name="player_this_channel">இந்தச் சேனல்</string>
+    <string name="player_channel_locked">%1$s பூட்டப்பட்டுள்ளது.</string>
+    <string name="player_programme_rated">இந்த நிகழ்ச்சி %1$d+ தரமிடப்பட்டுள்ளது.</string>
+    <string name="player_behind_live">நேரலையிலிருந்து −%1$s பின்தங்கி</string>
+    <string name="player_catchup_time">மீள்பார்வை · %1$s</string>
+    <string name="player_cc">CC</string>
+    <string name="player_no_description">விவரம் இல்லை.</string>
+    <string name="player_programme_info_loading">நிகழ்ச்சி தகவல் ஏற்றப்படுகிறது…</string>
+    <string name="player_next">அடுத்து %1$s   %2$s</string>
+    <string name="player_controls_live">◀ சேனல்கள்    ▶ விருப்பங்கள்    ▲▼ மாற்று    OK விவரங்கள்</string>
+    <string name="player_controls_catchup">◀▶ 10 வினாடி நகர்த்து    OK இடைநிறுத்து    ▲ விருப்பங்கள்    ▼ சேனல்கள்</string>
+    <string name="player_no_favourites">இன்னும் பிடித்தவை இல்லை — சேர்க்க ஒரு சேனலின் மேல் OK-ஐ அழுத்திப் பிடிக்கவும்.</string>
+    <string name="player_all">அனைத்தும்</string>
+    <string name="player_star_favourites">★ பிடித்தவை</string>
+    <string name="player_section_playback">இயக்கம்</string>
+    <string name="player_section_past">கடந்த நிகழ்ச்சிகள்</string>
+    <string name="player_section_quality">வீடியோ தரம்</string>
+    <string name="player_section_channel">சேனல்</string>
+    <string name="player_section_audio">ஒலி</string>
+    <string name="player_section_subtitles">வசனங்கள்</string>
+    <string name="player_back_to_live">நேரலைக்குத் திரும்பு</string>
+    <string name="player_watch_from_start">ஆரம்பத்திலிருந்து பார்</string>
+    <string name="player_watch_from_start_supporting">மீள்பார்வை · %1$s</string>
+    <string name="player_back_to_start">நிகழ்ச்சியின் ஆரம்பத்திற்கு</string>
+    <string name="player_back_to_start_supporting">நேரலை இடையகத்தைப் பயன்படுத்துகிறது</string>
+    <string name="player_rewind_30">30 வினாடி பின்செல்</string>
+    <string name="player_forward_30">30 வினாடி முன்செல்</string>
+    <string name="player_speed">வேகம்</string>
+    <string name="player_sleep_timer">தூக்க டைமர்</string>
+    <string name="player_sleep_off_value">அணைப்பு</string>
+    <string name="player_sleep_until_end_value">நிகழ்ச்சி முடியும் வரை</string>
+    <string name="player_sleep_min_value">%1$d நிமிடம்</string>
+    <string name="player_sleep_supporting">இயக்கத்தை நிறுத்தி ஒளிபரப்பியை மூடும்</string>
+    <string name="player_past_supporting">%1$s · %2$d நிமிடம்</string>
+    <string name="player_hide_supporting">நேரலை மற்றும் சேனல் மாற்றத்திலிருந்து நீக்கும். அமைப்புகள் › மறைக்கப்பட்ட சேனல்களில் மீட்டெடுக்கவும்</string>
+    <string name="player_no_channels">சேனல்கள் இல்லை. அமைப்புகளில் பட்டியலைப் புதுப்பிக்கவும்.</string>
+    <string name="player_stalled_fenced">ஸ்ட்ரீம் தடைப்பட்டது — இந்த நெட்வொர்க்கிலிருந்து வீடியோ CDN-ஐ அணுக முடியவில்லை. இயக்கத்திற்கு Dialog இணைய இணைப்பு (SIM பிராட்பேண்ட் அல்லது ஹாட்ஸ்பாட்) தேவை.</string>
+    <string name="player_stalled">ஸ்ட்ரீம் தடைப்பட்டது — இந்த டிவியின் இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="player_start_failed">இந்தச் சேனலைத் தொடங்க முடியவில்லை (%1$s).</string>
+    <string name="player_unknown_error">தெரியாத பிழை</string>
+    <string name="player_playback_failed">இயக்கம் தோல்வியடைந்தது.</string>
+    <string name="player_cant_replay">இந்த நிகழ்ச்சியை மீள்ஒளிபரப்ப முடியாது.</string>
+    <string name="player_catchup_failed">மீள்பார்வையைத் தொடங்க முடியவில்லை (%1$s).</string>
+    <string name="pin_wrong_attempt">தவறான PIN. %1$d முயற்சி மீதம்.</string>
+    <string name="pin_wrong_attempts">தவறான PIN. %1$d முயற்சிகள் மீதம்.</string>
+    <string name="player_too_many_attempts">அதிக முயற்சிகள். %1$d நிமிடங்களில் மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="player_no_channel">%1$s சேனல் இல்லை</string>
+    <string name="player_sleep_off">தூக்க டைமர் அணைப்பில்</string>
+    <string name="player_sleep_when_ends">இந்த நிகழ்ச்சி முடிந்ததும் தூங்கு</string>
+    <string name="player_sleep_minutes">தூக்க டைமர்: %1$d நிமிடம்</string>
+    <string name="player_seek_forward">+%1$ds</string>
+    <string name="player_seek_back">−%1$ds</string>
+    <string name="player_start_of">%1$s ஆரம்பம்</string>
+    <string name="player_start_outside_window">நிகழ்ச்சியின் ஆரம்பம் இடையக சாளரத்திற்கு வெளியே உள்ளது</string>
+    <string name="player_channel_hidden">%1$s மறைக்கப்பட்டது</string>
+    <string name="player_channel_hidden_no_others">%1$s மறைக்கப்பட்டது, வேறு சேனல்கள் தெரியவில்லை.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">அமைப்புகள்</string>
+    <string name="settings_section_tv_source">டிவி மூலம்</string>
+    <string name="settings_sources_accounts">மூலங்கள் &amp; கணக்குகள்</string>
+    <string name="settings_sources_supporting">Free, PEO TV அல்லது Dialog Play: இன்ஜினை மாற்று, உள்நுழை அல்லது வெளியேறு</string>
+    <string name="settings_section_playback">இயக்கம்</string>
+    <string name="settings_video_quality">வீடியோ தரம்</string>
+    <string name="settings_video_quality_supporting">மாற்ற OK அழுத்தவும் · இந்தப் பதிப்பு வீடியோவை %1$dp-க்கு வரம்பிடும்</string>
+    <string name="settings_resume">திறக்கும்போது கடைசி சேனலைத் தொடரவும்</string>
+    <string name="settings_watch_next">Watch Next</string>
+    <string name="settings_watch_next_supporting">பார்ப்பதைத் தொடரவும் மற்றும் டிவி முகப்புத் திரையில் Free TV வரிசையும் · அணைத்தால் Free TV உள்ளீடுகள் அழிக்கப்படும்</string>
+    <string name="settings_audio_passthrough">ஒலி நேரடி அனுப்புதல் (HDMI)</string>
+    <string name="settings_audio_passthrough_supporting">AC3, E-AC3 மற்றும் DTS-ஐ AV ரிசீவருக்கு அனுப்பும் · ரிசீவர் ஆதரவில்லையெனில் PCM</string>
+    <string name="settings_section_channels">சேனல்கள்</string>
+    <string name="settings_hidden_channels">மறைக்கப்பட்ட சேனல்கள்</string>
+    <string name="settings_reset_order">சேனல் வரிசையை மீட்டமை</string>
+    <string name="settings_clear_health">ஸ்ட்ரீம் நிலையை அழி</string>
+    <string name="settings_clear_health_supporting">தோல்வி எண்ணிக்கைகளை மறக்கும், எச்சரிக்கை ஐகான்கள் போகும்</string>
+    <string name="settings_parental_not_setup">அமைக்கப்படவில்லை</string>
+    <string name="settings_parental_supporting">PIN மூலம் சேனல்களைப் பூட்டி வயது தரத்திற்கு மேற்பட்ட நிகழ்ச்சிகளைத் தடுக்கவும்</string>
+    <string name="settings_refresh_lineup">சேனல் பட்டியலைப் புதுப்பி</string>
+    <string name="settings_refresh_lineup_supporting">பட்டியல் 24 மணி நேரம் தற்காலிகமாகச் சேமிக்கப்படும்</string>
+    <string name="settings_section_reminders">நினைவூட்டல்கள்</string>
+    <string name="settings_no_reminders">நினைவூட்டல்கள் இல்லை. ஒன்றை அமைக்க வழிகாட்டியில் ஒரு நிகழ்ச்சியின் மேல் OK-ஐ அழுத்திப் பிடிக்கவும்.</string>
+    <string name="settings_cancel">ரத்து</string>
+    <string name="settings_section_storage">சேமிப்பு</string>
+    <string name="settings_cached_data">சேமிக்கப்பட்ட தரவு</string>
+    <string name="settings_cached_data_supporting">பதில்கள் %1$s · படங்கள் %2$s — தொடக்கம் மற்றும் வழிகாட்டியை உடனடியாக்கும்</string>
+    <string name="settings_clear_cache">கேஷை அழி</string>
+    <string name="settings_clear_cache_supporting">பிடித்தவை, பெற்றோர் அமைப்புகள் மற்றும் உள்நுழைவை வைத்திருக்கும்</string>
+    <string name="settings_section_support">ஆதரவு</string>
+    <string name="settings_diagnostics">கண்டறிதல்</string>
+    <string name="settings_section_about">பற்றி</string>
+    <string name="settings_about_version">Free TV %1$s · %2$s</string>
+    <string name="settings_about_license">Apache License 2.0-ன் கீழ் உரிமம். சுயாதீன, சமூகத்தால் உருவாக்கப்பட்ட கிளையன் — Dialog Axiata-வுடன் தொடர்பில்லை, அவர்களால் அங்கீகரிக்கப்படவில்லை.</string>
+    <string name="settings_about_stack">Compose for TV, Media3, OkHttp, Room, DataStore, Coil மற்றும் kotlinx.serialization மூலம் உருவாக்கப்பட்டது — ஒவ்வொன்றும் அதன் சொந்த திறந்த மூல உரிமத்தின் கீழ் (NOTICE பார்க்க).</string>
+    <string name="settings_hidden_subtitle">மீண்டும் காட்ட ஒரு சேனலைத் தேர்வுசெய்யவும். இது உள்ளூர் வடிகட்டி; உங்கள் உரிமைகளை ஒருபோதும் மாற்றாது.</string>
+    <string name="settings_nothing_hidden">எதுவும் மறைக்கப்படவில்லை.</string>
+    <string name="settings_size_kb">%1$d KB</string>
+    <string name="settings_size_mb">%1$.1f MB</string>
+    <string name="settings_refreshing">பட்டியல் புதுப்பிக்கப்படுகிறது…</string>
+    <string name="settings_lineup_updated">பட்டியல் புதுப்பிக்கப்பட்டது (%1$d சேனல்கள்).</string>
+    <string name="settings_refresh_failed">புதுப்பிக்க முடியவில்லை: %1$s</string>
+    <string name="settings_cache_cleared">கேஷ் அழிக்கப்பட்டது. பிடித்தவை, PIN மற்றும் உள்நுழைவு வைக்கப்பட்டன.</string>
+
+    <!-- Sources & accounts -->
+    <string name="sources_title">மூலங்கள் &amp; கணக்குகள்</string>
+    <string name="sources_subtitle">மூன்று இன்ஜின்கள். மாற்றினால் பயன்பாடு மீண்டும் தொடங்கும்; பிடித்தவை, மறைக்கப்பட்ட சேனல்கள் மற்றும் பெற்றோர் அமைப்புகள் வைக்கப்படும்.</string>
+    <string name="sources_free_tagline">விருந்தினர் பயன்முறை — பாருங்கள் மட்டும்.</string>
+    <string name="sources_free_fact_1">கணக்கு அல்லது உள்நுழைவு தேவையில்லை</string>
+    <string name="sources_free_fact_2">சுமார் 17 இலவச PEO TV சேனல்கள்</string>
+    <string name="sources_free_fact_3">எந்த இணைப்பிலும் இயங்கும்</string>
+    <string name="sources_watching_engine">நீங்கள் இந்த இன்ஜினைப் பார்க்கிறீர்கள்.</string>
+    <string name="sources_switch_to">%1$s-க்கு மாறவா</string>
+    <string name="sources_peo_tagline">உங்கள் சொந்த PEO TV கணக்கு.</string>
+    <string name="sources_peo_fact_1">உள்நுழையவும் அல்லது கணக்கை உருவாக்கவும்</string>
+    <string name="sources_peo_fact_2">கடந்த நிகழ்ச்சிகளின் மீள்பார்வை</string>
+    <string name="sources_peo_fact_3">எந்த இணைப்பிலும் இயங்கும்</string>
+    <string name="sources_signed_in">உள்நுழைந்துள்ளீர்கள்</string>
+    <string name="sources_signed_in_as">உள்நுழைந்துள்ளீர்கள் · %1$s</string>
+    <string name="sources_not_signed_in">உள்நுழையவில்லை</string>
+    <string name="sources_peo_signin_after_restart">மீண்டும் தொடங்கிய பிறகு உள்நுழைய அல்லது பதிவுசெய்ய கேட்கப்படும்.</string>
+    <string name="sources_dialog_tagline">உங்கள் சொந்த Dialog சந்தா.</string>
+    <string name="sources_dialog_fact_1">மீள்பார்வை மற்றும் வயது தரங்களுடன் முழு பட்டியல்</string>
+    <string name="sources_dialog_fact_2">Dialog இணைப்பில் மட்டுமே இயங்கும்</string>
+    <string name="sources_signin_after_restart">மீண்டும் தொடங்கிய பிறகு உள்நுழைய கேட்கப்படும்.</string>
+    <string name="sources_advanced_device_id">மேம்பட்டது · சாதன ID %1$s</string>
+    <string name="sources_device_forgotten">புதிய சாதன ID உருவாக்கப்பட்டது. உள்நுழைய இந்த டிவியை மீண்டும் இணைக்கவும்.</string>
+    <string name="sources_forget_device">இந்தச் சாதனத்தை மற</string>
+    <string name="sources_forget_title">இந்தச் சாதனத்தை மறக்கவா?</string>
+    <string name="sources_forget_body">புதிய சாதன ID உருவாக்கப்படும், உள்நுழைய இந்த டிவி மீண்டும் இணைக்கப்பட வேண்டும்.</string>
+    <string name="sources_forget">மற</string>
+    <string name="sources_switch_title">%1$s-க்கு மாறவா?</string>
+    <string name="sources_switch_body">பயன்பாடு மீண்டும் தொடங்கும். பிடித்தவை, மறைக்கப்பட்ட சேனல்கள் மற்றும் பெற்றோர் அமைப்புகள் வைக்கப்படும்.</string>
+    <string name="sources_switch_restart">மாறி மீண்டும் தொடங்கு</string>
+    <string name="sources_active_badge">செயலில்</string>
+    <string name="sources_fact_bullet">•  %1$s</string>
+
+    <!-- Search -->
+    <string name="search_title">தேடல்</string>
+    <string name="search_subtitle">சேனல்கள் பெயர் அல்லது எண்ணால், நிகழ்ச்சிகள் தலைப்பால்.</string>
+    <string name="search_label">எதைத் தேடுகிறீர்கள்?</string>
+    <string name="search_hint">சேனல் பெயர் அல்லது எண், அல்லது நிகழ்ச்சி தலைப்பை உள்ளிடவும்.</string>
+    <string name="search_searching">தேடுகிறது…</string>
+    <string name="search_no_matches">\"%1$s\"-உடன் எதுவும் பொருந்தவில்லை.</string>
+    <string name="search_section_channels">சேனல்கள்</string>
+    <string name="search_section_programmes">நிகழ்ச்சிகள்</string>
+
+    <!-- Playback errors -->
+    <string name="playback_dns_failed">ஸ்ட்ரீம் ஹோஸ்ட்டைக் கண்டறிய முடியவில்லை (உங்கள் நெட்வொர்க் DNS செயலிழந்துள்ளது — பயன்பாட்டின் DoH மாற்றும் தோல்வியடைந்தது).</string>
+    <string name="playback_where_licence">உரிமம்/DRM</string>
+    <string name="playback_where_server">சேவையகம்</string>
+    <string name="playback_where_playback">இயக்கம்</string>
+    <string name="playback_http_detail">" HTTP %1$d"</string>
+    <string name="playback_failed">இயக்கம் தோல்வியடைந்தது (%1$s%2$s · %3$s).</string>
+
+    <!-- Programme reminders -->
+    <string name="reminder_channel_name">நிகழ்ச்சி நினைவூட்டல்கள்</string>
+    <string name="reminder_notice">%1$s இப்போது %2$s-ல் தொடங்குகிறது</string>
+    <string name="reminder_notification_title">%1$s தொடங்குகிறது</string>
+    <string name="reminder_notification_text">%1$s · %2$s</string>
+
+    <!-- TV input (Live tab / EPG) -->
+    <string name="tv_input_label">Free TV</string>
+    <string name="tv_input_setup_title">உங்கள் Live தாவலில் Free TV</string>
+    <string name="tv_input_setup_body">உங்கள் சேனல்களும் இப்போது என்ன ஒளிபரப்பாகிறதும் Android TV Live தாவல் மற்றும் வழிகாட்டியில் தோன்றும். இயக்கம் Free TV ஒளிபரப்பியைப் பயன்படுத்தும்.</string>
+    <string name="tv_input_add">சேனல்களைச் சேர்</string>
+    <string name="tv_input_sync">சேனல்களை ஒத்திசை</string>
+    <string name="tv_input_remove">Live தாவலிலிருந்து நீக்கு</string>
+    <string name="tv_input_syncing">சேனல்கள் ஒத்திசைக்கப்படுகின்றன…</string>
+    <string name="tv_input_added_state">சேனல்கள் உங்கள் Live தாவலில் உள்ளன.</string>
+    <string name="tv_input_not_added">இன்னும் Live தாவலில் சேர்க்கப்படவில்லை.</string>
+    <string name="tv_input_add_failed">சேனல்களைச் சேர்க்க முடியவில்லை. Free TV பயன்பாட்டை ஒருமுறை திறந்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="tv_input_no_channels">இன்னும் சேனல்கள் இல்லை. முதலில் Free TV பயன்பாட்டில் உள்நுழையவும்.</string>
+    <string name="tv_input_removed">Live தாவலிலிருந்து நீக்கப்பட்டது.</string>
+    <plurals name="tv_input_added">
+        <item quantity="one">Live தாவலில் %1$d சேனல் சேர்க்கப்பட்டது.</item>
+        <item quantity="other">Live தாவலில் %1$d சேனல்கள் சேர்க்கப்பட்டன.</item>
+    </plurals>
+</resources>
