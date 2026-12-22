@@ -30,6 +30,9 @@ class ReminderStore(private val dao: ReminderDao) {
     }
 
     suspend fun cancel(channelId: Long, startMs: Long) = dao.remove(channelId, startMs)
+
+    /** Atomically takes the reminders due now; whoever gets a row announces it, and only once. */
+    suspend fun claimDue(nowMs: Long): List<Reminder> = dao.claimDue(nowMs).map { it.toDomain() }
 }
 
 private fun ReminderEntity.toDomain() = Reminder(channelId, startMs, endMs, title, channelName)

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 
@@ -134,6 +135,24 @@ interface ReminderDao {
 
     @Query("SELECT * FROM reminders WHERE channelId = :channelId AND startMs = :startMs LIMIT 1")
     suspend fun get(channelId: Long, startMs: Long): ReminderEntity?
+
+    /** Started but not ended: what should be announced now. */
+    @Query("SELECT * FROM reminders WHERE startMs <= :nowMs AND endMs > :nowMs")
+    suspend fun due(nowMs: Long): List<ReminderEntity>
+
+    @Query("DELETE FROM reminders WHERE startMs <= :nowMs AND endMs > :nowMs")
+    suspend fun deleteDue(nowMs: Long)
+
+    /**
+     * Atomically takes the reminders due now. The delete commits with the read, so the in-process
+     * watcher and the alarm receiver can never both announce the same reminder.
+     */
+    @Transaction
+    suspend fun claimDue(nowMs: Long): List<ReminderEntity> {
+        val due = due(nowMs)
+        deleteDue(nowMs)
+        return due
+    }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(item: ReminderEntity)

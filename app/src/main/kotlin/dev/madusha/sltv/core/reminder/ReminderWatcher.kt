@@ -11,6 +11,7 @@ import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Reminder
 import dev.madusha.sltv.core.data.ReminderLogic
 import dev.madusha.sltv.core.data.ReminderStore
+import dev.madusha.sltv.core.util.catching
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
@@ -22,16 +23,14 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * Fires programme reminders while the app process is alive:
- *  - the in-app banner is the primary path: [notices] is collected by the app-wide toast host,
- *  - a system notification is a best-effort extra, posted only when the UI is not showing
- *    (TV launchers often ignore notifications, and POST_NOTIFICATIONS may be denied),
- *  - each row is deleted once fired, so a reminder fires exactly once, also across restarts.
- *
- * Deliberately no AlarmManager: exact alarms need SCHEDULE_EXACT_ALARM (policy-restricted, and
- * unavailable on most TV devices anyway) and a broadcast receiver for a surface TV launchers
- * rarely show. The trade-off is that a reminder whose programme starts while the app is not
- * running is missed; the in-app banner covers the case the user is actually watching.
+ * Fires programme reminders exactly once:
+ *  - while the app process is alive, a coroutine sleeps until the next start and announces it: an
+ *    in-app banner ([notices], collected by the app-wide toast host) plus, when the UI is not
+ *    showing, a best-effort system notification (TV launchers often ignore notifications),
+ *  - when the process is gone, an inexact alarm wakes [ReminderReceiver], which posts the
+ *    notification; the watcher, started with the process, re-arms the next alarm from Room,
+ *  - due rows are claimed (read + delete in one transaction) before anything is announced, so the
+ *    watcher and the receiver can never both announce a reminder, and a row never fires twice.
  */
 class ReminderWatcher(
     private val context: Context,
@@ -48,36 +47,57 @@ class ReminderWatcher(
 
     fun start() {
         scope.launch {
-            store.all.collectLatest { reminders ->
-                while (true) {
-                    val now = System.currentTimeMillis()
-                    val due = ReminderLogic.dueNow(reminders, now)
-                    if (due.isNotEmpty()) {
-                        due.forEach { fire(it) }
-                        return@collectLatest // the deletes re-emit and restart this loop with fresh rows
-                    }
-                    val expired = ReminderLogic.expired(reminders, now)
-                    if (expired.isNotEmpty()) {
-                        expired.forEach { store.cancel(it.channelId, it.startMs) }
-                        return@collectLatest
-                    }
-                    val next = ReminderLogic.nextFireAt(reminders, now) ?: break // idle: wait for a row change
-                    delay((next - now).coerceIn(MIN_WAIT_MS, MAX_WAIT_MS))
-                }
+            // A failing Room read must not disable reminders for the rest of the process.
+            while (true) {
+                catching { watch() }
+                delay(RESTART_MS)
             }
         }
     }
 
-    private suspend fun fire(r: Reminder) {
-        _notices.emit("${r.title} is starting on ${r.channelName}")
-        if (!uiVisible) ReminderNotifications.post(context, r)
-        store.cancel(r.channelId, r.startMs)
+    private suspend fun watch() {
+        store.all.collectLatest { reminders ->
+            armAlarm(reminders)
+            while (true) {
+                val now = System.currentTimeMillis()
+                if (ReminderLogic.dueNow(reminders, now).isNotEmpty()) {
+                    fireDue()
+                    return@collectLatest // the claimed rows re-emit and restart this loop
+                }
+                val expired = ReminderLogic.expired(reminders, now)
+                if (expired.isNotEmpty()) {
+                    expired.forEach { store.cancel(it.channelId, it.startMs) }
+                    return@collectLatest
+                }
+                val next = ReminderLogic.nextFireAt(reminders, now) ?: break // idle: wait for a row change
+                delay((next - now).coerceIn(MIN_WAIT_MS, MAX_WAIT_MS))
+            }
+        }
+    }
+
+    /**
+     * Announces whatever is due now, exactly once: the rows are claimed before anything is shown.
+     * Called by the in-process loop and by [ReminderReceiver].
+     */
+    suspend fun fireDue() {
+        val due = catching { store.claimDue(System.currentTimeMillis()) }.getOrDefault(emptyList())
+        if (due.isEmpty()) return
+        // tryEmit: no suspension point between the claim and the banner, so a cancelled loop cannot eat it.
+        _notices.tryEmit(due.joinToString(" · ") { "${it.title} is starting on ${it.channelName}" })
+        if (!uiVisible) due.forEach { ReminderNotifications.post(context, it) }
+    }
+
+    /** Keeps the inexact alarm on the next reminder (or cancels it). A device may refuse alarms; the banner still works. */
+    private fun armAlarm(reminders: List<Reminder>) {
+        runCatching { ReminderAlarms.schedule(context, ReminderLogic.nextFireAt(reminders, System.currentTimeMillis())) }
     }
 
     private companion object {
         const val MIN_WAIT_MS = 1_000L
         /** The wall clock can jump (time sync, time zone): never sleep on one guess for longer than this. */
         const val MAX_WAIT_MS = 15 * 60_000L
+        /** Back-off before retrying after a Room failure. */
+        const val RESTART_MS = 30_000L
     }
 }
 

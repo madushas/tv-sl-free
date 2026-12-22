@@ -71,6 +71,11 @@ class ReminderTest {
         override fun observeAll(): Flow<List<ReminderEntity>> = rows
         override suspend fun get(channelId: Long, startMs: Long): ReminderEntity? =
             rows.value.firstOrNull { it.channelId == channelId && it.startMs == startMs }
+        override suspend fun due(nowMs: Long): List<ReminderEntity> =
+            rows.value.filter { nowMs >= it.startMs && nowMs < it.endMs }
+        override suspend fun deleteDue(nowMs: Long) {
+            rows.value = rows.value.filterNot { nowMs >= it.startMs && nowMs < it.endMs }
+        }
         override suspend fun upsert(item: ReminderEntity) {
             rows.value = rows.value.filterNot { it.channelId == item.channelId && it.startMs == item.startMs } + item
         }
@@ -100,5 +105,19 @@ class ReminderTest {
 
         store.cancel(channelId = 1, startMs = 10 * H)
         assertEquals(listOf("B"), store.all.first().map { it.title })
+    }
+
+    @Test
+    fun claimTakesEachDueRowOnce() = runTest {
+        val store = ReminderStore(FakeReminderDao())
+        val channel = Channel(id = 1, uid = "one", name = "One", logoUrl = null, number = 1, isEntitled = true)
+        store.toggle(channel, EpgEntry(channelId = 1, title = "Airing", description = null, startMs = 10 * H, endMs = 11 * H))
+        store.toggle(channel, EpgEntry(channelId = 1, title = "Later", description = null, startMs = 12 * H, endMs = 13 * H))
+
+        // Before the start nothing is due; once started, the first claim takes it and a second gets nothing.
+        assertTrue(store.claimDue(10 * H - 1).isEmpty())
+        assertEquals(listOf("Airing"), store.claimDue(10 * H).map { it.title })
+        assertTrue(store.claimDue(10 * H).isEmpty())
+        assertEquals(listOf("Later"), store.all.first().map { it.title })
     }
 }

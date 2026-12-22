@@ -46,5 +46,10 @@
                     android:scheme="dev.madusha.sltv" />
             </intent-filter>
         </activity>
+
+        <!-- Inexact reminder alarm: delivers the notification when the app is not running. -->
+        <receiver
+            android:name=".core.reminder.ReminderReceiver"
+            android:exported="false" />
     </application>
 </manifest>
