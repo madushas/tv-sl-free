@@ -257,6 +257,7 @@ private fun PlayerBanner(s: PlayerState) {
             }
             if (s.paused) Badge("PAUSED", Color.White)
             if (s.playbackSpeed != 1f) Badge("${s.playbackSpeed}x", Color.White)
+            if (s.captionsOn) Badge("CC", Color.White)
         }
         if (now != null) {
             Text(
@@ -434,6 +435,10 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
         if (s.audio.size > 1) {
             add(MenuItem.Section("Audio"))
             s.audio.forEach { opt -> add(MenuItem.Action(opt.label, { vm.selectAudio(opt) }, value = if (opt.selected) "●" else null, selected = opt.selected)) }
+        }
+        if (s.text.size > 1) {
+            add(MenuItem.Section("Subtitles"))
+            s.text.forEach { opt -> add(MenuItem.Action(opt.label, { vm.selectText(opt) }, value = if (opt.selected) "●" else null, selected = opt.selected)) }
         }
         add(MenuItem.Section("Channel"))
         add(MenuItem.Action("Hide this channel", vm::hideCurrent, supporting = "Removes it from Live and zapping. Restore in Settings › Hidden channels"))

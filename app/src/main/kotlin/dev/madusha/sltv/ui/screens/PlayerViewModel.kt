@@ -21,6 +21,7 @@ import dev.madusha.sltv.core.player.RetryPolicy
 import dev.madusha.sltv.core.player.SleepSteps
 import dev.madusha.sltv.core.player.SpeedSteps
 import dev.madusha.sltv.core.player.StreamHeartbeat
+import dev.madusha.sltv.core.player.TextOption
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.core.provider.WatchNextItem
 import dev.madusha.sltv.core.provider.watchNextPublishAllowed
@@ -66,6 +67,8 @@ data class PlayerState(
     val panel: Panel = Panel.None,
     val quality: StreamQuality = StreamQuality.AUTO,
     val audio: List<AudioOption> = emptyList(),
+    /** "Off" first, then the stream's text tracks; empty until the stream reports its tracks. */
+    val text: List<TextOption> = emptyList(),
     val aspect: Float = 16f / 9f,
     val playbackSpeed: Float = 1f,
     val positionMs: Long = 0,
@@ -86,6 +89,8 @@ data class PlayerState(
 ) {
     val isLive get() = mode is PlayMode.Live
     val canWatchFromStart get() = isLive && channel?.timeshiftable == true && now?.showId != null
+    /** A text track (not "Off") is selected: the banner shows the CC badge. */
+    val captionsOn get() = text.any { it.selected && it.group != null }
 }
 
 /**
@@ -245,6 +250,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             }
             pc.onVideoAspect = { a -> _state.update { it.copy(aspect = a) } }
             pc.onAudioOptions = { opts -> _state.update { it.copy(audio = opts) } }
+            pc.onTextOptions = { opts -> _state.update { it.copy(text = opts) } }
         }
         _player.value = controller?.player
         progressJob?.cancel()
@@ -696,6 +702,11 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         val id = current?.id
         val lang = option.language
         if (id != null && lang != null) audioPrefs.set(id, lang)
+    }
+
+    /** Captions pick from the menu; stays applied on the player for this session (also across zaps). */
+    fun selectText(option: TextOption) {
+        controller?.selectText(option)
     }
 
     /** Cycles Off -> 30 -> 60 -> 90 minutes and closes the player when it expires. */

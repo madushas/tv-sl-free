@@ -43,6 +43,15 @@ data class AudioOption(
     val language: String? = null,
 )
 
+/** A text/caption track menu entry. [group] is null for the "Off" entry. */
+data class TextOption(
+    val label: String,
+    val selected: Boolean,
+    val group: TrackGroup? = null,
+    val index: Int = 0,
+    val language: String? = null,
+)
+
 @OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceTier) {
     private val appContext = context.applicationContext
@@ -51,6 +60,7 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
     var onStalled: (() -> Unit)? = null
     var onFirstFrame: (() -> Unit)? = null
     var onAudioOptions: ((List<AudioOption>) -> Unit)? = null
+    var onTextOptions: ((List<TextOption>) -> Unit)? = null
     var onVideoAspect: ((Float) -> Unit)? = null
     var nowPlayingTitle: String? = null
     private val maxHeightCap = if (tier == DeviceTier.LOW) minOf(720, PlatformProfile.MAX_VIDEO_HEIGHT) else PlatformProfile.MAX_VIDEO_HEIGHT
@@ -89,6 +99,7 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
 
         override fun onTracksChanged(tracks: Tracks) {
             onAudioOptions?.invoke(audioOptions(tracks))
+            onTextOptions?.invoke(textOptions(tracks))
         }
     }
 
@@ -226,6 +237,22 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
             .build()
     }
 
+    /** [TextOption.group] null = "Off" (text tracks disabled). */
+    fun selectText(option: TextOption) {
+        val params = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        val group = option.group
+        if (group == null) {
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        } else {
+            // The override pins this exact track; the language preference keeps captions on the next zap.
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setSelectTextByDefault(true)
+                .setPreferredTextLanguage(option.language)
+                .setOverrideForType(TrackSelectionOverride(group, option.index))
+        }
+        player.trackSelectionParameters = params.build()
+    }
+
     fun restartLive() {
         player.seekToDefaultPosition()
         player.prepare()
@@ -315,4 +342,31 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
             }
         }
     }
+}
+
+/** Text-track menu entries: "Off" first, then every supported text track. Labels are unique (menu row keys). */
+internal fun textOptions(tracks: Tracks): List<TextOption> = buildList {
+    val groups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
+    val anySelected = groups.any { g -> (0 until g.length).any { g.isTrackSelected(it) } }
+    val labels = mutableSetOf("Off")
+    add(TextOption("Off", selected = !anySelected))
+    groups.forEach { g ->
+        for (i in 0 until g.length) {
+            val f = g.getTrackFormat(i)
+            val base = f.label
+                ?: f.language?.let { Locale.forLanguageTag(it).displayLanguage.takeIf { l -> l.isNotBlank() } }
+                ?: "Subtitles"
+            add(TextOption(uniqueLabel(labels, base), g.isTrackSelected(i), g.mediaTrackGroup, i, f.language))
+        }
+    }
+}
+
+private fun uniqueLabel(used: MutableSet<String>, base: String): String {
+    var label = base
+    var n = 2
+    while (!used.add(label)) {
+        label = "$base ($n)"
+        n++
+    }
+    return label
 }

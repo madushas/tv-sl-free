@@ -98,6 +98,11 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+
+    testOptions {
+        // Media3 Format/TrackGroup normalize labels through android.text.TextUtils; unit tests run on the JVM.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 kotlin {
