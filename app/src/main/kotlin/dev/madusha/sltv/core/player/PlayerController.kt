@@ -1,7 +1,11 @@
 package dev.madusha.sltv.core.player
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.view.KeyEvent
 import androidx.annotation.OptIn
+import androidx.core.content.IntentCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -55,6 +59,12 @@ data class TextOption(
     val language: String? = null,
 )
 
+/** Now-playing metadata for the MediaSession (Assistant, Bluetooth displays): programme, channel, logo. */
+data class NowPlaying(val title: String, val channel: String? = null, val artUri: String? = null)
+
+/** A media button mapped onto the player action it drives. */
+enum class MediaKeyAction { PLAY, PAUSE, PLAY_PAUSE, NEXT, PREVIOUS, REWIND, FAST_FORWARD }
+
 @OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceTier, passthrough: Boolean) {
     private val appContext = context.applicationContext
@@ -65,7 +75,9 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
     var onAudioOptions: ((List<AudioOption>) -> Unit)? = null
     var onTextOptions: ((List<TextOption>) -> Unit)? = null
     var onVideoAspect: ((Float) -> Unit)? = null
-    var nowPlayingTitle: String? = null
+    /** Media buttons from the Assistant, a headset or the remote: the ViewModel maps them to its actions. */
+    var onMediaKey: ((MediaKeyAction) -> Unit)? = null
+    var nowPlaying: NowPlaying? = null
     private val maxHeightCap = if (tier == DeviceTier.LOW) minOf(720, PlatformProfile.MAX_VIDEO_HEIGHT) else PlatformProfile.MAX_VIDEO_HEIGHT
 
     private val userAgent = "FreeTV/${BuildConfig.VERSION_NAME}"
@@ -159,8 +171,21 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
             .build()
             .also { it.addListener(listener) }
     }
+    // The session is the app's only consumer of media buttons (Assistant, headset, Bluetooth);
+    // PlayerScreen keeps owning the D-pad map, so the two never act on the same key.
+    private val sessionCallback = object : MediaSession.Callback {
+        override fun onMediaButtonEvent(session: MediaSession, controller: MediaSession.ControllerInfo, intent: Intent): Boolean {
+            val event = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java) ?: return false
+            val action = mediaKeyAction(event.keyCode) ?: return false
+            val handler = onMediaKey ?: return false
+            if (event.action == KeyEvent.ACTION_UP) return true // handled on the way down
+            if (event.repeatCount == 0) handler(action)
+            return true
+        }
+    }
     private val mediaSession = MediaSession.Builder(appContext, player)
         .setId("free-tv-player")
+        .setCallback(sessionCallback)
         .build()
 
     fun play(link: LiveLink, quality: StreamQuality) {
@@ -174,12 +199,16 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
             }
         }
 
+        val meta = nowPlaying
         val item = MediaItem.Builder()
             .setUri(link.streamUrl)
             .setMimeType(link.mimeType ?: MimeTypes.APPLICATION_MPD)
             .setMediaMetadata(
+                // The session shows this to the Assistant and to media buttons: programme, channel, logo.
                 MediaMetadata.Builder()
-                    .setTitle(nowPlayingTitle ?: "Free TV")
+                    .setTitle(meta?.title ?: "Free TV")
+                    .setArtist(meta?.channel)
+                    .setArtworkUri(meta?.artUri?.takeIf { it.isNotBlank() }?.let(Uri::parse))
                     .setIsPlayable(true)
                     .build(),
             )
@@ -386,6 +415,21 @@ internal fun textOptions(tracks: Tracks): List<TextOption> = buildList {
             add(TextOption(uniqueLabel(labels, base), g.isTrackSelected(i), g.mediaTrackGroup, i, f.language))
         }
     }
+}
+
+/**
+ * Media-button key codes → actions, for the MediaSession callback. D-pad and Enter keys are
+ * deliberately absent: PlayerScreen owns those, and a key owned by both dispatchers acts twice.
+ */
+internal fun mediaKeyAction(keyCode: Int): MediaKeyAction? = when (keyCode) {
+    KeyEvent.KEYCODE_MEDIA_PLAY -> MediaKeyAction.PLAY
+    KeyEvent.KEYCODE_MEDIA_PAUSE -> MediaKeyAction.PAUSE
+    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> MediaKeyAction.PLAY_PAUSE
+    KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_CHANNEL_UP -> MediaKeyAction.NEXT
+    KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_CHANNEL_DOWN -> MediaKeyAction.PREVIOUS
+    KeyEvent.KEYCODE_MEDIA_REWIND -> MediaKeyAction.REWIND
+    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> MediaKeyAction.FAST_FORWARD
+    else -> null
 }
 
 private fun uniqueLabel(used: MutableSet<String>, base: String): String {

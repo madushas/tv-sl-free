@@ -15,6 +15,8 @@ import dev.madusha.sltv.core.parental.VerifyResult
 import dev.madusha.sltv.core.player.AudioOption
 import dev.madusha.sltv.core.player.AudioLanguagePrefs
 import dev.madusha.sltv.core.player.DeviceTier
+import dev.madusha.sltv.core.player.MediaKeyAction
+import dev.madusha.sltv.core.player.NowPlaying
 import dev.madusha.sltv.core.player.NumberEntry
 import dev.madusha.sltv.core.player.PlayerController
 import dev.madusha.sltv.core.player.RetryPolicy
@@ -257,6 +259,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             pc.onVideoAspect = { a -> _state.update { it.copy(aspect = a) } }
             pc.onAudioOptions = { opts -> _state.update { it.copy(audio = opts) } }
             pc.onTextOptions = { opts -> _state.update { it.copy(text = opts) } }
+            pc.onMediaKey = ::onMediaKey
         }
         _player.value = controller?.player
         progressJob?.cancel()
@@ -380,7 +383,11 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             val link = catching { c.channels.liveLink(channel, allowCached = attempt == 0 && playbackRetries == 0) }
             if (link.isSuccess) {
                 val l = link.getOrThrow()
-                controller?.nowPlayingTitle = channel.name
+                controller?.nowPlaying = NowPlaying(
+                    title = _state.value.now?.title ?: channel.name,
+                    channel = channel.name,
+                    artUri = channel.logoUrl,
+                )
                 controller?.preferAudio(audioPrefs.get(channel.id))
                 controller?.armWatchdog()
                 if (zapStartedAtMs != 0L) zapPlayAtMs = android.os.SystemClock.elapsedRealtime()
@@ -446,7 +453,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             publishWatchNext()
             val link = catching { c.channels.catchupLink(channel, entry) }
             link.onSuccess {
-                controller?.nowPlayingTitle = "${channel.name} · ${entry.title}"
+                controller?.nowPlaying = NowPlaying(title = entry.title, channel = channel.name, artUri = channel.logoUrl)
                 controller?.armWatchdog()
                 controller?.play(it, quality)
                 heartbeat.start(it.limitToken)
@@ -645,6 +652,19 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             showOverlay()
         } else {
             toggleExpanded()
+        }
+    }
+
+    /** Media buttons / Assistant: the same actions as the remote's media keys. */
+    fun onMediaKey(action: MediaKeyAction) {
+        when (action) {
+            MediaKeyAction.PLAY -> { controller?.resume(); showOverlay() }
+            MediaKeyAction.PAUSE -> { controller?.pause(); showOverlay() }
+            MediaKeyAction.PLAY_PAUSE -> { controller?.togglePause(); showOverlay() }
+            MediaKeyAction.NEXT -> zap(+1)
+            MediaKeyAction.PREVIOUS -> zap(-1)
+            MediaKeyAction.REWIND -> seekBy(-30_000)
+            MediaKeyAction.FAST_FORWARD -> seekBy(30_000)
         }
     }
 
