@@ -64,6 +64,8 @@ import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.ImageUrls
 import dev.madusha.sltv.core.data.NowInfo
 import dev.madusha.sltv.core.parental.BlockReason
+import dev.madusha.sltv.core.player.AudioOption
+import dev.madusha.sltv.core.player.TextOption
 import dev.madusha.sltv.core.prefs.StreamQuality
 import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.appViewModel
@@ -385,7 +387,7 @@ private fun FlipStrip(channels: List<Channel>, airingFlow: StateFlow<Map<Long, N
     }
 }
 
-private sealed interface MenuItem {
+internal sealed interface MenuItem {
     data class Section(val title: String) : MenuItem
     data class Action(
         val title: String,
@@ -393,7 +395,33 @@ private sealed interface MenuItem {
         val value: String? = null,
         val supporting: String? = null,
         val selected: Boolean = false,
+        /** Stable LazyColumn identity; the track sections namespace theirs so equal labels can't collide. */
+        val key: String = "$title:${supporting.orEmpty()}",
     ) : MenuItem
+}
+
+/**
+ * Audio and subtitle rows for the menu. Keys are namespaced per section and indexed: the same label can
+ * appear as both an audio and a text track, and LazyColumn keys must be unique.
+ */
+internal fun trackMenuItems(
+    audio: List<AudioOption>,
+    text: List<TextOption>,
+    onAudio: (AudioOption) -> Unit,
+    onText: (TextOption) -> Unit,
+): List<MenuItem> = buildList {
+    if (audio.size > 1) {
+        add(MenuItem.Section("Audio"))
+        audio.forEachIndexed { i, opt ->
+            add(MenuItem.Action(opt.label, { onAudio(opt) }, value = if (opt.selected) "●" else null, selected = opt.selected, key = "audio:$i:${opt.label}"))
+        }
+    }
+    if (text.size > 1) {
+        add(MenuItem.Section("Subtitles"))
+        text.forEachIndexed { i, opt ->
+            add(MenuItem.Action(opt.label, { onText(opt) }, value = if (opt.selected) "●" else null, selected = opt.selected, key = "text:$i:${opt.label}"))
+        }
+    }
 }
 
 @Composable
@@ -432,14 +460,7 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
         StreamQuality.entries.forEach { q ->
             add(MenuItem.Action(q.label, { vm.setQuality(q) }, value = if (q == s.quality) "●" else null, selected = q == s.quality))
         }
-        if (s.audio.size > 1) {
-            add(MenuItem.Section("Audio"))
-            s.audio.forEach { opt -> add(MenuItem.Action(opt.label, { vm.selectAudio(opt) }, value = if (opt.selected) "●" else null, selected = opt.selected)) }
-        }
-        if (s.text.size > 1) {
-            add(MenuItem.Section("Subtitles"))
-            s.text.forEach { opt -> add(MenuItem.Action(opt.label, { vm.selectText(opt) }, value = if (opt.selected) "●" else null, selected = opt.selected)) }
-        }
+        addAll(trackMenuItems(s.audio, s.text, vm::selectAudio, vm::selectText))
         add(MenuItem.Section("Channel"))
         add(MenuItem.Action("Hide this channel", vm::hideCurrent, supporting = "Removes it from Live and zapping. Restore in Settings › Hidden channels"))
     }
@@ -461,7 +482,7 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
             key = { _, it ->
                 when (it) {
                     is MenuItem.Section -> "s:${it.title}"
-                    is MenuItem.Action -> "a:${it.title}:${it.supporting.orEmpty()}"
+                    is MenuItem.Action -> "a:${it.key}"
                 }
             },
             contentType = { _, it -> it::class },

@@ -332,19 +332,20 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
     }
 
     private fun audioOptions(tracks: Tracks): List<AudioOption> = buildList {
+        val labels = mutableSetOf<String>()
         tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }.forEach { g ->
             for (i in 0 until g.length) {
                 val f = g.getTrackFormat(i)
                 val label = f.label
                     ?: f.language?.let { Locale.forLanguageTag(it).displayLanguage.takeIf { l -> l.isNotBlank() } }
                     ?: "Audio ${size + 1}"
-                add(AudioOption(label, g.isTrackSelected(i), g.mediaTrackGroup, i, f.language))
+                add(AudioOption(uniqueLabel(labels, label), g.isTrackSelected(i), g.mediaTrackGroup, i, f.language))
             }
         }
     }
 }
 
-/** Text-track menu entries: "Off" first, then every supported text track. Labels are unique (menu row keys). */
+/** Text-track menu entries: "Off" first, then every supported text track. Labels are unique so duplicate tracks stay distinguishable. */
 internal fun textOptions(tracks: Tracks): List<TextOption> = buildList {
     val groups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT && it.isSupported }
     val anySelected = groups.any { g -> (0 until g.length).any { g.isTrackSelected(it) } }
