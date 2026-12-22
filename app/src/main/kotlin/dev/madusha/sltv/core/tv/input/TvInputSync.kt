@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.media.tv.TvContract
 import android.net.Uri
+import android.os.Build
 import android.provider.BaseColumns
 import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.core.data.Channel
@@ -36,8 +37,11 @@ class TvInputSync(context: Context, private val container: AppContainer) {
     private val prefs = appContext.getSharedPreferences("tv_input", Context.MODE_PRIVATE)
     private val lock = Mutex()
 
-    /** The input's id exactly as the framework builds it: package/fully-qualified service class. */
-    val inputId: String = ComponentName(appContext, FreeTvInputService::class.java).flattenToString()
+    /**
+     * The input's id exactly as the framework builds it: [android.content.ComponentName.flattenToShortString]
+     * (`package/.ServiceClass`), see `TvInputInfo.generateInputId` in AOSP.
+     */
+    val inputId: String = ComponentName(appContext, FreeTvInputService::class.java).flattenToShortString()
 
     /** Set by the setup activity: without it nothing is written to the system TV database. */
     var enabled: Boolean
@@ -110,7 +114,9 @@ class TvInputSync(context: Context, private val container: AppContainer) {
         }
         val now = System.currentTimeMillis()
         val resolver = appContext.contentResolver
-        val existing = channelRows(resolver)
+        // A failed query must abort: treating it as "no rows" would re-insert every channel and
+        // leave permanent duplicates that later syncs (matching by key) never delete.
+        val existing = channelRows(resolver) ?: return null
         val wanted = lineup.mapTo(HashSet()) { TvInputMapping.channelKey(it) }
         existing.filterKeys { it !in wanted }.values.forEach { rowId ->
             tryProvider { resolver.delete(TvContract.buildChannelUri(rowId), null, null) }
@@ -131,9 +137,16 @@ class TvInputSync(context: Context, private val container: AppContainer) {
                 }
             }
             if (rowId == null) {
-                rowId = tryProvider { resolver.insert(TvContract.Channels.CONTENT_URI, values) }
+                val insertedId = tryProvider { resolver.insert(TvContract.Channels.CONTENT_URI, values) }
                     ?.lastPathSegment?.toLongOrNull()
-                if (rowId != null) created = true
+                rowId = insertedId
+                if (insertedId != null) {
+                    created = true
+                    // COLUMN_BROWSABLE is provider-owned: the row is made visible by requestChannelBrowsable.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        tryProvider { TvContract.requestChannelBrowsable(appContext, insertedId) }
+                    }
+                }
             }
             if (rowId != null) published += channel to rowId
         }
@@ -164,8 +177,8 @@ class TvInputSync(context: Context, private val container: AppContainer) {
         prefs.edit().remove(KEY_PROGRAMS_AT).apply()
     }
 
-    /** Existing channel rows of this input, keyed by the stable service id. */
-    private fun channelRows(resolver: ContentResolver): Map<String, Long> = tryProvider {
+    /** Existing channel rows of this input, keyed by the stable service id; null when the query failed. */
+    private fun channelRows(resolver: ContentResolver): Map<String, Long>? = tryProvider {
         resolver.query(
             TvContract.Channels.CONTENT_URI,
             arrayOf(BaseColumns._ID, TvContract.Channels.COLUMN_SERVICE_ID),
@@ -180,7 +193,7 @@ class TvInputSync(context: Context, private val container: AppContainer) {
                 }
             }
         }
-    }.orEmpty()
+    }
 
     /** Replaces one channel's guide rows atomically (delete + inserts in one batch). */
     private fun writePrograms(

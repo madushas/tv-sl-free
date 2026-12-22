@@ -39,8 +39,9 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
     private var player: PlayerController? = null
     private var surface: Surface? = null
     private var channel: Channel? = null
+
+    /** Set only while a tune is actually playing; cleared on error or stop so the same channel re-tunes. */
     private var tunedUri: Uri? = null
-    private var playing = false
     private var captionsEnabled = false
     private var tuneJob: Job? = null
 
@@ -50,9 +51,7 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
     }
 
     override fun onTune(channelUri: Uri): Boolean {
-        if (playing && channelUri == tunedUri) return true
-        tunedUri = channelUri
-        playing = false
+        if (channelUri == tunedUri) return true
         notifyContentAllowed()
         tuneJob?.cancel()
         tuneJob = scope.launch {
@@ -104,6 +103,7 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
 
     /** The TV app went away (or lost the tuner): hold playback instead of decoding to nobody. */
     override fun onStopPlayback(reason: Int) {
+        tunedUri = null
         player?.pause()
     }
 
@@ -119,7 +119,6 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
         surface = null
         channel = null
         tunedUri = null
-        playing = false
     }
 
     // ---- playback ------------------------------------------------------------------------------
@@ -137,7 +136,7 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
         pc.nowPlaying = NowPlaying(title = target.name, channel = target.name, artUri = target.logoUrl)
         pc.armWatchdog()
         pc.play(link, settings.quality)
-        playing = true
+        tunedUri = channelUri
         notifyChannel(channelUri, retune)
     }
 
@@ -171,8 +170,14 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
         sessionId = "free-tv-input",
     ).also { pc ->
         pc.onReady = { notifyVideoAvailable() }
-        pc.onError = { notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN) }
-        pc.onStalled = { notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_WEAK_SIGNAL) }
+        pc.onError = {
+            tunedUri = null
+            notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_UNKNOWN)
+        }
+        pc.onStalled = {
+            tunedUri = null
+            notifyVideoUnavailable(TvInputManager.VIDEO_UNAVAILABLE_REASON_WEAK_SIGNAL)
+        }
         pc.player.setVideoSurface(surface)
         player = pc
         applyCaptions()
@@ -193,8 +198,6 @@ class FreeTvInputSession(service: FreeTvInputService) : TvInputService.Session(s
         tuneJob?.cancel()
         tuneJob = scope.launch {
             val uri = c.tvInputSync.channelUri(next.id) ?: return@launch
-            tunedUri = uri
-            playing = false
             play(next, uri, retune = true)
         }
     }

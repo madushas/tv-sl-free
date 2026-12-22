@@ -2,6 +2,7 @@ package dev.madusha.sltv.core.tv.input
 
 import android.app.Activity
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -32,28 +33,34 @@ import dev.madusha.sltv.ui.theme.FreeTvTheme
 import kotlinx.coroutines.launch
 
 /**
- * Channel setup for [FreeTvInputService]: the system's Live TV settings launch this activity.
- * Adding runs one forced sync (lineup + guide) so the Live tab has rows immediately; the running
- * app keeps them fresh afterwards ([AppContainer.startTvInputSync]).
+ * Channel setup for [FreeTvInputService]: the system's Live TV settings launch this activity for
+ * result. Adding runs one forced sync (lineup + guide) so the Live tab has rows immediately; the
+ * running app keeps them fresh afterwards ([AppContainer.startTvInputSync]). The activity finishes
+ * with RESULT_OK after a completed action and RESULT_CANCELED when the sync failed, so the TV app's
+ * setup flow can continue either way.
  */
 class TvInputSetupActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as App).container
         setContent {
-            FreeTvTheme { TvInputSetupScreen(container, onHandled = { setResult(Activity.RESULT_OK) }) }
+            FreeTvTheme {
+                TvInputSetupScreen(container) { success ->
+                    setResult(if (success) Activity.RESULT_OK else Activity.RESULT_CANCELED)
+                    finish()
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun TvInputSetupScreen(c: AppContainer, onHandled: () -> Unit) {
+private fun TvInputSetupScreen(c: AppContainer, onDone: (Boolean) -> Unit) {
     val sync = c.tvInputSync
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     var enabled by remember { mutableStateOf(sync.enabled) }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf<String?>(null) }
 
     fun add() {
         scope.launch {
@@ -62,12 +69,13 @@ private fun TvInputSetupScreen(c: AppContainer, onHandled: () -> Unit) {
             val count = sync.sync(force = true)
             enabled = true
             busy = false
-            status = when {
+            val text = when {
                 count == null -> c.app.getString(R.string.tv_input_add_failed)
                 count == 0 -> c.app.getString(R.string.tv_input_no_channels)
                 else -> c.app.resources.getQuantityString(R.plurals.tv_input_added, count, count)
             }
-            onHandled()
+            Toast.makeText(c.app, text, Toast.LENGTH_LONG).show()
+            onDone(count != null)
         }
     }
 
@@ -77,8 +85,8 @@ private fun TvInputSetupScreen(c: AppContainer, onHandled: () -> Unit) {
             sync.clear()
             enabled = false
             busy = false
-            status = c.app.getString(R.string.tv_input_removed)
-            onHandled()
+            Toast.makeText(c.app, R.string.tv_input_removed, Toast.LENGTH_LONG).show()
+            onDone(true)
         }
     }
 
@@ -101,7 +109,6 @@ private fun TvInputSetupScreen(c: AppContainer, onHandled: () -> Unit) {
             }
             when {
                 busy -> Text(stringResource(R.string.tv_input_syncing), style = MaterialTheme.typography.bodyMedium)
-                status != null -> status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 enabled -> Text(stringResource(R.string.tv_input_added_state), style = MaterialTheme.typography.bodyMedium)
                 else -> Text(stringResource(R.string.tv_input_not_added), style = MaterialTheme.typography.bodyMedium)
             }
