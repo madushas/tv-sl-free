@@ -18,6 +18,9 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioCapabilities
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
@@ -53,7 +56,7 @@ data class TextOption(
 )
 
 @OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
-class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceTier) {
+class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceTier, passthrough: Boolean) {
     private val appContext = context.applicationContext
     var onReady: (() -> Unit)? = null
     var onError: ((PlaybackException) -> Unit)? = null
@@ -146,7 +149,7 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
             .setPrioritizeTimeOverSizeThresholds(false)
             .build()
 
-        ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+        ExoPlayer.Builder(context, AudioRenderersFactory(context, passthrough).setEnableDecoderFallback(true))
             .setBandwidthMeter(bandwidthMeter)
             .setLoadControl(loadControl)
             .setAudioAttributes(
@@ -342,6 +345,29 @@ class PlayerController(context: Context, httpClient: OkHttpClient, tier: DeviceT
                 add(AudioOption(uniqueLabel(labels, label), g.isTrackSelected(i), g.mediaTrackGroup, i, f.language))
             }
         }
+    }
+}
+
+/**
+ * Passthrough is a property of the audio sink, not of track selection: with [passthrough] on the
+ * sink advertises the HDMI sink's capabilities, so AC3/E-AC3/DTS bitstream to a receiver that
+ * supports them and everything else stays PCM. With it off the stock PCM sink is kept, so devices
+ * without passthrough support play exactly as before.
+ */
+@OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
+private class AudioRenderersFactory(context: Context, private val passthrough: Boolean) :
+    DefaultRenderersFactory(context) {
+    override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioTrackPlaybackParams: Boolean,
+    ): AudioSink? {
+        if (!passthrough) return super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
+        return DefaultAudioSink.Builder(context)
+            .setAudioCapabilities(AudioCapabilities.getCapabilities(context))
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
+            .build()
     }
 }
 

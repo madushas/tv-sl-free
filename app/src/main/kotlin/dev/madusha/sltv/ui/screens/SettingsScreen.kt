@@ -90,6 +90,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun setResume(on: Boolean) = viewModelScope.launch { c.settings.setResumeLast(on) }
+    fun setAudioPassthrough(on: Boolean) = viewModelScope.launch { c.settings.setAudioPassthrough(on) }
 
     /** Opting out also removes the row already on the launcher, once. */
     fun setWatchNext(on: Boolean) = viewModelScope.launch {
@@ -184,6 +185,13 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
                     "Watch Next", { vm.setWatchNext(!settings.watchNextEnabled) },
                     value = if (settings.watchNextEnabled) "On" else "Off",
                     supporting = "Continue watching on the TV home screen · turning it off also clears Free TV's entries",
+                )
+            }
+            item {
+                SettingsRow(
+                    "Audio passthrough (HDMI)", { vm.setAudioPassthrough(!settings.audioPassthrough) },
+                    value = if (settings.audioPassthrough) "On" else "Off",
+                    supporting = "Bitstream AC3, E-AC3 and DTS to an AV receiver · PCM when the receiver doesn't support it",
                 )
             }
 

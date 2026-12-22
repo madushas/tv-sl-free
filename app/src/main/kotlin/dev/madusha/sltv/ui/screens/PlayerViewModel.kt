@@ -134,6 +134,9 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     /** Null until the stored setting loads; [watchNextPublishAllowed] keeps the opt-out fail-closed. */
     private var watchNextEnabled: Boolean? = null
 
+    /** Read when the player is created; the controller is released when the player screen closes. */
+    private var audioPassthrough = false
+
     init {
         viewModelScope.launch {
             c.settings.settings.map { it.quality }.distinctUntilChanged().collect { q ->
@@ -144,6 +147,9 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         }
         viewModelScope.launch {
             c.settings.settings.map { it.watchNextEnabled }.distinctUntilChanged().collect { watchNextEnabled = it }
+        }
+        viewModelScope.launch {
+            c.settings.settings.map { it.audioPassthrough }.distinctUntilChanged().collect { audioPassthrough = it }
         }
         viewModelScope.launch { c.favorites.ids.collect { ids -> _state.update { it.copy(favoriteIds = ids) } } }
         viewModelScope.launch {
@@ -210,7 +216,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     private fun ensurePlayer() {
         if (controller != null) return
-        controller = PlayerController(c.app, c.baseHttp, DeviceTier.of(c.app)).also { pc ->
+        controller = PlayerController(c.app, c.baseHttp, DeviceTier.of(c.app), passthrough = audioPassthrough).also { pc ->
             pc.onReady = {
                 playbackRetries = 0
                 if (zapStartedAtMs != 0L) {

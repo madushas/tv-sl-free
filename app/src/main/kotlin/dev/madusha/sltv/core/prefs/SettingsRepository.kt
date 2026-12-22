@@ -20,6 +20,7 @@ private val K_AGE_AT = longPreferencesKey("age_ratings_at")
 private val K_LAST_TAB = stringPreferencesKey("last_tab")
 private val K_SIGNED_IN = booleanPreferencesKey("signed_in_hint")
 private val K_WATCH_NEXT = booleanPreferencesKey("watch_next")
+private val K_AUDIO_PASSTHROUGH = booleanPreferencesKey("audio_passthrough")
 
 /** Video caps applied through Media3 track selection (no extra stream variants needed). */
 enum class StreamQuality(val label: String, val maxWidth: Int, val maxHeight: Int, val maxBitrate: Int) {
@@ -46,6 +47,8 @@ data class UserSettings(
     val signedInHint: Boolean? = null,
     /** Publish viewing activity to the TV launcher's Watch Next row. */
     val watchNextEnabled: Boolean = true,
+    /** Bitstream AC3/E-AC3/DTS to an HDMI AV receiver; off keeps the PCM sink. */
+    val audioPassthrough: Boolean = false,
 ) {
     /** The route hint, or null when nothing was recorded yet (first run, or an install upgraded from before it existed). */
     val startupHint: StartupHint? get() = signedInHint?.let { StartupHint(it, lastTab) }
@@ -62,6 +65,7 @@ class SettingsRepository(private val context: Context) {
             lastTab = p[K_LAST_TAB],
             signedInHint = p[K_SIGNED_IN],
             watchNextEnabled = p[K_WATCH_NEXT] ?: true,
+            audioPassthrough = p[K_AUDIO_PASSTHROUGH] ?: false,
         )
     }
 
@@ -74,4 +78,5 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLastTab(tab: String) = context.settingsStore.edit { it[K_LAST_TAB] = tab }
     suspend fun setSignedInHint(signedIn: Boolean) = context.settingsStore.edit { it[K_SIGNED_IN] = signedIn }
     suspend fun setWatchNextEnabled(on: Boolean) = context.settingsStore.edit { it[K_WATCH_NEXT] = on }
+    suspend fun setAudioPassthrough(on: Boolean) = context.settingsStore.edit { it[K_AUDIO_PASSTHROUGH] = on }
 }
