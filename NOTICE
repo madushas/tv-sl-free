@@ -9,5 +9,9 @@ AndroidX (Compose, Media3, Room, DataStore, TV Material), Kotlin and
 kotlinx.serialization, OkHttp and Coil. See each dependency's own repository for
 its license text.
 
+This product also includes desugar_jdk_libs, Copyright AOSP, licensed under
+GPL-2.0 with the Classpath Exception; its source is at
+https://android.googlesource.com/platform/external/desugar_jdk_libs
+
 The TV SL Free banner wordmark is set in outlines derived from Noto Sans Bold,
 Copyright 2014-2021 Google LLC, licensed under the SIL Open Font License 1.1.

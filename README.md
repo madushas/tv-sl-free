@@ -8,7 +8,7 @@ use with a D-pad. It does not bypass subscriptions, entitlements, DRM or
 app-integrity protections.
 
 > **Not affiliated with Dialog Axiata PLC, PEO TV or Google LLC.** "Dialog",
-> "PEO TV" and "Android TV" are trademarks of their respective owners and are
+> "PEO TV", "Android TV" and "Google TV" are trademarks of their respective owners and are
 > used here only to describe which services the app can talk to.
 
 ## Current status
