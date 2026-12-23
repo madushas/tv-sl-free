@@ -1,6 +1,6 @@
-# Sarala TV — Feature Tracker
+# TV SL Free — Feature Tracker
 
-**Project:** `Sarala TV` — A fast, FOSS Android TV client with a multi-engine architecture.
+**Project:** `TV SL Free` — A fast, FOSS Android TV client with a multi-engine architecture.
 **Engines (0.6.3):** Free (anonymous PEO guest), PEO TV (own account, with catch-up), Dialog Play (own account; SMS-code sign-in verified on device, device-ID for an already-paired box). Chosen under Sources; switching restarts the app.
 **Note:** most rows below date from the Dialog-only era; the list is a roadmap, not a verified status.
 **Target:** Android TV and Google TV devices (Android 7+ `universal`, Android 12+ `modern`). Widevine L1 is needed for DRM content; devices without it play only clear streams.

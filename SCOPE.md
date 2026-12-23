@@ -1,6 +1,6 @@
 # Scope
 
-This project is a clean-room, multi-engine Android TV client. It has three
+This project is a independent, multi-engine Android TV client. It has three
 engines: Free (PEO anonymous guest), PEO TV (the user's own PEO account) and
 Dialog Play (the user's own Dialog account, via the UniqTV API). Each engine
 is built against the API behaviour observed from the maintainer's own use.

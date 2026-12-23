@@ -3,7 +3,7 @@ package dev.madusha.sltv.core.provider
 import java.net.URI
 import java.net.URLDecoder
 
-/** Deep-link target for one Sarala TV channel, optionally a catch-up programme. */
+/** Deep-link target for one TV SL Free channel, optionally a catch-up programme. */
 data class WatchNextPlayLink(val channelId: Long, val catchupStartMs: Long? = null)
 
 /**
@@ -47,7 +47,7 @@ data class WatchNextRow(
 )
 
 /**
- * Pure mapping between Sarala TV playback facts and Android TV's Watch Next contract.
+ * Pure mapping between TV SL Free playback facts and Android TV's Watch Next contract.
  * The numeric constants mirror TvContract.WatchNextPrograms (public Android API, API 26+).
  */
 object WatchNextMapping {
@@ -61,8 +61,8 @@ object WatchNextMapping {
     const val WATCH_NEXT_TYPE_NEW = 2 // TvContract.WatchNextPrograms.WATCH_NEXT_TYPE_NEW
     const val TYPE_TV_EPISODE = 3 // TvContract.WatchNextPrograms.TYPE_TV_EPISODE
 
-    private const val LIVE_DESCRIPTION = "Live on Sarala TV"
-    private const val CATCHUP_DESCRIPTION = "Catch-up on Sarala TV"
+    private const val LIVE_DESCRIPTION = "Live on TV SL Free"
+    private const val CATCHUP_DESCRIPTION = "Catch-up on TV SL Free"
 
     /** `dev.madusha.sltv://play?channelId=<long>[&catchupStartMs=<long>]` (plain VIEW data URI). */
     fun deepLink(channelId: Long, catchupStartMs: Long? = null): String {

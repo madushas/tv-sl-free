@@ -213,7 +213,7 @@ class PlayerController(
             .setMediaMetadata(
                 // The session shows this to the Assistant and to media buttons: programme, channel, logo.
                 MediaMetadata.Builder()
-                    .setTitle(meta?.title ?: "Sarala TV")
+                    .setTitle(meta?.title ?: "TV SL Free")
                     .setArtist(meta?.channel)
                     .setArtworkUri(meta?.artUri?.takeIf { it.isNotBlank() }?.let(Uri::parse))
                     .setIsPlayable(true)

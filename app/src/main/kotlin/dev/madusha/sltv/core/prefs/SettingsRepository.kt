@@ -47,7 +47,7 @@ data class UserSettings(
     val ageRatingsAt: Long = 0,
     val lastTab: String? = null,
     val signedInHint: Boolean? = null,
-    /** Publish viewing activity and the Sarala TV preview row to the TV launcher. */
+    /** Publish viewing activity and the TV SL Free preview row to the TV launcher. */
     val watchNextEnabled: Boolean = true,
     /** Bitstream AC3/E-AC3/DTS to an HDMI AV receiver; off keeps the PCM sink. */
     val audioPassthrough: Boolean = false,

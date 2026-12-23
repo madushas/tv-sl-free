@@ -2,7 +2,7 @@
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="288dp" android:height="288dp"
     android:viewportWidth="288" android:viewportHeight="288">
-    <!-- Sarala TV mark: a play triangle sending out broadcast waves, on the app's night-blue. -->
+    <!-- TV SL Free mark: a play triangle sending out broadcast waves, on the app's night-blue. -->
     <path android:pathData="M64,0 L224,0 Q288,0 288,64 L288,224 Q288,288 224,288 L64,288 Q0,288 0,224 L0,64 Q0,0 64,0 Z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startColor="#12203A" android:endColor="#080C14" android:startX="144" android:startY="0" android:endX="144" android:endY="288" />

@@ -1,11 +1,15 @@
-# Sarala TV
+# TV SL Free
 
-Sarala TV is a clean-room, remote-first Android TV client that supports several
-live-TV engines behind one TV-native experience.
+TV SL Free is an independent, remote-first Android TV client for Sri Lankan
+live TV. It supports several live-TV engines behind one TV-native experience.
 
 It focuses on live playback, guide data, fast channel switching and reliable
 use with a D-pad. It does not bypass subscriptions, entitlements, DRM or
 app-integrity protections.
+
+> **Not affiliated with Dialog Axiata PLC, PEO TV or Google LLC.** "Dialog",
+> "PEO TV" and "Android TV" are trademarks of their respective owners and are
+> used here only to describe which services the app can talk to.
 
 ## Current status
 
@@ -14,9 +18,16 @@ app-integrity protections.
   - **Free**: anonymous PEO guest, no account.
   - **PEO TV**: your own PEO account, including catch-up for programmes your account can replay.
   - **Dialog Play**: your own Dialog account (SMS code or device-ID sign-in).
+    **This engine only works on a Dialog internet connection** (SIM broadband
+    or hotspot) - its video CDN is not reachable from other networks. The two
+    PEO engines work on any connection.
 - **Platforms:** Android TV 7+ (`universal`) and Android TV 12+ (`modern`)
 - **Playback:** Media3 ExoPlayer, DASH/Widevine or clear HLS depending on engine
-- **UI:** Live grid, Guide, Rewind TV (replayable past programmes), Settings, Sources
+- **UI:** Live grid, Guide, Rewind TV (replayable past programmes), Search,
+  Settings, Sources - with English, Sinhala and Tamil strings
+- **Google TV extras:** a TV input for the Live tab and system guide, launcher
+  preview row, Watch Next, picture-in-picture, media-key controls, programme
+  reminders, HDMI audio passthrough and subtitle track selection
 - **Data:** Room cache, encrypted token storage, local favourites, diagnostics,
   parental PIN controls, provider-isolated networking
 - **Performance:** zap-to-first-frame timings, request/cache counters,

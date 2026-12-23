@@ -187,7 +187,7 @@ class AppContainer(val app: Application, val provider: TvProvider) {
     val tvInputSync by lazy { TvInputSync(app, this) }
 
     /**
-     * Keeps the launcher's Sarala TV preview row in step with the lineup. The Watch Next toggle
+     * Keeps the launcher's TV SL Free preview row in step with the lineup. The Watch Next toggle
      * governs every TV-provider write, so opting out clears the row too, and an empty lineup
      * (signed out, account data wiped) clears it as well.
      */

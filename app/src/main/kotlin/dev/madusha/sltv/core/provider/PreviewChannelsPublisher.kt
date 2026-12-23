@@ -142,7 +142,7 @@ class PreviewChannelsPublisher(
         }
     }
 
-    /** The row header's app link: tapping it returns to the Sarala TV app. */
+    /** The row header's app link: tapping it returns to the TV SL Free app. */
     private fun launchIntentUri(): String? =
         appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)
             ?.toUri(Intent.URI_INTENT_SCHEME)

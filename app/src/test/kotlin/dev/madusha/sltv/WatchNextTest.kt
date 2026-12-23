@@ -103,7 +103,7 @@ class WatchNextTest {
             ),
         )
         assertEquals("Sirasa TV", row.title)
-        assertEquals("Live on Sarala TV", row.shortDescription)
+        assertEquals("Live on TV SL Free", row.shortDescription)
         assertEquals(2, row.watchNextType) // WATCH_NEXT_TYPE_NEW for a current live broadcast
         assertEquals("dev.madusha.sltv://play?channelId=5", row.intentUri)
         assertEquals(0L, row.lastPlaybackPositionMillis)
@@ -127,7 +127,7 @@ class WatchNextTest {
                 nowMs = 3L,
             ),
         )
-        assertEquals("Catch-up on Sarala TV", row.shortDescription)
+        assertEquals("Catch-up on TV SL Free", row.shortDescription)
         assertEquals(1_000L, row.lastPlaybackPositionMillis)
         assertEquals("dev.madusha.sltv://play?channelId=6&catchupStartMs=500", row.intentUri)
     }
