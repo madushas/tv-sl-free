@@ -7,6 +7,10 @@ It focuses on live playback, guide data, fast channel switching and reliable
 use with a D-pad. It does not bypass subscriptions, entitlements, DRM or
 app-integrity protections.
 
+![TV SL Free Live TV screen: channel cards with logos and what is on now](docs/screenshots/live.png)
+
+*The Free engine on Android TV: 16 Sri Lankan channels with what's on now.*
+
 > **Not affiliated with Dialog Axiata PLC, PEO TV or Google LLC.** "Dialog",
 > "PEO TV", "Android TV" and "Google TV" are trademarks of their respective owners and are
 > used here only to describe which services the app can talk to.
