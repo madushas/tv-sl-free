@@ -1,5 +1,10 @@
 package dev.madusha.sltv.ui.components
 
+import dev.madusha.sltv.ui.theme.AppShape
+import androidx.tv.material3.Border
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -55,15 +59,17 @@ fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
         onClick = onClick,
         // Selected is announced; selectable() would add a second focusable click target around the Surface's own.
         modifier = modifier.semantics { this.selected = selected },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        shape = ClickableSurfaceDefaults.shape(AppShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) scheme.primary.copy(alpha = 0.22f) else scheme.surfaceVariant.copy(alpha = 0.6f),
+            containerColor = if (selected) scheme.surfaceVariant else scheme.surface,
             contentColor = if (selected) scheme.primary else scheme.onSurfaceVariant,
-            focusedContainerColor = if (selected) scheme.primary else scheme.onSurface,
-            // Dark content on the accent: white on #FF5A5F is only ~3:1.
-            focusedContentColor = scheme.surface,
+            focusedContainerColor = scheme.primary,
+            focusedContentColor = scheme.onPrimary,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, if (selected) scheme.primary else scheme.border), shape = AppShape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         Text(text, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
     }
@@ -75,24 +81,24 @@ fun Badge(text: String, color: Color = AppColors.Live, modifier: Modifier = Modi
     Text(
         text,
         modifier = modifier
-            .background(color.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
+            .background(color, AppShape)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         style = MaterialTheme.typography.labelSmall,
-        color = color,
+        color = AppColors.Ink,
     )
 }
 
 /** Thin progress bar (programme progress on cards and in the banner). */
 @Composable
-fun ThinProgress(fraction: Float, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
+fun ThinProgress(fraction: Float, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary, height: Dp = 3.dp) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(3.dp)
+            .height(height)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction.coerceIn(0f, 1f), 0f..1f) }
-            .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(2.dp)),
+            .background(color.copy(alpha = 0.25f)),
     ) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(3.dp).background(color, RoundedCornerShape(2.dp)))
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(height).background(color))
     }
 }
 
@@ -102,7 +108,8 @@ fun ToastBubble(text: String, modifier: Modifier = Modifier) {
         text,
         modifier = modifier
             .semantics { liveRegion = LiveRegionMode.Polite } // TalkBack reads confirmations
-            .background(AppColors.Scrim, RoundedCornerShape(10.dp))
+            .background(AppColors.Scrim, AppShape)
+            .border(1.dp, MaterialTheme.colorScheme.border, AppShape)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         style = MaterialTheme.typography.bodyMedium,
         color = Color.White,
@@ -138,12 +145,12 @@ fun SettingsRow(
     supporting: String? = null,
     selected: Boolean = false,
 ) {
-    androidx.tv.material3.ListItem(
+    AppListItem(
         selected = selected,
         onClick = onClick,
         modifier = modifier,
         headlineContent = { Text(title) },
         supportingContent = supporting?.let { { Text(it) } },
-        trailingContent = value?.let { { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+        trailingContent = value?.let { { Text(it) } },
     )
 }

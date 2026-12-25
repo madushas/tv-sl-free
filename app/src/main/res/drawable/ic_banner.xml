@@ -5,10 +5,10 @@
     <!-- TV SL Free banner: play triangle sending broadcast waves, wordmark set from Noto Sans Bold outlines. -->
     <path android:pathData="M0,0h320v180h-320z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startColor="#12203A" android:endColor="#080C14" android:startX="160" android:startY="0" android:endX="160" android:endY="180" />
+            <gradient android:type="linear" android:startColor="#201C2A" android:endColor="#15121C" android:startX="160" android:startY="0" android:endX="160" android:endY="180" />
         </aapt:attr>
     </path>
-    <path android:fillColor="#FF5A5F"
+    <path android:fillColor="#FFD23F"
         android:pathData="M102,26 Q94,26 94,34 L94,94 Q94,102 102,102 L150,70.5 Q156,67.3 156,64 Q156,60.7 150,57.5 Z" />
     <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeAlpha="0.92"
         android:pathData="M174.4,48.6 A24,24 0 0 1 174.4,79.4" />

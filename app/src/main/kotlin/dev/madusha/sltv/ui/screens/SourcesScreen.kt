@@ -1,5 +1,7 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.ui.components.AppButton
+import dev.madusha.sltv.ui.theme.AppShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +29,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -144,7 +144,7 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                 if (freeActive) {
                     Text(stringResource(R.string.sources_watching_engine), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    Button(onClick = { confirm = TvProvider.PEO_PUBLIC }, modifier = Modifier.fillMaxWidth()) {
+                    AppButton(onClick = { confirm = TvProvider.PEO_PUBLIC }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.sources_switch_to, TvProvider.PEO_PUBLIC.displayName))
                     }
                 }
@@ -167,7 +167,7 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                 active = peoActive,
             ) {
                 if (!peoActive) {
-                    Button(onClick = { confirm = TvProvider.PEO_ACCOUNT }, modifier = Modifier.fillMaxWidth()) {
+                    AppButton(onClick = { confirm = TvProvider.PEO_ACCOUNT }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.sources_switch_to, TvProvider.PEO_ACCOUNT.displayName))
                     }
                     if (peoSignedIn == false) {
@@ -178,7 +178,7 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                         )
                     }
                 } else {
-                    Button(onClick = { vm.signOutPeo(onPeoSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_sign_out)) }
+                    AppButton(onClick = { vm.signOutPeo(onPeoSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_sign_out)) }
                 }
             }
 
@@ -198,7 +198,7 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                 active = dialogActive,
             ) {
                 if (!dialogActive) {
-                    Button(onClick = { confirm = TvProvider.DIALOG }, modifier = Modifier.fillMaxWidth()) {
+                    AppButton(onClick = { confirm = TvProvider.DIALOG }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.sources_switch_to, TvProvider.DIALOG.displayName))
                     }
                     if (signedIn == false) {
@@ -209,8 +209,8 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                         )
                     }
                 } else {
-                    Button(onClick = onOpenDevices, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.devices_title)) }
-                    Button(onClick = { vm.signOut(onSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_sign_out)) }
+                    AppButton(onClick = onOpenDevices, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.devices_title)) }
+                    AppButton(onClick = { vm.signOut(onSignedOut) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_sign_out)) }
                     if (deviceId.isNotBlank()) {
                         var reveal by remember { mutableStateOf(false) }
                         var confirmForget by remember { mutableStateOf(false) }
@@ -220,7 +220,7 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Button(onClick = { reveal = !reveal }) { Text(stringResource(if (reveal) R.string.common_hide else R.string.common_show)) }
+                            AppButton(onClick = { reveal = !reveal }) { Text(stringResource(if (reveal) R.string.common_hide else R.string.common_show)) }
                         }
                         if (deviceForgotten) {
                             Text(
@@ -229,13 +229,13 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         } else {
-                            Button(onClick = { confirmForget = true }, modifier = Modifier.fillMaxWidth()) {
+                            AppButton(onClick = { confirmForget = true }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.sources_forget_device))
                             }
                         }
                         if (confirmForget) {
                             Dialog(onDismissRequest = { confirmForget = false }) {
-                                Surface(shape = RoundedCornerShape(16.dp)) {
+                                Surface(shape = AppShape) {
                                     Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                         val cancelFocus = remember { FocusRequester() }
                                         LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
@@ -245,8 +245,8 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
-                                        Button(onClick = { confirmForget = false; vm.forgetDevice() }) { Text(stringResource(R.string.sources_forget)) }
-                                        Button(onClick = { confirmForget = false }, modifier = Modifier.focusRequester(cancelFocus)) {
+                                        AppButton(onClick = { confirmForget = false; vm.forgetDevice() }) { Text(stringResource(R.string.sources_forget)) }
+                                        AppButton(onClick = { confirmForget = false }, modifier = Modifier.focusRequester(cancelFocus)) {
                                             Text(stringResource(R.string.common_cancel))
                                         }
                                     }
@@ -261,7 +261,7 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
 
     confirm?.let { next ->
         Dialog(onDismissRequest = { confirm = null }) {
-            Surface(shape = RoundedCornerShape(16.dp)) {
+            Surface(shape = AppShape) {
                 Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val cancelFocus = remember { FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
@@ -271,8 +271,8 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(onClick = { vm.switchTo(next) }) { Text(stringResource(R.string.sources_switch_restart)) }
-                    Button(onClick = { confirm = null }, modifier = Modifier.focusRequester(cancelFocus)) { Text(stringResource(R.string.common_cancel)) }
+                    AppButton(onClick = { vm.switchTo(next) }) { Text(stringResource(R.string.sources_switch_restart)) }
+                    AppButton(onClick = { confirm = null }, modifier = Modifier.focusRequester(cancelFocus)) { Text(stringResource(R.string.common_cancel)) }
                 }
             }
         }
@@ -290,19 +290,19 @@ private fun SourceCard(
     actions: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(Dimens.CardRadius + 4.dp)
+    val shape = AppShape
     Column(
         modifier
-            .background(scheme.surfaceVariant.copy(alpha = 0.35f), shape)
-            .border(if (active) 2.dp else 1.dp, if (active) scheme.primary else scheme.onSurface.copy(alpha = 0.12f), shape)
+            .background(scheme.surface, shape)
+            .border(if (active) 2.dp else 1.dp, if (active) scheme.primary else scheme.border, shape)
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(name, style = MaterialTheme.typography.headlineSmall)
             if (active) {
-                Box(Modifier.background(scheme.primary.copy(alpha = 0.22f), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) {
-                    Text(stringResource(R.string.sources_active_badge), style = MaterialTheme.typography.labelSmall, color = scheme.primary)
+                Box(Modifier.background(scheme.primary, AppShape).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                    Text(stringResource(R.string.sources_active_badge), style = MaterialTheme.typography.labelSmall, color = scheme.onPrimary)
                 }
             }
         }

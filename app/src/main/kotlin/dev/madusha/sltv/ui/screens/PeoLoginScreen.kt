@@ -1,13 +1,11 @@
 package dev.madusha.sltv.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.components.AuthScaffold
+import dev.madusha.sltv.ui.components.AppButton
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -16,16 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -35,9 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.R
@@ -260,156 +250,128 @@ fun PeoLoginScreen(onSignedIn: () -> Unit, onUseFree: () -> Unit, onUseDialog: (
     LaunchedEffect(ui.step) { runCatching { first.requestFocus() } }
     BackHandler(enabled = ui.step != PeoStep.Phone && ui.step != PeoStep.Profile) { vm.back() }
 
-    // Same root-level vertical D-pad handling as the Dialog sign-in: a focused text editor would otherwise trap Up/Down.
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 64.dp)
-            .onPreviewKeyEvent { event ->
-                val vertical = event.key == Key.DirectionDown || event.key == Key.DirectionUp
-                if (event.type == KeyEventType.KeyDown && vertical) {
-                    focusManager.moveFocus(if (event.key == Key.DirectionDown) FocusDirection.Down else FocusDirection.Up)
-                    true
-                } else {
-                    false
-                }
-            },
-        horizontalArrangement = Arrangement.spacedBy(64.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.brand_peo_tv), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.peo_tagline), style = MaterialTheme.typography.headlineSmall)
-            Text(
-                stringResource(R.string.peo_intro),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    AuthScaffold(stringResource(R.string.brand_peo_tv), stringResource(R.string.peo_tagline), stringResource(R.string.peo_intro)) {
+        val (title, subtitle) = when (ui.step) {
+            PeoStep.Phone -> stringResource(R.string.peo_title_phone) to stringResource(R.string.peo_subtitle_phone)
+            PeoStep.Password -> stringResource(R.string.peo_title_password) to stringResource(R.string.peo_subtitle_password, ui.shownPhone)
+            PeoStep.ForgotCode -> stringResource(R.string.peo_title_forgot_code) to stringResource(R.string.peo_subtitle_forgot_code, ui.shownPhone)
+            PeoStep.ForgotNew -> stringResource(R.string.peo_title_forgot_new) to stringResource(R.string.peo_password_short)
+            PeoStep.SignupCode -> stringResource(R.string.peo_title_signup_code) to stringResource(R.string.peo_subtitle_signup_code, ui.shownPhone)
+            PeoStep.SignupDetails -> stringResource(R.string.peo_title_signup_details) to stringResource(R.string.peo_subtitle_signup_details)
+            PeoStep.Profile -> stringResource(R.string.peo_title_profile) to stringResource(R.string.peo_subtitle_profile)
+        }
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
+        )
+
+        when (ui.step) {
+            PeoStep.Phone -> {
+                TvTextField(
+                    value = phone, onValueChange = { phone = it }, label = stringResource(R.string.peo_label_mobile),
+                    modifier = Modifier.focusRequester(first),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { vm.checkNumber(phone) }),
+                )
+                Primary(stringResource(R.string.common_continue), ui.busy) { vm.checkNumber(phone) }
+                Secondary(stringResource(R.string.common_use_free_engine), onUseFree)
+                Secondary(stringResource(R.string.peo_use_dialog), onUseDialog)
+            }
+            PeoStep.Password -> {
+                TvTextField(
+                    value = pass, onValueChange = { pass = it }, label = stringResource(R.string.common_password),
+                    modifier = Modifier.focusRequester(first),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { vm.login(pass) }),
+                )
+                Primary(if (ui.busy) stringResource(R.string.common_signing_in) else stringResource(R.string.common_sign_in), ui.busy) { vm.login(pass) }
+                Secondary(stringResource(R.string.peo_forgot_password), vm::startForgot)
+                Secondary(stringResource(R.string.common_use_different_number), vm::back)
+            }
+            PeoStep.ForgotCode, PeoStep.SignupCode -> {
+                TvTextField(
+                    value = code, onValueChange = { code = it.filter(Char::isDigit).take(8) }, label = stringResource(R.string.common_code_from_sms),
+                    modifier = Modifier.focusRequester(first),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (ui.step == PeoStep.ForgotCode) vm.verifyReset(code) else vm.verifySignup(code) }),
+                )
+                Primary(stringResource(R.string.common_verify), ui.busy) { if (ui.step == PeoStep.ForgotCode) vm.verifyReset(code) else vm.verifySignup(code) }
+                Secondary(stringResource(R.string.common_send_new_code), vm::resendCode)
+                Secondary(stringResource(R.string.common_back), vm::back)
+            }
+            PeoStep.ForgotNew -> {
+                TvTextField(
+                    value = pass, onValueChange = { pass = it }, label = stringResource(R.string.peo_label_new_password),
+                    modifier = Modifier.focusRequester(first),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                )
+                TvTextField(
+                    value = pass2, onValueChange = { pass2 = it }, label = stringResource(R.string.peo_label_repeat_new_password),
+                    modifier = Modifier.padding(top = 16.dp),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { vm.resetPassword(pass, pass2) }),
+                )
+                Primary(stringResource(R.string.peo_set_password), ui.busy) { vm.resetPassword(pass, pass2) }
+                Secondary(stringResource(R.string.common_back), vm::back)
+            }
+            PeoStep.SignupDetails -> {
+                TvTextField(
+                    value = name, onValueChange = { name = it }, label = stringResource(R.string.peo_label_your_name),
+                    modifier = Modifier.focusRequester(first),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                )
+                TvTextField(
+                    value = pass, onValueChange = { pass = it }, label = stringResource(R.string.common_password),
+                    modifier = Modifier.padding(top = 16.dp),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                )
+                TvTextField(
+                    value = pass2, onValueChange = { pass2 = it }, label = stringResource(R.string.peo_label_repeat_password),
+                    modifier = Modifier.padding(top = 16.dp),
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { vm.signup(name, pass, pass2) }),
+                )
+                Primary(if (ui.busy) stringResource(R.string.peo_creating) else stringResource(R.string.peo_create_account), ui.busy) { vm.signup(name, pass, pass2) }
+                Secondary(stringResource(R.string.common_back), vm::back)
+            }
+            PeoStep.Profile -> {
+                TvTextField(
+                    value = name, onValueChange = { name = it }, label = stringResource(R.string.peo_label_profile_name),
+                    modifier = Modifier.focusRequester(first),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { vm.createProfile(name) }),
+                )
+                Primary(if (ui.busy) stringResource(R.string.peo_creating) else stringResource(R.string.peo_create_profile), ui.busy) { vm.createProfile(name) }
+                if (ui.error != null) Secondary(stringResource(R.string.peo_continue_without_profile), vm::skipProfile)
+            }
         }
 
-        Column(Modifier.width(520.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            val (title, subtitle) = when (ui.step) {
-                PeoStep.Phone -> stringResource(R.string.peo_title_phone) to stringResource(R.string.peo_subtitle_phone)
-                PeoStep.Password -> stringResource(R.string.peo_title_password) to stringResource(R.string.peo_subtitle_password, ui.shownPhone)
-                PeoStep.ForgotCode -> stringResource(R.string.peo_title_forgot_code) to stringResource(R.string.peo_subtitle_forgot_code, ui.shownPhone)
-                PeoStep.ForgotNew -> stringResource(R.string.peo_title_forgot_new) to stringResource(R.string.peo_password_short)
-                PeoStep.SignupCode -> stringResource(R.string.peo_title_signup_code) to stringResource(R.string.peo_subtitle_signup_code, ui.shownPhone)
-                PeoStep.SignupDetails -> stringResource(R.string.peo_title_signup_details) to stringResource(R.string.peo_subtitle_signup_details)
-                PeoStep.Profile -> stringResource(R.string.peo_title_profile) to stringResource(R.string.peo_subtitle_profile)
-            }
-            Text(title, style = MaterialTheme.typography.headlineMedium)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
-            )
-
-            when (ui.step) {
-                PeoStep.Phone -> {
-                    TvTextField(
-                        value = phone, onValueChange = { phone = it }, label = stringResource(R.string.peo_label_mobile),
-                        modifier = Modifier.focusRequester(first),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { vm.checkNumber(phone) }),
-                    )
-                    Primary(stringResource(R.string.common_continue), ui.busy) { vm.checkNumber(phone) }
-                    Secondary(stringResource(R.string.common_use_free_engine), onUseFree)
-                    Secondary(stringResource(R.string.peo_use_dialog), onUseDialog)
-                }
-                PeoStep.Password -> {
-                    TvTextField(
-                        value = pass, onValueChange = { pass = it }, label = stringResource(R.string.common_password),
-                        modifier = Modifier.focusRequester(first),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { vm.login(pass) }),
-                    )
-                    Primary(if (ui.busy) stringResource(R.string.common_signing_in) else stringResource(R.string.common_sign_in), ui.busy) { vm.login(pass) }
-                    Secondary(stringResource(R.string.peo_forgot_password), vm::startForgot)
-                    Secondary(stringResource(R.string.common_use_different_number), vm::back)
-                }
-                PeoStep.ForgotCode, PeoStep.SignupCode -> {
-                    TvTextField(
-                        value = code, onValueChange = { code = it.filter(Char::isDigit).take(8) }, label = stringResource(R.string.common_code_from_sms),
-                        modifier = Modifier.focusRequester(first),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { if (ui.step == PeoStep.ForgotCode) vm.verifyReset(code) else vm.verifySignup(code) }),
-                    )
-                    Primary(stringResource(R.string.common_verify), ui.busy) { if (ui.step == PeoStep.ForgotCode) vm.verifyReset(code) else vm.verifySignup(code) }
-                    Secondary(stringResource(R.string.common_send_new_code), vm::resendCode)
-                    Secondary(stringResource(R.string.common_back), vm::back)
-                }
-                PeoStep.ForgotNew -> {
-                    TvTextField(
-                        value = pass, onValueChange = { pass = it }, label = stringResource(R.string.peo_label_new_password),
-                        modifier = Modifier.focusRequester(first),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                    )
-                    TvTextField(
-                        value = pass2, onValueChange = { pass2 = it }, label = stringResource(R.string.peo_label_repeat_new_password),
-                        modifier = Modifier.padding(top = 16.dp),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { vm.resetPassword(pass, pass2) }),
-                    )
-                    Primary(stringResource(R.string.peo_set_password), ui.busy) { vm.resetPassword(pass, pass2) }
-                    Secondary(stringResource(R.string.common_back), vm::back)
-                }
-                PeoStep.SignupDetails -> {
-                    TvTextField(
-                        value = name, onValueChange = { name = it }, label = stringResource(R.string.peo_label_your_name),
-                        modifier = Modifier.focusRequester(first),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                    )
-                    TvTextField(
-                        value = pass, onValueChange = { pass = it }, label = stringResource(R.string.common_password),
-                        modifier = Modifier.padding(top = 16.dp),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                    )
-                    TvTextField(
-                        value = pass2, onValueChange = { pass2 = it }, label = stringResource(R.string.peo_label_repeat_password),
-                        modifier = Modifier.padding(top = 16.dp),
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { vm.signup(name, pass, pass2) }),
-                    )
-                    Primary(if (ui.busy) stringResource(R.string.peo_creating) else stringResource(R.string.peo_create_account), ui.busy) { vm.signup(name, pass, pass2) }
-                    Secondary(stringResource(R.string.common_back), vm::back)
-                }
-                PeoStep.Profile -> {
-                    TvTextField(
-                        value = name, onValueChange = { name = it }, label = stringResource(R.string.peo_label_profile_name),
-                        modifier = Modifier.focusRequester(first),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { vm.createProfile(name) }),
-                    )
-                    Primary(if (ui.busy) stringResource(R.string.peo_creating) else stringResource(R.string.peo_create_profile), ui.busy) { vm.createProfile(name) }
-                    if (ui.error != null) Secondary(stringResource(R.string.peo_continue_without_profile), vm::skipProfile)
-                }
-            }
-
-            ui.info?.let {
-                Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
-            }
-            ui.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp))
-            }
+        ui.info?.let {
+            Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
+        }
+        ui.error?.let {
+            Text(it, color = AppColors.Live, modifier = Modifier.padding(top = 16.dp))
         }
     }
 }
 
 @Composable
 internal fun Primary(label: String, busy: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = !busy, modifier = Modifier.padding(top = 24.dp)) { Text(label) }
+    AppButton(onClick = onClick, enabled = !busy, modifier = Modifier.fillMaxWidth().padding(top = 24.dp)) { Text(label) }
 }
 
 @Composable
 internal fun Secondary(label: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = Modifier.padding(top = 12.dp)) { Text(label) }
+    AppButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text(label) }
 }

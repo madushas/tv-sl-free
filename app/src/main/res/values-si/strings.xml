@@ -28,7 +28,6 @@
 
     <!-- Content descriptions and badges -->
     <string name="badge_live">සජීවී</string>
-    <string name="badge_now">දැන්</string>
     <string name="badge_catchup">නැවත නැරඹීම</string>
     <string name="badge_expired">කල් ඉකුත් විය</string>
     <string name="badge_paused">විරාමයි</string>
@@ -58,7 +57,6 @@
     <string name="tab_live">සජීවී රූපවාහිනිය</string>
     <string name="tab_guide">වැඩසටහන් මාර්ගෝපදේශය</string>
     <string name="tab_search">සොයන්න</string>
-    <string name="tab_rewind">නැවත නැරඹීම</string>
     <string name="tab_settings">සැකසුම්</string>
     <string name="tab_sources">මූලාශ්‍ර</string>
 
@@ -126,14 +124,7 @@
     <string name="guide_detail_meta">%1$s · %2$s–%3$s · මිනිත්තු %4$d</string>
 
     <!-- Rewind TV -->
-    <string name="rewind_title">නැවත නැරඹීම</string>
-    <string name="rewind_subtitle">දැනටමත් විකාශය වූ වැඩසටහන්. ආරම්භයේ සිට නැරඹීමට එකක් තෝරන්න.</string>
     <string name="rewind_needs_account">නැවත නැරඹීමට PEO TV ගිණුමක් අවශ්‍යයි. මූලාශ්‍ර විවෘත කර PEO TV වෙත මාරු වී පිවිසෙන්න.</string>
-    <string name="rewind_choose_channel">නාලිකාවක් තෝරන්න.</string>
-    <string name="rewind_loading_channel">%1$s පූරණය වෙමින්…</string>
-    <string name="rewind_nothing">%1$s තුළ නැවත නැරඹීමට තවම කිසිවක් නැත.</string>
-    <string name="rewind_load_failed">%1$s පූරණය කළ නොහැකි විය.</string>
-    <string name="rewind_time_range">%1$s – %2$s · මිනිත්තු %3$d</string>
 
     <!-- Dialog sign-in -->
     <string name="login_tagline">ඔබේ නාලිකා, විශාල තිරයේ.</string>
@@ -194,11 +185,9 @@
     <string name="peo_passwords_differ">මුරපද දෙක නොගැළපේ.</string>
 
     <!-- Live TV -->
-    <string name="live_title">සජීවී රූපවාහිනිය</string>
     <string name="live_subtitle">%1$s · නාලිකා %2$d · විකල්ප සඳහා OK එක රඳවා තබන්න</string>
     <string name="live_empty_lineup">ඔබේ ලැයිස්තුවේ නාලිකා නැත. නැවත ලබා ගැනීමට නැවත උත්සාහ කරන්න, නැතහොත් සැකසුම් → මූලාශ්‍ර සහ ගිණුම් වෙතින් පිවිසෙන්න.</string>
     <string name="live_couldnt_load">නාලිකා පූරණය කළ නොහැකි විය</string>
-    <string name="live_continue_watching">නැරඹීම දිගටම කරගෙන යන්න</string>
     <string name="live_favourites">ප්‍රියතම</string>
     <string name="live_all_channels">සියලු නාලිකා  %1$d</string>
     <string name="live_no_favourites">තවම ප්‍රියතම නැත. එකක් එක් කිරීමට ඕනෑම නාලිකාවක් මත OK එක රඳවා තබන්න — ප්‍රියතම මෙම උපාංගයේ ගබඩා වේ.</string>
@@ -225,7 +214,7 @@
     <string name="player_no_description">විස්තරයක් නොමැත.</string>
     <string name="player_programme_info_loading">වැඩසටහන් තොරතුරු පූරණය වෙමින්…</string>
     <string name="player_next">ඊළඟ %1$s   %2$s</string>
-    <string name="player_controls_live">◀ නාලිකා    ▶ විකල්ප    ▲▼ මාරු වීම    OK විස්තර</string>
+    <string name="player_controls_live">OK ප්‍රියතම    ▲▼ නාලිකා මාරු    ◀ නාලිකා    ▶ විකල්ප</string>
     <string name="player_controls_catchup">◀▶ තත්පර 10 ක් ඉදිරියට/පසුපසට    OK විරාමය    ▲ විකල්ප    ▼ නාලිකා</string>
     <string name="player_no_favourites">තවම ප්‍රියතම නැත — එකක් එක් කිරීමට නාලිකාවක් මත OK එක රඳවා තබන්න.</string>
     <string name="player_all">සියල්ල</string>
@@ -233,7 +222,6 @@
     <string name="player_section_playback">වාදනය</string>
     <string name="player_section_past">පසුගිය වැඩසටහන්</string>
     <string name="player_section_quality">වීඩියෝ ගුණත්වය</string>
-    <string name="player_section_channel">නාලිකාව</string>
     <string name="player_section_audio">හඬ</string>
     <string name="player_section_subtitles">උපසිරැසි</string>
     <string name="player_back_to_live">සජීවීවලට ආපසු</string>
@@ -250,7 +238,6 @@
     <string name="player_sleep_min_value">මිනිත්තු %1$d</string>
     <string name="player_sleep_supporting">වාදනය නතර කර වාදකය වසා දමයි</string>
     <string name="player_past_supporting">%1$s · මිනිත්තු %2$d</string>
-    <string name="player_hide_supporting">සජීවී සහ නාලිකා මාරු කිරීමෙන් ඉවත් කරයි. සැකසුම් › සඟවන ලද නාලිකා තුළ නැවත ලබාගන්න</string>
     <string name="player_no_channels">නාලිකා නොමැත. සැකසුම් තුළ ලැයිස්තුව නැවුම් කරන්න.</string>
     <string name="player_stalled_fenced">විකාශය අඩාල විය — මෙම ජාලයෙන් වීඩියෝ CDN වෙත ළඟා විය නොහැක. වාදනයට Dialog අන්තර්ජාල සම්බන්ධතාවයක් (SIM බ්‍රෝඩ්බෑන්ඩ් හෝ හොට්ස්පොට්) අවශ්‍යයි.</string>
     <string name="player_stalled">විකාශය අඩාල විය — මෙම රූපවාහිනියේ අන්තර්ජාල සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.</string>
@@ -270,8 +257,6 @@
     <string name="player_seek_back">−%1$ds</string>
     <string name="player_start_of">%1$s හි ආරම්භය</string>
     <string name="player_start_outside_window">වැඩසටහනේ ආරම්භය උපස්ථ මතක කවුළුවෙන් පිටතයි</string>
-    <string name="player_channel_hidden">%1$s සඟවා ඇත</string>
-    <string name="player_channel_hidden_no_others">%1$s සඟවා ඇත, වෙනත් නාලිකා ද නොපෙනේ.</string>
 
     <!-- Settings -->
     <string name="settings_title">සැකසුම්</string>
@@ -392,4 +377,7 @@
         <item quantity="one">Live ටැබයට නාලිකා %1$d එක් කරන ලදී.</item>
         <item quantity="other">Live ටැබයට නාලිකා %1$d එක් කරන ලදී.</item>
     </plurals>
+    <string name="guide_remind">මතක් කරන්න</string>
+    <string name="guide_reminded">මතක් කිරීම සක්‍රියයි</string>
+    <string name="guide_empty">%1$s සඳහා වැඩසටහන් තොරතුරු නැත.</string>
 </resources>

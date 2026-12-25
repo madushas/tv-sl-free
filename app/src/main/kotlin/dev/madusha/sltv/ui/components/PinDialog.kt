@@ -1,5 +1,7 @@
 package dev.madusha.sltv.ui.components
 
+import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.AppShape
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,7 +33,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.R
@@ -91,7 +90,7 @@ fun PinPad(
                 Box(
                     Modifier.size(16.dp).background(
                         if (i < pin.length) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.2f),
-                        CircleShape,
+                        AppShape,
                     ),
                 )
             }
@@ -100,7 +99,7 @@ fun PinPad(
             error ?: if (busy) stringResource(R.string.pin_checking) else " ",
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodySmall,
-            color = if (error != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (error != null) AppColors.Live else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val rows = listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9))
         rows.forEachIndexed { r, row ->
@@ -120,7 +119,7 @@ fun PinPad(
 
 @Composable
 private fun KeyButton(label: String, modifier: Modifier, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = modifier.width(84.dp)) {
+    AppButton(onClick = onClick, modifier = modifier.width(84.dp)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(label, style = MaterialTheme.typography.titleMedium)
         }
@@ -138,10 +137,10 @@ fun PinOverlay(
     busy: Boolean = false,
     onCancel: (() -> Unit)? = null,
 ) {
-    Box(modifier.fillMaxSize().background(Color(0xF2070B14)), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize().background(AppColors.Scrim), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.surface, AppShape)
                 .padding(horizontal = 40.dp, vertical = 28.dp),
         ) {
             PinPad(title, onSubmit, subtitle = subtitle, error = error, busy = busy, onCancel = onCancel)

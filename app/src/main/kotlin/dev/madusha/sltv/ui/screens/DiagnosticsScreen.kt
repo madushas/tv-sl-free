@@ -1,5 +1,7 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.ui.components.AppListItem
+import dev.madusha.sltv.ui.components.AppButton
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
@@ -20,8 +22,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.Button
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
@@ -111,7 +111,7 @@ fun DiagnosticsScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
-                Button(onClick = vm::probeHosts) { Text("Check API hosts") }
+                AppButton(onClick = vm::probeHosts) { Text("Check API hosts") }
                 Text("Performance", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
                 Text(
                     "Requests ${perf.requests} · cache/304 ${perf.cacheHitPercent}% (${perf.fromCache}/${perf.notModified})",
@@ -135,7 +135,7 @@ fun DiagnosticsScreen() {
             item { Text("Last API calls", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp)) }
             if (calls.isEmpty()) item { Text("No calls yet. Use the app, then come back.") }
             items(calls, key = { "c-${it.label}" }) { r ->
-                ListItem(
+                AppListItem(
                     selected = r.label == selected,
                     onClick = { vm.select(r.label) },
                     headlineContent = { Text("${r.label}  ${r.status ?: "—"}  ${r.ms} ms · ${r.via}") },

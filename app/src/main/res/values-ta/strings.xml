@@ -28,7 +28,6 @@
 
     <!-- Content descriptions and badges -->
     <string name="badge_live">நேரலை</string>
-    <string name="badge_now">இப்போது</string>
     <string name="badge_catchup">மீள்பார்வை</string>
     <string name="badge_expired">காலாவதியானது</string>
     <string name="badge_paused">இடைநிறுத்தப்பட்டது</string>
@@ -58,7 +57,6 @@
     <string name="tab_live">நேரலை டிவி</string>
     <string name="tab_guide">வழிகாட்டி</string>
     <string name="tab_search">தேடல்</string>
-    <string name="tab_rewind">மீள்பார்வை</string>
     <string name="tab_settings">அமைப்புகள்</string>
     <string name="tab_sources">மூலங்கள்</string>
 
@@ -126,14 +124,7 @@
     <string name="guide_detail_meta">%1$s · %2$s–%3$s · %4$d நிமிடம்</string>
 
     <!-- Rewind TV -->
-    <string name="rewind_title">மீள்பார்வை</string>
-    <string name="rewind_subtitle">ஏற்கனவே ஒளிபரப்பான நிகழ்ச்சிகள். ஆரம்பத்திலிருந்து பார்க்க ஒன்றைத் தேர்வுசெய்யவும்.</string>
     <string name="rewind_needs_account">மீள்பார்வைக்கு PEO TV கணக்கு தேவை. மூலங்களைத் திறந்து PEO TV-க்கு மாறி உள்நுழையவும்.</string>
-    <string name="rewind_choose_channel">ஒரு சேனலைத் தேர்வுசெய்யவும்.</string>
-    <string name="rewind_loading_channel">%1$s ஏற்றப்படுகிறது…</string>
-    <string name="rewind_nothing">%1$s-ல் இன்னும் மீள்பார்வைக்கு எதுவும் இல்லை.</string>
-    <string name="rewind_load_failed">%1$s ஏற்ற முடியவில்லை.</string>
-    <string name="rewind_time_range">%1$s – %2$s · %3$d நிமிடம்</string>
 
     <!-- Dialog sign-in -->
     <string name="login_tagline">உங்கள் சேனல்கள், பெரிய திரையில்.</string>
@@ -194,11 +185,9 @@
     <string name="peo_passwords_differ">இரண்டு கடவுச்சொற்களும் பொருந்தவில்லை.</string>
 
     <!-- Live TV -->
-    <string name="live_title">நேரலை டிவி</string>
     <string name="live_subtitle">%1$s · %2$d சேனல்கள் · விருப்பங்களுக்கு OK-ஐ அழுத்திப் பிடிக்கவும்</string>
     <string name="live_empty_lineup">உங்கள் பட்டியலில் சேனல்கள் இல்லை. மீண்டும் பெற முயற்சிக்கவும், அல்லது அமைப்புகள் → மூலங்கள் &amp; கணக்குகளில் உள்நுழையவும்.</string>
     <string name="live_couldnt_load">சேனல்களை ஏற்ற முடியவில்லை</string>
-    <string name="live_continue_watching">பார்ப்பதைத் தொடரவும்</string>
     <string name="live_favourites">பிடித்தவை</string>
     <string name="live_all_channels">அனைத்து சேனல்கள்  %1$d</string>
     <string name="live_no_favourites">இன்னும் பிடித்தவை இல்லை. சேர்க்க எந்தச் சேனலின் மேலும் OK-ஐ அழுத்திப் பிடிக்கவும் — பிடித்தவை இந்தச் சாதனத்தில் சேமிக்கப்படும்.</string>
@@ -225,7 +214,7 @@
     <string name="player_no_description">விவரம் இல்லை.</string>
     <string name="player_programme_info_loading">நிகழ்ச்சி தகவல் ஏற்றப்படுகிறது…</string>
     <string name="player_next">அடுத்து %1$s   %2$s</string>
-    <string name="player_controls_live">◀ சேனல்கள்    ▶ விருப்பங்கள்    ▲▼ மாற்று    OK விவரங்கள்</string>
+    <string name="player_controls_live">OK பிடித்தவை    ▲▼ சேனல் மாற்று    ◀ சேனல்கள்    ▶ விருப்பங்கள்</string>
     <string name="player_controls_catchup">◀▶ 10 வினாடி நகர்த்து    OK இடைநிறுத்து    ▲ விருப்பங்கள்    ▼ சேனல்கள்</string>
     <string name="player_no_favourites">இன்னும் பிடித்தவை இல்லை — சேர்க்க ஒரு சேனலின் மேல் OK-ஐ அழுத்திப் பிடிக்கவும்.</string>
     <string name="player_all">அனைத்தும்</string>
@@ -233,7 +222,6 @@
     <string name="player_section_playback">இயக்கம்</string>
     <string name="player_section_past">கடந்த நிகழ்ச்சிகள்</string>
     <string name="player_section_quality">வீடியோ தரம்</string>
-    <string name="player_section_channel">சேனல்</string>
     <string name="player_section_audio">ஒலி</string>
     <string name="player_section_subtitles">வசனங்கள்</string>
     <string name="player_back_to_live">நேரலைக்குத் திரும்பு</string>
@@ -250,7 +238,6 @@
     <string name="player_sleep_min_value">%1$d நிமிடம்</string>
     <string name="player_sleep_supporting">இயக்கத்தை நிறுத்தி ஒளிபரப்பியை மூடும்</string>
     <string name="player_past_supporting">%1$s · %2$d நிமிடம்</string>
-    <string name="player_hide_supporting">நேரலை மற்றும் சேனல் மாற்றத்திலிருந்து நீக்கும். அமைப்புகள் › மறைக்கப்பட்ட சேனல்களில் மீட்டெடுக்கவும்</string>
     <string name="player_no_channels">சேனல்கள் இல்லை. அமைப்புகளில் பட்டியலைப் புதுப்பிக்கவும்.</string>
     <string name="player_stalled_fenced">ஸ்ட்ரீம் தடைப்பட்டது — இந்த நெட்வொர்க்கிலிருந்து வீடியோ CDN-ஐ அணுக முடியவில்லை. இயக்கத்திற்கு Dialog இணைய இணைப்பு (SIM பிராட்பேண்ட் அல்லது ஹாட்ஸ்பாட்) தேவை.</string>
     <string name="player_stalled">ஸ்ட்ரீம் தடைப்பட்டது — இந்த டிவியின் இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</string>
@@ -270,8 +257,6 @@
     <string name="player_seek_back">−%1$ds</string>
     <string name="player_start_of">%1$s ஆரம்பம்</string>
     <string name="player_start_outside_window">நிகழ்ச்சியின் ஆரம்பம் இடையக சாளரத்திற்கு வெளியே உள்ளது</string>
-    <string name="player_channel_hidden">%1$s மறைக்கப்பட்டது</string>
-    <string name="player_channel_hidden_no_others">%1$s மறைக்கப்பட்டது, வேறு சேனல்கள் தெரியவில்லை.</string>
 
     <!-- Settings -->
     <string name="settings_title">அமைப்புகள்</string>
@@ -392,4 +377,7 @@
         <item quantity="one">Live தாவலில் %1$d சேனல் சேர்க்கப்பட்டது.</item>
         <item quantity="other">Live தாவலில் %1$d சேனல்கள் சேர்க்கப்பட்டன.</item>
     </plurals>
+    <string name="guide_remind">நினைவூட்டு</string>
+    <string name="guide_reminded">நினைவூட்டல் உள்ளது</string>
+    <string name="guide_empty">%1$s க்கான நிகழ்ச்சி விவரங்கள் இல்லை.</string>
 </resources>

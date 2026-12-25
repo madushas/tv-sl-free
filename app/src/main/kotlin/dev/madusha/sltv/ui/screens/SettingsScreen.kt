@@ -1,9 +1,24 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.ui.util.androidKeyCode
+import dev.madusha.sltv.ui.components.focusMemory
+import dev.madusha.sltv.ui.components.AppListItem
+import dev.madusha.sltv.ui.TabMemory
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,8 +28,6 @@ import androidx.compose.runtime.getValue
 import dev.madusha.sltv.App
 import dev.madusha.sltv.core.provider.TvProvider
 import androidx.tv.material3.Surface
-import androidx.tv.material3.Button
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -56,6 +69,9 @@ import kotlinx.coroutines.launch
 
 class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     val provider: TvProvider = c.provider
+
+    /** Open category, kept while a sub-screen (hidden channels, parental controls…) is on top. */
+    var section by mutableStateOf(0)
 
     fun switchProvider(next: TvProvider) {
         viewModelScope.launch {
@@ -151,7 +167,13 @@ private fun mb(bytes: Long) = if (bytes < 1_000_000) stringResource(R.string.set
 data class Status(val text: String, val sticky: Boolean = false)
 
 @Composable
-fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOpenParental: () -> Unit, onOpenSources: () -> Unit) {
+fun SettingsScreen(
+    onOpenDiagnostics: () -> Unit,
+    onOpenHidden: () -> Unit,
+    onOpenParental: () -> Unit,
+    onOpenSources: () -> Unit,
+    memory: TabMemory,
+) {
     val vm = appViewModel { SettingsViewModel(it) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val hidden by vm.hidden.collectAsStateWithLifecycle()
@@ -160,110 +182,149 @@ fun SettingsScreen(onOpenDiagnostics: () -> Unit, onOpenHidden: () -> Unit, onOp
     val status by vm.status.collectAsStateWithLifecycle()
     val usage by vm.usage.collectAsStateWithLifecycle()
 
+    val focusManager = LocalFocusManager.current
+    val categoryFocus = remember { FocusRequester() }
+    val categories = listOf(
+        R.string.settings_section_tv_source,
+        R.string.settings_section_playback,
+        R.string.settings_section_channels,
+        R.string.settings_section_reminders,
+        R.string.settings_section_storage,
+        R.string.settings_section_about,
+    )
+
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().focusRestorer(),
-            contentPadding = PaddingValues(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            item { ScreenHeader(stringResource(R.string.settings_title)) }
-
-            item { Header(stringResource(R.string.settings_section_tv_source)) }
-            item {
-                SettingsRow(
-                    stringResource(R.string.settings_sources_accounts), onOpenSources, value = vm.provider.displayName,
-                    supporting = stringResource(R.string.settings_sources_supporting),
-                )
-            }
-
-            item { Header(stringResource(R.string.settings_section_playback)) }
-            item {
-                SettingsRow(
-                    stringResource(R.string.settings_video_quality), vm::cycleQuality, value = stringResource(settings.quality.labelRes),
-                    supporting = stringResource(R.string.settings_video_quality_supporting, PlatformProfile.MAX_VIDEO_HEIGHT),
-                )
-            }
-            item {
-                SettingsRow(
-                    stringResource(R.string.settings_resume), { vm.setResume(!settings.resumeLastChannel) },
-                    value = stringResource(if (settings.resumeLastChannel) R.string.common_on else R.string.common_off),
-                )
-            }
-            item {
-                SettingsRow(
-                    stringResource(R.string.settings_watch_next), { vm.setWatchNext(!settings.watchNextEnabled) },
-                    value = stringResource(if (settings.watchNextEnabled) R.string.common_on else R.string.common_off),
-                    supporting = stringResource(R.string.settings_watch_next_supporting),
-                )
-            }
-            item {
-                SettingsRow(
-                    stringResource(R.string.settings_audio_passthrough), { vm.setAudioPassthrough(!settings.audioPassthrough) },
-                    value = stringResource(if (settings.audioPassthrough) R.string.common_on else R.string.common_off),
-                    supporting = stringResource(R.string.settings_audio_passthrough_supporting),
-                )
-            }
-
-            item { Header(stringResource(R.string.settings_section_channels)) }
-            item { SettingsRow(stringResource(R.string.settings_hidden_channels), onOpenHidden, value = hidden.size.toString()) }
-            item { SettingsRow(stringResource(R.string.settings_reset_order), vm::resetChannelOrder) }
-            item { SettingsRow(stringResource(R.string.settings_clear_health), vm::clearStreamHealth, supporting = stringResource(R.string.settings_clear_health_supporting)) }
-            item {
-                SettingsRow(
-                    stringResource(R.string.parental_title), onOpenParental,
-                    value = if (!parental.hasPin) stringResource(R.string.settings_parental_not_setup) else stringResource(if (parental.enabled) R.string.common_on else R.string.common_off),
-                    supporting = stringResource(R.string.settings_parental_supporting),
-                )
-            }
-            item { SettingsRow(stringResource(R.string.settings_refresh_lineup), vm::refreshLineup, supporting = stringResource(R.string.settings_refresh_lineup_supporting)) }
-
-            item { Header(stringResource(R.string.settings_section_reminders)) }
-            if (reminders.isEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.settings_no_reminders),
-                        Modifier.padding(start = 16.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
+            ScreenHeader(stringResource(R.string.settings_title))
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                // Short list of subjects on the left, only that subject's rows on the right.
+                Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    categories.forEachIndexed { i, label ->
+                        var modifier = Modifier.focusMemory("settings-cat-$i", memory).onFocusChanged { if (it.isFocused) vm.section = i }
+                        if (i == vm.section) modifier = modifier.focusRequester(categoryFocus)
+                        AppListItem(
+                            selected = i == vm.section,
+                            onClick = {
+                                vm.section = i
+                                focusManager.moveFocus(FocusDirection.Right)
+                            },
+                            modifier = modifier,
+                            headlineContent = { Text(stringResource(label), maxLines = 1) },
+                        )
+                    }
                 }
-            } else {
-                items(reminders, key = { "reminder-${it.channelId}-${it.startMs}" }) { r ->
-                    SettingsRow(
-                        r.title, { vm.cancelReminder(r) },
-                        value = stringResource(R.string.settings_cancel),
-                        supporting = "${r.channelName} · ${dayTime(r.startMs)}",
-                    )
-                }
-            }
+                androidx.compose.runtime.key(vm.section) {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxHeight().focusRestorer().onPreviewKeyEvent { e ->
+                            // LEFT goes back to the open category, not to whichever one is level with this row.
+                            e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT &&
+                                runCatching { categoryFocus.requestFocus() }.getOrDefault(false)
+                        },
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        when (vm.section) {
+                            0 -> {
+                                item {
+                                    SettingsRow(
+                                        stringResource(R.string.settings_sources_accounts), onOpenSources, value = vm.provider.displayName,
+                                        supporting = stringResource(R.string.settings_sources_supporting),
+                                    )
+                                }
+                            }
+                            1 -> {
+                                item {
+                                    SettingsRow(
+                                        stringResource(R.string.settings_video_quality), vm::cycleQuality, value = stringResource(settings.quality.labelRes),
+                                        supporting = stringResource(R.string.settings_video_quality_supporting, PlatformProfile.MAX_VIDEO_HEIGHT),
+                                    )
+                                }
+                                item {
+                                    SettingsRow(
+                                        stringResource(R.string.settings_resume), { vm.setResume(!settings.resumeLastChannel) },
+                                        value = stringResource(if (settings.resumeLastChannel) R.string.common_on else R.string.common_off),
+                                    )
+                                }
+                                item {
+                                    SettingsRow(
+                                        stringResource(R.string.settings_watch_next), { vm.setWatchNext(!settings.watchNextEnabled) },
+                                        value = stringResource(if (settings.watchNextEnabled) R.string.common_on else R.string.common_off),
+                                        supporting = stringResource(R.string.settings_watch_next_supporting),
+                                    )
+                                }
+                                item {
+                                    SettingsRow(
+                                        stringResource(R.string.settings_audio_passthrough), { vm.setAudioPassthrough(!settings.audioPassthrough) },
+                                        value = stringResource(if (settings.audioPassthrough) R.string.common_on else R.string.common_off),
+                                        supporting = stringResource(R.string.settings_audio_passthrough_supporting),
+                                    )
+                                }
+                            }
+                            2 -> {
+                                item { SettingsRow(stringResource(R.string.settings_hidden_channels), onOpenHidden, value = hidden.size.toString()) }
+                                item { SettingsRow(stringResource(R.string.settings_reset_order), vm::resetChannelOrder) }
+                                item { SettingsRow(stringResource(R.string.settings_clear_health), vm::clearStreamHealth, supporting = stringResource(R.string.settings_clear_health_supporting)) }
+                                item {
+                                    SettingsRow(
+                                        stringResource(R.string.parental_title), onOpenParental,
+                                        value = if (!parental.hasPin) stringResource(R.string.settings_parental_not_setup) else stringResource(if (parental.enabled) R.string.common_on else R.string.common_off),
+                                        supporting = stringResource(R.string.settings_parental_supporting),
+                                    )
+                                }
+                                item { SettingsRow(stringResource(R.string.settings_refresh_lineup), vm::refreshLineup, supporting = stringResource(R.string.settings_refresh_lineup_supporting)) }
+                            }
+                            3 -> {
+                                if (reminders.isEmpty()) {
+                                    item {
+                                        Text(
+                                            stringResource(R.string.settings_no_reminders),
+                                            Modifier.padding(start = 16.dp),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                } else {
+                                    items(reminders, key = { "reminder-${it.channelId}-${it.startMs}" }) { r ->
+                                        SettingsRow(
+                                            r.title, { vm.cancelReminder(r) },
+                                            value = stringResource(R.string.settings_cancel),
+                                            supporting = "${r.channelName} · ${dayTime(r.startMs)}",
+                                        )
+                                    }
+                                }
+                            }
+                            4 -> {
+                                item {
+                                    SettingsRow(
+                                        stringResource(R.string.settings_cached_data), vm::refreshUsage,
+                                        value = usage?.let { mb(it.totalBytes) } ?: "…",
+                                        supporting = usage?.let { stringResource(R.string.settings_cached_data_supporting, mb(it.httpBytes), mb(it.imageBytes)) },
+                                    )
+                                }
+                                item { SettingsRow(stringResource(R.string.settings_clear_cache), vm::clearCache, supporting = stringResource(R.string.settings_clear_cache_supporting)) }
+                            }
+                            else -> {
+                                item { Header(stringResource(R.string.settings_section_support)) }
+                                item { SettingsRow(stringResource(R.string.settings_diagnostics), onOpenDiagnostics) }
 
-            item { Header(stringResource(R.string.settings_section_storage)) }
-            item {
-                SettingsRow(
-                    stringResource(R.string.settings_cached_data), vm::refreshUsage,
-                    value = usage?.let { mb(it.totalBytes) } ?: "…",
-                    supporting = usage?.let { stringResource(R.string.settings_cached_data_supporting, mb(it.httpBytes), mb(it.imageBytes)) },
-                )
-            }
-            item { SettingsRow(stringResource(R.string.settings_clear_cache), vm::clearCache, supporting = stringResource(R.string.settings_clear_cache_supporting)) }
-
-            item { Header(stringResource(R.string.settings_section_support)) }
-            item { SettingsRow(stringResource(R.string.settings_diagnostics), onOpenDiagnostics) }
-
-            item { Header(stringResource(R.string.settings_section_about)) }
-            item {
-                Column(Modifier.padding(start = 16.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.settings_about_version, BuildConfig.VERSION_NAME, PlatformProfile.NAME))
-                    Text(
-                        stringResource(R.string.settings_about_license),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        stringResource(R.string.settings_about_stack),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                                item { Header(stringResource(R.string.settings_section_about)) }
+                                item {
+                                    Column(Modifier.padding(start = 16.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(stringResource(R.string.settings_about_version, BuildConfig.VERSION_NAME, PlatformProfile.NAME))
+                                        Text(
+                                            stringResource(R.string.settings_about_license),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Text(
+                                            stringResource(R.string.settings_about_stack),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

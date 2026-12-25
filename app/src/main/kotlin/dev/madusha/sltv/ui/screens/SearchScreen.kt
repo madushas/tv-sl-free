@@ -1,5 +1,11 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.ui.theme.AppShape
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
+import dev.madusha.sltv.ui.components.AppListItem
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
@@ -168,7 +173,7 @@ fun SearchScreen(onChannelSelected: (Channel) -> Unit, onCatchup: (Channel, Long
                 value = text,
                 onValueChange = { text = it; vm.onQueryChange(it) },
                 label = stringResource(R.string.search_label),
-                modifier = Modifier.fillMaxWidth(0.6f),
+                modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
             Spacer(Modifier.height(12.dp))
@@ -200,9 +205,10 @@ private fun ResultsList(
         if (results.channels.isNotEmpty()) {
             item(key = "channels", contentType = "heading") { SectionLabel(stringResource(R.string.search_section_channels)) }
             items(results.channels, key = { "c${it.id}" }, contentType = { "channel" }) { ch ->
-                ListItem(
+                AppListItem(
                     selected = false,
                     onClick = { onChannelSelected(ch) },
+                    leadingContent = { Logo(ch) },
                     headlineContent = { Text(listOfNotNull(ch.number?.toString(), ch.name).joinToString("  "), maxLines = 1) },
                     trailingContent = { Badge(stringResource(R.string.badge_live)) },
                 )
@@ -216,7 +222,7 @@ private fun ResultsList(
                 contentType = { "programme" },
             ) { hit ->
                 val action = guideAction(hit.channel, hit.entry, nowMs)
-                ListItem(
+                AppListItem(
                     selected = false,
                     onClick = {
                         when (action) {
@@ -225,6 +231,7 @@ private fun ResultsList(
                             is GuideAction.Refused -> onRefused(context.getString(action.messageRes, *action.formatArgs.toTypedArray()))
                         }
                     },
+                    leadingContent = { Logo(hit.channel) },
                     headlineContent = { Text(hit.entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = { Text("${hit.channel.name} · ${dayTime(hit.entry.startMs)}") },
                     trailingContent = {
@@ -249,4 +256,15 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun Hint(text: String) {
     Text(text, modifier = Modifier.padding(start = 16.dp, top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Logo(channel: Channel) {
+    Box(Modifier.width(72.dp).height(44.dp).background(MaterialTheme.colorScheme.surfaceVariant, AppShape), contentAlignment = Alignment.Center) {
+        if (channel.logoUrl != null) {
+            AsyncImage(channel.logoUrl, null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
+        } else {
+            Text(channel.name.take(3), color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
 }

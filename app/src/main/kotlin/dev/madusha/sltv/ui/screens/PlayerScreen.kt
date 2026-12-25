@@ -1,7 +1,14 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.ui.theme.Dimens
+import dev.madusha.sltv.ui.theme.AppShape
+import androidx.tv.material3.LocalContentColor
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.border
+import dev.madusha.sltv.ui.components.AppListItem
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import dev.madusha.sltv.core.player.SleepSteps
-import androidx.compose.foundation.shape.RoundedCornerShape
 
 import android.view.KeyEvent as AKey
 import androidx.activity.compose.BackHandler
@@ -37,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
@@ -56,7 +62,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.ui.PlayerView
 import androidx.media3.common.util.UnstableApi
 import androidx.tv.material3.Icon
-import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
@@ -90,7 +95,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /*
  * Remote map (Google TV remotes lack CH+/-, INFO, MENU, so everything is reachable by D-pad):
- *  LIVE      ▲▼ next/prev channel   ◀ channel list   ▶ options   OK banner → details   0-9 number
+ *  LIVE      ▲▼ next/prev channel   ◀ channel list   ▶ options   OK favourites (OK again = details)   0-9 number
  *  CATCH-UP  ◀▶ seek 10 s   OK pause/resume   ▲ options   ▼ channel list
  *  Both      CH±, LAST, INFO, GUIDE, MENU, ⏯, ⏪, ⏩ when the remote has them
  */
@@ -102,6 +107,9 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspec
     val exo by vm.player.collectAsStateWithLifecycle()
     val online by LocalContainer.current.connectivity.online.collectAsStateWithLifecycle(initialValue = true)
     val rootFocus = remember { FocusRequester() }
+    // OK acts on release, and only if the press started here: otherwise the release would click the
+    // favourite tile that has just taken focus.
+    var okPressed by remember { mutableStateOf(false) }
 
     LaunchedEffect(channelId, catchupStartMs) {
         vm.start(channelId, catchupStartMs)
@@ -114,6 +122,8 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspec
         if (state.panel == Panel.None && state.gate == null) runCatching { rootFocus.requestFocus() }
     }
     BackHandler { if (!vm.onBack()) onExit() }
+    // A TV switched on before the network is ready should recover without anyone finding "Retry".
+    LaunchedEffect(online) { if (online && state.error != null) vm.retry() }
     LaunchedEffect(state.sleepFired) { if (state.sleepFired) onExit() }
     // The PiP window follows the video shape; this also runs while the activity is paused in PiP.
     LaunchedEffect(state.aspect) { onAspect(state.aspect) }
@@ -125,7 +135,20 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspec
             .focusRequester(rootFocus)
             .focusable()
             .onKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) false else handleKey(e.androidKeyCode, vm, state)
+                val ok = e.androidKeyCode in OK_KEYS
+                when {
+                    ok && state.gate == null && state.panel == Panel.None -> {
+                        if (e.type == KeyEventType.KeyDown) {
+                            okPressed = true
+                        } else if (e.type == KeyEventType.KeyUp && okPressed) {
+                            okPressed = false
+                            vm.onOk()
+                        }
+                        true
+                    }
+                    e.type != KeyEventType.KeyDown -> false
+                    else -> handleKey(e.androidKeyCode, vm, state)
+                }
             },
     ) {
         AndroidView(
@@ -154,7 +177,17 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspec
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 32.dp),
             )
             state.numberEntry?.let {
-                Text(it, Modifier.align(Alignment.TopEnd).padding(48.dp), style = MaterialTheme.typography.displayLarge, color = Color.White)
+                Text(
+                    it,
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV)
+                        .background(AppColors.Scrim, AppShape)
+                        .border(1.dp, MaterialTheme.colorScheme.border, AppShape)
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
 
             AnimatedVisibility(
@@ -166,12 +199,21 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspec
 
             AnimatedVisibility(
                 visible = state.flip.isNotEmpty() && state.error == null && state.panel == Panel.None,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 32.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV),
                 enter = fadeIn(),
                 exit = fadeOut(),
-            ) { FlipStrip(state.flip, vm.airing, state.channel?.id) }
+            ) { ZapStack(state.flip, vm.airing, state.channel?.id) }
 
             when (state.panel) {
+                Panel.Favourites -> FavouritesPanel(
+                    channelsFlow = vm.channelList,
+                    airingFlow = vm.airing,
+                    currentId = state.channel?.id,
+                    favoriteIds = state.favoriteIds,
+                    onPick = vm::pickFavourite,
+                    onAllChannels = vm::openAllChannels,
+                    onIdle = vm::closePanel,
+                )
                 Panel.Channels -> ChannelPanel(
                     channelsFlow = vm.channelList,
                     airingFlow = vm.airing,
@@ -228,11 +270,12 @@ private fun handleKey(code: Int, vm: PlayerViewModel, s: PlayerState): Boolean {
         AKey.KEYCODE_DPAD_DOWN -> if (live) vm.zap(-1) else vm.openChannels()
         AKey.KEYCODE_DPAD_LEFT -> if (live) vm.openChannels() else vm.seekBy(-10_000)
         AKey.KEYCODE_DPAD_RIGHT -> if (live) vm.openMenu() else vm.seekBy(10_000)
-        AKey.KEYCODE_DPAD_CENTER, AKey.KEYCODE_ENTER, AKey.KEYCODE_NUMPAD_ENTER -> vm.onSelect()
         else -> return false
     }
     return true
 }
+
+private val OK_KEYS = setOf(AKey.KEYCODE_DPAD_CENTER, AKey.KEYCODE_ENTER, AKey.KEYCODE_NUMPAD_ENTER)
 
 private fun digitOf(code: Int): Int? = when (code) {
     in AKey.KEYCODE_0..AKey.KEYCODE_9 -> code - AKey.KEYCODE_0
@@ -247,71 +290,76 @@ private fun PlayerBanner(s: PlayerState) {
     val scheme = MaterialTheme.colorScheme
     val t = System.currentTimeMillis()
     val now = s.now
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF2050810))))
-            .padding(start = 56.dp, end = 56.dp, top = 56.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                listOfNotNull(s.channel?.number?.toString(), s.channel?.name).joinToString("   "),
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-            )
-            when (val m = s.mode) {
-                PlayMode.Live -> if (s.behindLiveMs > 0) Badge(stringResource(R.string.player_behind_live, fmtDuration(s.behindLiveMs)), AppColors.Warn) else Badge(stringResource(R.string.badge_live))
-                is PlayMode.CatchUp -> Badge(stringResource(R.string.player_catchup_time, dayTime(m.entry.startMs)), AppColors.Warn)
-            }
-            if (s.paused) Badge(stringResource(R.string.badge_paused), Color.White)
-            if (s.playbackSpeed != 1f) Badge("${s.playbackSpeed}x", Color.White)
-            if (s.captionsOn) Badge(stringResource(R.string.player_cc), Color.White)
-        }
-        if (now != null) {
-            Text(
-                "${clock(now.startMs)}–${clock(now.endMs)}   ${now.title}",
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (s.isLive) {
-                ThinProgress(now.progress(t))
-            } else {
-                ThinProgress(if (s.durationMs > 0) s.positionMs.toFloat() / s.durationMs else 0f)
-                Text("${fmtDuration(s.positionMs)} / ${fmtDuration(s.durationMs)}", style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-            }
-            if (s.expanded) {
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    now.imageId?.let { id ->
-                        val context = LocalContext.current
-                        val req = remember(id) { ImageRequest.Builder(context).data(ImageUrls.show(id)).size(278, 156).build() }
-                        AsyncImage(req, now.title, Modifier.width(200.dp).height(112.dp), contentScale = ContentScale.Crop)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        now.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White) }
-                        Text(
-                            now.description ?: if (now.infoLoaded) stringResource(R.string.player_no_description) else stringResource(R.string.common_loading_details),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 5,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+    Column(Modifier.fillMaxWidth().background(AppColors.Scrim)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.border))
+        Row(
+            Modifier.fillMaxWidth().padding(start = Dimens.SafeH, end = Dimens.SafeH, top = 16.dp, bottom = Dimens.SafeV),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+        ) {
+            // Which channel: the number is readable from across the room, the logo is recognisable without reading.
+            Column(Modifier.width(140.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                s.channel?.number?.let { Text(it.toString(), style = MaterialTheme.typography.displayLarge, color = scheme.primary) }
+                s.channel?.logoUrl?.let {
+                    AsyncImage(it, null, Modifier.width(120.dp).height(56.dp), contentScale = ContentScale.Fit)
                 }
+                Text(s.channel?.name.orEmpty(), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-        } else if (s.isLive) {
-            Text(stringResource(R.string.player_programme_info_loading), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    when (val m = s.mode) {
+                        PlayMode.Live -> if (s.behindLiveMs > 0) Badge(stringResource(R.string.player_behind_live, fmtDuration(s.behindLiveMs)), AppColors.Warn) else Badge(stringResource(R.string.badge_live))
+                        is PlayMode.CatchUp -> Badge(stringResource(R.string.player_catchup_time, dayTime(m.entry.startMs)), AppColors.Warn)
+                    }
+                    if (s.paused) Badge(stringResource(R.string.badge_paused), Color.White)
+                    if (s.playbackSpeed != 1f) Badge("${s.playbackSpeed}x", Color.White)
+                    if (s.captionsOn) Badge(stringResource(R.string.player_cc), Color.White)
+                    Box(Modifier.weight(1f))
+                    Text(clock(t), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                }
+                if (now != null) {
+                    Text(now.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val fraction = when {
+                        s.isLive -> now.progress(t)
+                        s.durationMs > 0 -> s.positionMs.toFloat() / s.durationMs
+                        else -> 0f
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (s.isLive) clock(now.startMs) else fmtDuration(s.positionMs), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+                        ThinProgress(fraction, Modifier.weight(1f), color = AppColors.Live, height = 6.dp)
+                        Text(if (s.isLive) clock(now.endMs) else fmtDuration(s.durationMs), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+                    }
+                    if (s.expanded) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 6.dp)) {
+                            now.imageId?.let { id ->
+                                val context = LocalContext.current
+                                val req = remember(id) { ImageRequest.Builder(context).data(ImageUrls.show(id)).size(278, 156).build() }
+                                AsyncImage(req, now.title, Modifier.width(200.dp).height(112.dp), contentScale = ContentScale.Crop)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                now.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White) }
+                                Text(
+                                    now.description ?: if (now.infoLoaded) stringResource(R.string.player_no_description) else stringResource(R.string.common_loading_details),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 5,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                } else if (s.isLive) {
+                    Text(stringResource(R.string.player_programme_info_loading), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                }
+                s.next?.takeIf { s.isLive }?.let {
+                    Text(stringResource(R.string.player_next, clock(it.startMs), it.title), style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(
+                    if (s.isLive) stringResource(R.string.player_controls_live) else stringResource(R.string.player_controls_catchup),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         }
-        s.next?.takeIf { s.isLive }?.let {
-            Text(stringResource(R.string.player_next, clock(it.startMs), it.title), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Text(
-            if (s.isLive) stringResource(R.string.player_controls_live) else stringResource(R.string.player_controls_catchup),
-            style = MaterialTheme.typography.labelLarge,
-            color = scheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -337,24 +385,46 @@ private fun ChannelPanel(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (index - 3).coerceAtLeast(0))
     val currentFocus = remember { FocusRequester() }
     LaunchedEffect(favoritesOnly) { currentFocus.requestFocusWithRetry() }
-    Column(modifier.width(400.dp).fillMaxHeight().background(AppColors.Scrim)) {
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val nowMs = System.currentTimeMillis()
+    Column(modifier.width(460.dp).fillMaxHeight().background(AppColors.Scrim)) {
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = Dimens.SafeV, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilterChip(stringResource(R.string.player_all), !favoritesOnly, { if (favoritesOnly) onToggleFilter() })
             FilterChip(stringResource(R.string.player_star_favourites), favoritesOnly, { if (!favoritesOnly) onToggleFilter() })
         }
         if (shown.isEmpty()) {
             Text(stringResource(R.string.player_no_favourites), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        LazyColumn(state = listState, modifier = Modifier.weight(1f).focusRestorer(), contentPadding = PaddingValues(12.dp)) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).focusRestorer(),
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             itemsIndexed(shown, key = { _, ch -> ch.id }, contentType = { _, _ -> "ch" }) { i, ch ->
-                ListItem(
+                AppListItem(
                     selected = ch.id == currentId,
                     onClick = { onPick(ch) },
                     onLongClick = { onToggleFavorite(ch) },
+                    leadingContent = {
+                        Box(Modifier.width(72.dp).height(44.dp).background(MaterialTheme.colorScheme.surfaceVariant, AppShape), contentAlignment = Alignment.Center) {
+                            if (ch.logoUrl != null) {
+                                AsyncImage(ch.logoUrl, null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
+                            } else {
+                                Text(ch.name.take(3), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                    },
                     headlineContent = { Text(listOfNotNull(ch.number?.toString(), ch.name).joinToString("  "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = airing[ch.id]?.let { n -> { Text(n.title, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                    supportingContent = airing[ch.id]?.let { n ->
+                        {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(n.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThinProgress(n.progress(nowMs), Modifier.width(160.dp), color = LocalContentColor.current)
+                            }
+                        }
+                    },
                     trailingContent = if (ch.id in favoriteIds) {
-                        { Icon(Icons.Filled.Star, stringResource(R.string.cd_favourite), tint = AppColors.Star) }
+                        { Icon(Icons.Filled.Star, stringResource(R.string.cd_favourite)) }
                     } else null,
                     modifier = if (i == index) Modifier.focusRequester(currentFocus) else Modifier,
                 )
@@ -363,32 +433,35 @@ private fun ChannelPanel(
     }
 }
 
-/** The channels around the one just zapped to: name plus what is on now. */
+/** What UP and DOWN lead to, stacked the way the keys point. */
 @Composable
-private fun FlipStrip(channels: List<Channel>, airingFlow: StateFlow<Map<Long, NowInfo>>, currentId: Long?) {
-    // Collected only while the strip is visible.
+private fun ZapStack(channels: List<Channel>, airingFlow: StateFlow<Map<Long, NowInfo>>, currentId: Long?) {
+    // Collected only while the stack is visible.
     val airing by airingFlow.collectAsStateWithLifecycle()
-    Row(
-        Modifier
-            .background(Color(0xCC000000), RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    val scheme = MaterialTheme.colorScheme
+    val currentAt = channels.indexOfFirst { it.id == currentId }
+    Column(
+        Modifier.width(320.dp).background(AppColors.Scrim, AppShape).border(1.dp, scheme.border, AppShape),
     ) {
-        channels.forEach { ch ->
-            Column(
-                Modifier
-                    .width(220.dp)
-                    .background(if (ch.id == currentId) Color(0x33FFFFFF) else Color.Transparent, RoundedCornerShape(8.dp))
-                    .padding(8.dp),
+        channels.forEachIndexed { i, ch ->
+            val current = i == currentAt
+            val ink = if (current) scheme.onPrimary else Color.White
+            Row(
+                Modifier.fillMaxWidth().background(if (current) scheme.primary else Color.Transparent).padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(ch.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, color = Color.White)
-                Text(
-                    airing[ch.id]?.title ?: stringResource(R.string.channel_on_air),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xCCFFFFFF),
-                )
+                Text(if (current) "●" else if (i < currentAt) "▲" else "▼", style = MaterialTheme.typography.labelLarge, color = ink)
+                Column {
+                    Text(listOfNotNull(ch.number?.toString(), ch.name).joinToString("  "), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, color = ink)
+                    Text(
+                        airing[ch.id]?.title ?: stringResource(R.string.channel_on_air),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink,
+                    )
+                }
             }
         }
     }
@@ -452,26 +525,24 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
         }
         add(MenuItem.Action(stringResource(R.string.player_rewind_30), { vm.seekBy(-30_000) }))
         add(MenuItem.Action(stringResource(R.string.player_forward_30), { vm.seekBy(30_000) }))
-        add(MenuItem.Action(stringResource(R.string.player_speed), vm::cycleSpeed, value = "${s.playbackSpeed}x"))
+        if (ch != null) add(MenuItem.Action(stringResource(if (fav) R.string.channel_remove_favourite else R.string.channel_add_favourite), { vm.toggleFavorite(ch) }))
         add(MenuItem.Action(stringResource(R.string.player_sleep_timer), vm::cycleSleepTimer, value = when (s.sleepMinutes) {
             0 -> stringResource(R.string.player_sleep_off_value)
             SleepSteps.UNTIL_PROGRAMME_END -> stringResource(R.string.player_sleep_until_end_value)
             else -> stringResource(R.string.player_sleep_min_value, s.sleepMinutes)
         }, supporting = stringResource(R.string.player_sleep_supporting)))
-        if (ch != null) add(MenuItem.Action(stringResource(if (fav) R.string.channel_remove_favourite else R.string.channel_add_favourite), { vm.toggleFavorite(ch) }))
+        add(MenuItem.Action(stringResource(R.string.player_speed), vm::cycleSpeed, value = "${s.playbackSpeed}x"))
+        addAll(trackMenuItems(s.audio, s.text, vm::selectAudio, vm::selectText, stringResource(R.string.player_section_audio), stringResource(R.string.player_section_subtitles)))
+        add(MenuItem.Section(stringResource(R.string.player_section_quality)))
+        StreamQuality.entries.forEach { q ->
+            add(MenuItem.Action(stringResource(q.labelRes), { vm.setQuality(q) }, value = if (q == s.quality) "●" else null, selected = q == s.quality))
+        }
         if (s.past.isNotEmpty()) {
             add(MenuItem.Section(stringResource(R.string.player_section_past)))
             s.past.forEach { e ->
                 add(MenuItem.Action(e.title, { vm.playPast(e) }, supporting = stringResource(R.string.player_past_supporting, dayTime(e.startMs), (e.endMs - e.startMs) / 60_000)))
             }
         }
-        add(MenuItem.Section(stringResource(R.string.player_section_quality)))
-        StreamQuality.entries.forEach { q ->
-            add(MenuItem.Action(stringResource(q.labelRes), { vm.setQuality(q) }, value = if (q == s.quality) "●" else null, selected = q == s.quality))
-        }
-        addAll(trackMenuItems(s.audio, s.text, vm::selectAudio, vm::selectText, stringResource(R.string.player_section_audio), stringResource(R.string.player_section_subtitles)))
-        add(MenuItem.Section(stringResource(R.string.player_section_channel)))
-        add(MenuItem.Action(stringResource(R.string.channel_hide), vm::hideCurrent, supporting = stringResource(R.string.player_hide_supporting)))
     }
     val firstAction = items.indexOfFirst { it is MenuItem.Action }
     val listFocus = remember { FocusRequester() }

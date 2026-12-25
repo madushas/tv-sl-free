@@ -1,5 +1,6 @@
 package dev.madusha.sltv.ui.components
 
+import dev.madusha.sltv.ui.theme.AppShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,7 +41,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.R
@@ -63,7 +62,7 @@ fun ErrorRetry(message: String, onRetry: () -> Unit, modifier: Modifier = Modifi
     ) {
         Text(message)
         Box(Modifier.height(16.dp))
-        Button(onClick = onRetry, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.common_retry)) }
+        AppButton(onClick = onRetry, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.common_retry)) }
     }
 }
 
@@ -139,11 +138,11 @@ fun TvTextField(
                         false
                     }
                 }
-                .background(scheme.surfaceVariant, RoundedCornerShape(8.dp))
+                .background(scheme.surfaceVariant, AppShape)
                 .border(
                     2.dp,
                     if (editing || proxyFocused) scheme.primary else scheme.surfaceVariant,
-                    RoundedCornerShape(8.dp),
+                    AppShape,
                 )
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {

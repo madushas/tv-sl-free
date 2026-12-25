@@ -42,7 +42,7 @@ data class StartupHint(val signedIn: Boolean, val lastTab: String?)
 data class UserSettings(
     val quality: StreamQuality = StreamQuality.AUTO,
     val lastChannelId: Long? = null,
-    val resumeLastChannel: Boolean = false,
+    val resumeLastChannel: Boolean = true,
     val channelsRefreshedAt: Long = 0,
     val ageRatingsAt: Long = 0,
     val lastTab: String? = null,
@@ -61,7 +61,7 @@ class SettingsRepository(private val context: Context) {
         UserSettings(
             quality = StreamQuality.entries.firstOrNull { it.name == p[K_QUALITY] } ?: StreamQuality.AUTO,
             lastChannelId = p[K_LAST],
-            resumeLastChannel = p[K_RESUME] ?: false,
+            resumeLastChannel = p[K_RESUME] ?: true,
             channelsRefreshedAt = p[K_REFRESHED] ?: 0,
             ageRatingsAt = p[K_AGE_AT] ?: 0,
             lastTab = p[K_LAST_TAB],

@@ -1,5 +1,6 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.ui.components.AppButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.madusha.sltv.AppContainer
@@ -248,8 +248,8 @@ private fun ForgotConfirm(onCancel: () -> Unit, onConfirm: () -> Unit, hasAccoun
                 else stringResource(R.string.parental_reset_body),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
-            Button(onClick = onConfirm) { Text(stringResource(if (hasAccount) R.string.parental_sign_out_and_reset else R.string.common_reset)) }
+            AppButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
+            AppButton(onClick = onConfirm) { Text(stringResource(if (hasAccount) R.string.parental_sign_out_and_reset else R.string.common_reset)) }
         }
     }
 }

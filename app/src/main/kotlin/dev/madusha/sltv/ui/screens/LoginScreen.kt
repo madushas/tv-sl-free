@@ -1,14 +1,10 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.components.AuthScaffold
 import androidx.activity.compose.BackHandler
 import android.content.res.Resources
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -17,17 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -182,7 +170,6 @@ class LoginViewModel(
 fun LoginScreen(onLoggedIn: () -> Unit, onUsePublicEngine: () -> Unit = {}, onUsePeoAccount: () -> Unit = {}) {
     val vm = appViewModel { LoginViewModel(it.authRepository, it.tokenStore, it.app.resources) }
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val focusManager = LocalFocusManager.current
     val first = remember { FocusRequester() }
     var number by remember { mutableStateOf("") }
     var code by remember(ui.step) { mutableStateOf("") }
@@ -191,89 +178,60 @@ fun LoginScreen(onLoggedIn: () -> Unit, onUsePublicEngine: () -> Unit = {}, onUs
     LaunchedEffect(ui.step) { runCatching { first.requestFocus() } }
     BackHandler(enabled = ui.step != DialogStep.Number) { vm.back() }
 
-    // Same root-level vertical D-pad handling as before: a focused text editor would otherwise trap Up/Down
-    // (observed on the onn stick), so the directional move is done here, before the field sees the event.
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 64.dp)
-            .onPreviewKeyEvent { event ->
-                val vertical = event.key == Key.DirectionDown || event.key == Key.DirectionUp
-                if (event.type == KeyEventType.KeyDown && vertical) {
-                    focusManager.moveFocus(if (event.key == Key.DirectionDown) FocusDirection.Down else FocusDirection.Up)
-                    true
-                } else {
-                    false
-                }
-            },
-        horizontalArrangement = Arrangement.spacedBy(64.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.brand_dialog_play), style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.login_tagline), style = MaterialTheme.typography.headlineSmall)
-            Text(
-                stringResource(R.string.login_intro),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    AuthScaffold(stringResource(R.string.brand_dialog_play), stringResource(R.string.login_tagline), stringResource(R.string.login_intro)) {
+        val (title, subtitle) = when (ui.step) {
+            DialogStep.Number -> stringResource(R.string.login_title_number) to stringResource(R.string.login_subtitle_number)
+            DialogStep.Code -> stringResource(R.string.login_title_code) to (
+                ui.maskedTarget?.let { stringResource(R.string.login_subtitle_code_to, ui.shownNumber, it) }
+                    ?: stringResource(R.string.login_subtitle_code, ui.shownNumber)
+                )
+            DialogStep.Device -> stringResource(R.string.login_title_device) to stringResource(R.string.login_subtitle_device)
+        }
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
+        )
+
+        when (ui.step) {
+            DialogStep.Number -> {
+                TvTextField(
+                    value = number, onValueChange = { number = it }, label = stringResource(R.string.login_label_number),
+                    modifier = Modifier.focusRequester(first),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { vm.sendCode(number) }),
+                )
+                Primary(if (ui.busy) stringResource(R.string.login_sending) else stringResource(R.string.login_send_code), ui.busy) { vm.sendCode(number) }
+                Secondary(stringResource(R.string.login_sign_in_device), vm::showDevice)
+                Secondary(stringResource(R.string.common_use_free_engine), onUsePublicEngine)
+                Secondary(stringResource(R.string.login_use_peo), onUsePeoAccount)
+            }
+            DialogStep.Code -> {
+                TvTextField(
+                    value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) }, label = stringResource(R.string.common_code_from_sms),
+                    modifier = Modifier.focusRequester(first),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { vm.verify(code, onLoggedIn) }),
+                )
+                Primary(if (ui.busy) stringResource(R.string.common_signing_in) else stringResource(R.string.common_sign_in), ui.busy) { vm.verify(code, onLoggedIn) }
+                Secondary(stringResource(R.string.common_send_new_code), vm::resend)
+                Secondary(stringResource(R.string.common_use_different_number), vm::back)
+            }
+            DialogStep.Device -> {
+                TvTextField(
+                    value = deviceId, onValueChange = { deviceId = it.lowercase().take(16) }, label = stringResource(R.string.login_label_device_id),
+                    modifier = Modifier.focusRequester(first),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { vm.submitDevice(deviceId, onLoggedIn) }),
+                )
+                Primary(if (ui.busy) stringResource(R.string.common_signing_in) else stringResource(R.string.common_sign_in), ui.busy) { vm.submitDevice(deviceId, onLoggedIn) }
+                Secondary(stringResource(R.string.common_back), vm::back)
+            }
         }
 
-        Column(Modifier.width(520.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-            val (title, subtitle) = when (ui.step) {
-                DialogStep.Number -> stringResource(R.string.login_title_number) to stringResource(R.string.login_subtitle_number)
-                DialogStep.Code -> stringResource(R.string.login_title_code) to (
-                    ui.maskedTarget?.let { stringResource(R.string.login_subtitle_code_to, ui.shownNumber, it) }
-                        ?: stringResource(R.string.login_subtitle_code, ui.shownNumber)
-                    )
-                DialogStep.Device -> stringResource(R.string.login_title_device) to stringResource(R.string.login_subtitle_device)
-            }
-            Text(title, style = MaterialTheme.typography.headlineMedium)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp, bottom = 20.dp),
-            )
-
-            when (ui.step) {
-                DialogStep.Number -> {
-                    TvTextField(
-                        value = number, onValueChange = { number = it }, label = stringResource(R.string.login_label_number),
-                        modifier = Modifier.focusRequester(first),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { vm.sendCode(number) }),
-                    )
-                    Primary(if (ui.busy) stringResource(R.string.login_sending) else stringResource(R.string.login_send_code), ui.busy) { vm.sendCode(number) }
-                    Secondary(stringResource(R.string.login_sign_in_device), vm::showDevice)
-                    Secondary(stringResource(R.string.common_use_free_engine), onUsePublicEngine)
-                    Secondary(stringResource(R.string.login_use_peo), onUsePeoAccount)
-                }
-                DialogStep.Code -> {
-                    TvTextField(
-                        value = code, onValueChange = { code = it.filter(Char::isDigit).take(6) }, label = stringResource(R.string.common_code_from_sms),
-                        modifier = Modifier.focusRequester(first),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { vm.verify(code, onLoggedIn) }),
-                    )
-                    Primary(if (ui.busy) stringResource(R.string.common_signing_in) else stringResource(R.string.common_sign_in), ui.busy) { vm.verify(code, onLoggedIn) }
-                    Secondary(stringResource(R.string.common_send_new_code), vm::resend)
-                    Secondary(stringResource(R.string.common_use_different_number), vm::back)
-                }
-                DialogStep.Device -> {
-                    TvTextField(
-                        value = deviceId, onValueChange = { deviceId = it.lowercase().take(16) }, label = stringResource(R.string.login_label_device_id),
-                        modifier = Modifier.focusRequester(first),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { vm.submitDevice(deviceId, onLoggedIn) }),
-                    )
-                    Primary(if (ui.busy) stringResource(R.string.common_signing_in) else stringResource(R.string.common_sign_in), ui.busy) { vm.submitDevice(deviceId, onLoggedIn) }
-                    Secondary(stringResource(R.string.common_back), vm::back)
-                }
-            }
-
-            ui.info?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp)) }
-            ui.error?.let { Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 16.dp)) }
-        }
+        ui.info?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp)) }
+        ui.error?.let { Text(it, color = AppColors.Live, modifier = Modifier.padding(top = 16.dp)) }
     }
 }

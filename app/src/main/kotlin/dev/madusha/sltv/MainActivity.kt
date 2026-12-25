@@ -148,7 +148,7 @@ private fun AppRoot(vm: AppViewModel, inPip: Boolean, onPlayerAspect: (Float) ->
     BackHandler(enabled = stack.size > 1) { vm.pop() }
 
     Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF0E1626), androidx.compose.ui.graphics.Color(0xFF080C14))))) {
+        Box(Modifier.fillMaxSize().background(dev.madusha.sltv.ui.theme.AppColors.Background)) {
             when (screen) {
                 Screen.Login -> LoginScreen(
                     onLoggedIn = { vm.reset(Screen.Home()) },

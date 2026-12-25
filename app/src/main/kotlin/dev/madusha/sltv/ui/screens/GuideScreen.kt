@@ -1,16 +1,13 @@
 package dev.madusha.sltv.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,22 +17,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -44,32 +37,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.tv.material3.Border
-import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -81,25 +69,35 @@ import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.ImageUrls
 import dev.madusha.sltv.core.data.Reminder
+import dev.madusha.sltv.core.data.guideAnchor
+import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.core.util.catching
-import dev.madusha.sltv.ui.LocalContainer
 import dev.madusha.sltv.ui.TabMemory
 import dev.madusha.sltv.ui.appViewModel
+import dev.madusha.sltv.ui.components.AppButton
+import dev.madusha.sltv.ui.components.AppListItem
 import dev.madusha.sltv.ui.components.Badge
 import dev.madusha.sltv.ui.components.ErrorRetry
+import dev.madusha.sltv.ui.components.ThinProgress
 import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.components.focusMemory
 import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.AppShape
 import dev.madusha.sltv.ui.theme.Dimens
+import dev.madusha.sltv.ui.util.androidKeyCode
 import dev.madusha.sltv.ui.util.clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -107,33 +105,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-private val DP_PER_MINUTE = 4.dp
-private val CHANNEL_COL = 176.dp
-private val ROW_HEIGHT = 64.dp
-private val RULER_HEIGHT = 28.dp
-private const val HOUR_MS = 3_600_000L
 private const val LOAD_TIMEOUT_MS = 8_000L
 
-/**
- * Where the Guide opens horizontally: the remembered offset when returning, otherwise "now"
- * (a negative lead-in is clamped to the start). Both are clamped into the measured range.
- */
-internal fun guideOpenX(rememberedX: Int?, nowX: Int, maxX: Int): Int =
-    (rememberedX ?: nowX).coerceIn(0, maxX.coerceAtLeast(0))
-
 data class GuideState(
+    /** Favourites first, each group in channel-list order: the same order as the OK screen. */
     val channels: List<Channel> = emptyList(),
-    val shows: Map<Long, List<EpgEntry>> = emptyMap(),
-    val windowStartMs: Long = 0,
-    val windowEndMs: Long = 0,
+    val favoriteIds: Set<Long> = emptySet(),
+    val channelId: Long? = null,
+    val shows: List<EpgEntry> = emptyList(),
+    /** The channel [shows] belongs to; differs from [channelId] while loading. */
+    val showsFor: Long? = null,
     val selected: Selected? = null,
-    /** Programmes with a reminder set — the bell on their block. */
     val reminders: List<Reminder> = emptyList(),
     /** Transient message for the toast host (long-press result, refused action). */
     val notice: String? = null,
     /** Why guide data is missing (HTTP code / unrecognised response), or null. */
     val epgError: String? = null,
-    /** The grid never resolved (lineup or fetch timed out/failed): offer Retry instead of "Loading" forever. */
+    /** The channel list never resolved: offer Retry instead of "Loading" forever. */
     val loadError: String? = null,
 )
 
@@ -177,11 +165,11 @@ internal fun GuideAction.label(): String = when (this) {
 class GuideViewModel(private val c: AppContainer) : ViewModel() {
     private val _state = MutableStateFlow(GuideState())
     val state: StateFlow<GuideState> = _state.asStateFlow()
-    private val requested = HashSet<Long>()
-    private var selectJob: Job? = null
+    val provider: TvProvider = c.provider
     private var loadJob: Job? = null
+    private var showsJob: Job? = null
+    private var selectJob: Job? = null
     private var lineup = emptyList<Long>()
-    private var lastVisible = emptyList<Long>()
 
     init {
         viewModelScope.launch { c.epg.lastError.collect { e -> _state.update { it.copy(epgError = e) } } }
@@ -189,52 +177,63 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
         load()
     }
 
-    /**
-     * Initial load, also the Retry action: resolves the lineup and window, then prefetches the cached grid.
-     * Bounded, so a lineup that never resolves shows an error instead of "Loading guide…" forever.
-     */
+    /** Initial load, also the Retry action. Opens on the channel last watched. */
     fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(loadError = null) }
-            val loaded = catching {
-                withTimeoutOrNull(LOAD_TIMEOUT_MS) {
-                    val list = c.channels.channels.filterNotNull().first()
-                    lineup = c.channels.lineupIds
-                    val (start, end) = c.epg.gridWindow()
-                    // Cache only: the grid opens instantly; rows fetch themselves as they scroll into view.
-                    val shows = withContext(Dispatchers.Default) { group(c.epg.window(lineup, start, end)) }
-                    Triple(list, shows, start to end)
-                }
+            val ready = catching {
+                withTimeoutOrNull(LOAD_TIMEOUT_MS) { c.channels.channels.filterNotNull().first { it.isNotEmpty() } }
             }.getOrNull()
-            if (loaded == null) {
+            if (ready == null) {
                 _state.update { it.copy(loadError = c.app.getString(R.string.guide_load_failed)) }
-            } else {
-                val (list, shows, window) = loaded
-                _state.update { it.copy(channels = list, shows = shows, windowStartMs = window.first, windowEndMs = window.second) }
+                return@launch
             }
+            val lastId = c.settings.settings.first().lastChannelId
+            combine(c.channels.channels.filterNotNull(), c.favorites.ids) { list, favourites -> list to favourites }
+                .collect { (list, favourites) ->
+                    lineup = c.channels.lineupIds
+                    val ordered = list.sortedByDescending { it.id in favourites }
+                    _state.update { it.copy(channels = ordered, favoriteIds = favourites) }
+                    if (_state.value.channelId == null) {
+                        (ordered.firstOrNull { it.id == lastId } ?: ordered.firstOrNull())?.let { show(it.id) }
+                    }
+                }
         }
     }
 
-    /** Ids of visible rows (+ a few ahead). Fetches the deterministic 25-channel chunks that contain them. */
-    fun onVisible(ids: List<Long>, force: Boolean = false) {
-        lastVisible = ids
-        val todo = if (force) ids else ids.filter { requested.add(it) }
-        if (todo.isEmpty()) return
-        viewModelScope.launch {
-            val s = _state.value
-            c.epg.ensure(lineup, todo, force)
-            c.epg.ensureInfoSoon(todo, hoursAhead = 3)
-            val fresh = withContext(Dispatchers.Default) { group(c.epg.window(todo, s.windowStartMs, s.windowEndMs)) }
-            _state.update { it.copy(shows = it.shows + fresh) }
-        }
+    /** Debounced by focus: skimming down the channels must not fetch a guide per row. */
+    fun show(channelId: Long) {
+        if (_state.value.channelId == channelId) return
+        selectJob?.cancel()
+        _state.update { it.copy(channelId = channelId, selected = null) }
+        fetch(channelId, force = false)
     }
 
-    /** Retry button: bypass freshness checks and the 15-minute failure back-off. */
-    fun retry() = onVisible(lastVisible, force = true)
+    /** Retry button: bypass freshness checks and the failure back-off. */
+    fun retry() {
+        _state.value.channelId?.let { fetch(it, force = true) }
+    }
+
+    private fun fetch(channelId: Long, force: Boolean) {
+        showsJob?.cancel()
+        showsJob = viewModelScope.launch {
+            delay(200)
+            val (start, end) = c.epg.gridWindow()
+            suspend fun read() = withContext(Dispatchers.Default) {
+                c.epg.window(listOf(channelId), start, end).sortedBy { it.startMs }.distinctBy { it.startMs }
+            }
+            val cached = read()
+            if (cached.isNotEmpty()) _state.update { it.copy(shows = cached, showsFor = channelId) }
+            c.epg.ensure(lineup, listOf(channelId), force)
+            c.epg.ensureInfoSoon(listOf(channelId), hoursAhead = 3)
+            val fresh = read()
+            _state.update { it.copy(shows = fresh, showsFor = channelId) }
+        }
+    }
 
     /**
-     * Long-press OK on a Guide block: adds or removes that programme's reminder. Only upcoming
+     * OK on an upcoming programme (or long-press on any): adds or removes that programme's reminder. Only upcoming
      * programmes can get one (a reminder for what is already airing would fire instantly);
      * an existing one can always be removed.
      */
@@ -258,7 +257,7 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
     /** The notice has had its 3 s (see ToastHost). */
     fun dismissNotice() = _state.update { it.copy(notice = null) }
 
-    /** Debounced: skimming across blocks must not fire a request per block. */
+    /** Debounced: skimming the programmes must not fire a request per row. */
     fun select(channel: Channel, entry: EpgEntry) {
         selectJob?.cancel()
         selectJob = viewModelScope.launch {
@@ -268,25 +267,39 @@ class GuideViewModel(private val c: AppContainer) : ViewModel() {
             if (!entry.infoLoaded && id != null) {
                 c.epg.ensureInfo(listOf(id)) // immutable per show id → fetched once, ever
                 e = c.epg.byShowId(id) ?: entry
-                _state.update { st ->
-                    val row = st.shows[e.channelId] ?: return@update st
-                    st.copy(shows = st.shows + (e.channelId to row.map { if (it.showId == id) e else it }))
-                }
+                _state.update { st -> st.copy(shows = st.shows.map { if (it.showId == id && it.channelId == e.channelId) e else it }) }
             }
             _state.update { it.copy(selected = Selected(channel, e)) }
         }
     }
-
-    private fun group(entries: List<EpgEntry>) = entries.groupBy { it.channelId }
 }
 
-@OptIn(FlowPreview::class, ExperimentalFoundationApi::class)
+private sealed interface GuideLine {
+    data class Day(val label: String) : GuideLine
+    data class Show(val entry: EpgEntry) : GuideLine
+}
+
+private fun dayLabel(context: Context, ms: Long): String {
+    val zone = ZoneId.systemDefault()
+    val day = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+    val today = LocalDate.now(zone)
+    return when (day) {
+        today -> context.getString(R.string.guide_today)
+        today.minusDays(1) -> context.getString(R.string.guide_yesterday)
+        else -> DateTimeFormatter.ofPattern("EEEE d MMM", Locale.getDefault()).format(day)
+    }
+}
+
+private fun showKey(entry: EpgEntry) = "guide-show-${entry.channelId}-${entry.startMs}"
+
+/**
+ * Two plain lists: channels on the left, the focused channel's programmes on the right, from yesterday's
+ * replays through upcoming ones. UP/DOWN always picks, RIGHT goes into the programmes, LEFT comes back.
+ */
 @Composable
 fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Unit, entryFocus: FocusRequester, memory: TabMemory) {
     val vm = appViewModel { GuideViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val diagnostics = LocalContainer.current.diagnostics
-    val trace = remember(diagnostics) { { tag: String -> diagnostics.focus(tag) } }
     val nowMs by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(60_000)
@@ -304,132 +317,143 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
         askedNotifications = true
         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
-
-    val loadError = state.loadError
-    if (state.windowEndMs == 0L) {
+    if (state.channels.isEmpty()) {
+        val loadError = state.loadError
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (loadError != null) ErrorRetry(loadError, onRetry = vm::load) else Text(stringResource(R.string.guide_loading))
         }
         return
     }
 
-    val density = LocalDensity.current
-    val scroll = rememberScrollState(memory.scrollX ?: 0)
-    val listState = rememberLazyListState(memory.index, memory.offset)
-    // Where to open: the offset remembered from the last visit, null on the first one (jump to "now").
-    val openX = memory.scrollX
-    val totalWidth = DP_PER_MINUTE * ((state.windowEndMs - state.windowStartMs) / 60_000f)
-    val pxPerMs = with(density) { DP_PER_MINUTE.toPx() } / 60_000f
-    val labelPx = with(density) { CHANNEL_COL.toPx() }
-    // The sticky channel label covers the viewport's left edge, so plain bring-into-view can scroll a
-    // focused block exactly underneath it. Keep that edge inset when the block fits.
-    val bringIntoViewSpec = remember(labelPx) {
-        object : BringIntoViewSpec {
-            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-                val minBound = if (size <= containerSize - labelPx) labelPx - offset else -offset
-                val maxBound = containerSize - offset - size
-                return when {
-                    maxBound < minBound -> minBound
-                    maxBound >= 0 && minBound <= 0 -> 0f
-                    minBound > 0 -> minBound
-                    else -> maxBound
+    val channel = state.channels.firstOrNull { it.id == state.channelId }
+    val ready = channel != null && state.showsFor == state.channelId
+    val lines = remember(state.shows, ready) {
+        buildList<GuideLine> {
+            if (!ready) return@buildList
+            var last: String? = null
+            state.shows.forEach { e ->
+                val label = dayLabel(context, e.startMs)
+                if (label != last) {
+                    add(GuideLine.Day(label))
+                    last = label
                 }
+                add(GuideLine.Show(e))
             }
         }
     }
+    // RIGHT from the channels lands on this programme.
+    val anchorStart = state.shows.getOrNull(guideAnchor(state.shows, nowMs))?.startMs
+    val anchorFocus = remember { FocusRequester() }
 
-    // Open on the remembered position when returning; the first visit still jumps to "now".
-    LaunchedEffect(state.windowStartMs) {
-        snapshotFlow { scroll.maxValue }.first { it > 0 }
-        val nowX = ((System.currentTimeMillis() - state.windowStartMs) * pxPerMs).toInt() - with(density) { 120.dp.roundToPx() }
-        scroll.scrollTo(guideOpenX(openX, nowX, scroll.maxValue))
-    }
-    // Keep the tab's memory current: Home is disposed when the player or a sub-screen opens, and the
-    // remembered offset must not be the one from the last visit.
-    LaunchedEffect(scroll) {
-        snapshotFlow { scroll.value }.collect { memory.scrollX = it }
-    }
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+    val channelList = rememberLazyListState(memory.index, memory.offset)
+    val programmeList = rememberLazyListState()
+    LaunchedEffect(channelList) {
+        snapshotFlow { channelList.firstVisibleItemIndex to channelList.firstVisibleItemScrollOffset }
             .collect { (index, offset) ->
                 memory.index = index
                 memory.offset = offset
             }
     }
-    // Rows request their own EPG as they become visible.
-    LaunchedEffect(state.channels) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }
-            .distinctUntilChanged()
-            .collect { idx ->
-                val all = vm.state.value.channels
-                val lo = idx.minOrNull() ?: 0
-                val hi = minOf((idx.maxOrNull() ?: 0) + 8, all.size - 1)
-                if (lo <= hi) vm.onVisible(all.subList(lo, hi + 1).map { it.id })
-            }
+    // First visit: bring the channel being opened into view.
+    LaunchedEffect(channel != null) {
+        if (channel == null || memory.focusKey != null) return@LaunchedEffect
+        val at = state.channels.indexOfFirst { it.id == channel.id }
+        if (channelList.layoutInfo.visibleItemsInfo.none { it.index == at }) channelList.scrollToItem(at.coerceAtLeast(0))
     }
-
-    // Horizontal virtualisation: only blocks within ±1 viewport of the scroll position are composed.
-    // Quantised to 30 min so scrolling doesn't recompose every row on every pixel.
-    val slot = 30 * 60_000L
-    val visFrom by remember {
-        derivedStateOf { Math.floorDiv(state.windowStartMs + (scroll.value / pxPerMs).toLong() - 3 * HOUR_MS, slot) * slot }
+    // Open a channel's list at "now" (or at the replayed programme when coming back), with one row of the past above.
+    LaunchedEffect(state.showsFor, lines.size) {
+        if (lines.isEmpty()) return@LaunchedEffect
+        var at = lines.indexOfFirst { it is GuideLine.Show && showKey(it.entry) == memory.restoreKey }
+        if (at < 0) at = lines.indexOfFirst { it is GuideLine.Show && it.entry.startMs == anchorStart }
+        if (at >= 0) programmeList.scrollToItem((at - 1).coerceAtLeast(0))
     }
-    val visTo = visFrom + 9 * HOUR_MS
-    val firstChannelId = state.channels.firstOrNull()?.id // the rail's Right/OK lands on this row's "now" block
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
             state.epgError?.let { ErrorBanner(it, vm::retry) }
-            DetailPanel(state.selected, nowMs, Modifier.fillMaxWidth().height(176.dp))
+            if (vm.provider == TvProvider.PEO_PUBLIC) {
+                Text(stringResource(R.string.rewind_needs_account), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            val selected = state.selected
+            val reminded = selected != null && state.reminders.any { it.channelId == selected.channel.id && it.startMs == selected.entry.startMs }
+            DetailPanel(selected, nowMs, reminded, Modifier.fillMaxWidth().height(152.dp))
             Spacer(Modifier.height(10.dp))
-
-            // ONE horizontal scroller around the whole grid: focus-driven scrolling, row alignment and
-            // the time ruler all come for free (the old per-row scroll sync made every row scroll on every change).
-            CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoViewSpec) {
-                Box(Modifier.fillMaxSize().horizontalScroll(scroll)) {
-                    Column(Modifier.width(totalWidth)) {
-                        Ruler(state.windowStartMs, state.windowEndMs, visFrom, visTo)
-                        LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
-                            items(state.channels, key = { it.id }, contentType = { "row" }) { channel ->
-                                GuideRow(
-                                    channel = channel,
-                                    shows = state.shows[channel.id].orEmpty(),
-                                    windowStartMs = state.windowStartMs,
-                                    visFrom = visFrom,
-                                    visTo = visTo,
-                                    nowMs = nowMs,
-                                    scrollX = { scroll.value },
-                                    entry = if (channel.id == firstChannelId) entryFocus else null,
-                                    memory = memory,
-                                    trace = trace,
-                                    onFocused = { vm.select(channel, it) },
-                                    onClick = { show ->
-                                        when (val action = guideAction(channel, show, nowMs)) {
-                                            GuideAction.PlayLive -> onWatchLive(channel)
-                                            is GuideAction.PlayFrom -> onCatchup(channel, action.startMs)
-                                            is GuideAction.Refused -> vm.notify(resources.getString(action.messageRes, *action.formatArgs.toTypedArray()))
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LazyColumn(
+                    state = channelList,
+                    modifier = Modifier.width(260.dp).fillMaxHeight().onPreviewKeyEvent { e ->
+                        e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT &&
+                            runCatching { anchorFocus.requestFocus() }.getOrDefault(false)
+                    },
+                ) {
+                    items(state.channels, key = { it.id }, contentType = { "channel" }) { ch ->
+                        var modifier = Modifier.focusMemory("guide-ch-${ch.id}", memory).onFocusChanged { if (it.isFocused) vm.show(ch.id) }
+                        if (ch.id == state.channelId) modifier = modifier.focusRequester(entryFocus)
+                        AppListItem(
+                            selected = ch.id == state.channelId,
+                            onClick = { vm.show(ch.id); runCatching { anchorFocus.requestFocus() } },
+                            modifier = modifier,
+                            headlineContent = { Text(listOfNotNull(ch.number?.toString(), ch.name).joinToString("  "), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            trailingContent = if (ch.id in state.favoriteIds) {
+                                { Icon(Icons.Filled.Star, stringResource(R.string.cd_favourite), Modifier.size(16.dp)) }
+                            } else null,
+                        )
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    if (channel == null || !ready) {
+                        Text(stringResource(R.string.guide_loading), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (lines.isEmpty()) {
+                        Text(stringResource(R.string.guide_empty, channel.name), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        LazyColumn(
+                            state = programmeList,
+                            modifier = Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+                                e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT &&
+                                    runCatching { entryFocus.requestFocus() }.getOrDefault(false)
+                            },
+                        ) {
+                            items(lines, key = { line -> when (line) { is GuideLine.Day -> "d${line.label}"; is GuideLine.Show -> "s${line.entry.startMs}" } }) { line ->
+                                when (line) {
+                                    is GuideLine.Day -> Text(
+                                        line.label,
+                                        modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 4.dp),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    is GuideLine.Show -> {
+                                        val show = line.entry
+                                        val reminderSet = state.reminders.any { it.channelId == channel.id && it.startMs == show.startMs }
+                                        fun remind() {
+                                            vm.toggleReminder(channel, show, nowMs)
+                                            if (!reminderSet && show.startMs > nowMs) askForNotifications()
                                         }
-                                    },
-                                    onLongClick = { show ->
-                                        val has = state.reminders.any { it.channelId == channel.id && it.startMs == show.startMs }
-                                        vm.toggleReminder(channel, show, nowMs)
-                                        if (!has && show.startMs > nowMs) askForNotifications()
-                                    },
-                                    reminders = state.reminders,
-                                )
+                                        var modifier = Modifier.focusMemory(showKey(show), memory).onFocusChanged { if (it.isFocused) vm.select(channel, show) }
+                                        if (show.startMs == anchorStart) modifier = modifier.focusRequester(anchorFocus)
+                                        ProgrammeRow(
+                                            channel = channel,
+                                            show = show,
+                                            nowMs = nowMs,
+                                            reminderSet = reminderSet,
+                                            onClick = {
+                                                if (show.startMs > nowMs) {
+                                                    remind()
+                                                } else {
+                                                    when (val action = guideAction(channel, show, nowMs)) {
+                                                        GuideAction.PlayLive -> onWatchLive(channel)
+                                                        is GuideAction.PlayFrom -> onCatchup(channel, action.startMs)
+                                                        is GuideAction.Refused -> vm.notify(resources.getString(action.messageRes, *action.formatArgs.toTypedArray()))
+                                                    }
+                                                }
+                                            },
+                                            onLongClick = { remind() },
+                                            modifier = modifier,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                    // "Now" marker, drawn above the rows; reads scroll position in the draw phase only.
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(totalWidth)
-                            .drawBehind {
-                                val x = (nowMs - state.windowStartMs) * pxPerMs
-                                drawRect(AppColors.Live.copy(alpha = 0.85f), Offset(x, 0f), Size(2.dp.toPx(), size.height))
-                            },
-                    )
                 }
             }
         }
@@ -442,167 +466,53 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
 }
 
 @Composable
-private fun Ruler(startMs: Long, endMs: Long, visFrom: Long, visTo: Long) {
-    // 102 hourly labels would be 102 Text nodes measured up front; compose only the ones near the viewport.
-    val firstHour = ((maxOf(visFrom, startMs) - startMs) / HOUR_MS).toInt()
-    val lastHour = ((minOf(visTo, endMs) - startMs) / HOUR_MS).toInt().coerceAtMost(((endMs - startMs) / HOUR_MS).toInt() - 1)
-    Row(Modifier.height(RULER_HEIGHT)) {
-        Spacer(Modifier.width(DP_PER_MINUTE * 60 * firstHour))
-        for (i in firstHour..lastHour) {
-            Text(
-                clock(startMs + i * HOUR_MS),
-                modifier = Modifier.width(DP_PER_MINUTE * 60).padding(start = 8.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun GuideRow(
-    channel: Channel,
-    shows: List<EpgEntry>,
-    windowStartMs: Long,
-    visFrom: Long,
-    visTo: Long,
-    nowMs: Long,
-    scrollX: () -> Int,
-    entry: FocusRequester?,
-    memory: TabMemory,
-    trace: (String) -> Unit,
-    onFocused: (EpgEntry) -> Unit,
-    onClick: (EpgEntry) -> Unit,
-    onLongClick: (EpgEntry) -> Unit,
-    reminders: List<Reminder>,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val liveShow = shows.firstOrNull { it.isLive(nowMs) }
-    Box(Modifier.height(ROW_HEIGHT).fillMaxWidth()) {
-        // Programme blocks, absolutely positioned by time; only the visible slice is composed.
-        Row(Modifier.fillMaxSize()) {
-            var cursor = windowStartMs
-            var first = true
-            for (show in shows) {
-                if (show.endMs <= visFrom || show.startMs >= visTo) continue
-                val start = maxOf(show.startMs, if (first) windowStartMs else cursor)
-                val gapFrom = if (first) windowStartMs else cursor
-                if (start > gapFrom) Spacer(Modifier.width(DP_PER_MINUTE * ((start - gapFrom) / 60_000f)))
-                first = false
-                androidx.compose.runtime.key(show.startMs) {
-                    ProgrammeBlock(
-                        channel, show, nowMs, widthMs = show.endMs - start,
-                        entry = if (entry != null && show.startMs == liveShow?.startMs) entry else null,
-                        memory = memory,
-                        trace = trace,
-                        hasReminder = reminders.any { it.channelId == channel.id && it.startMs == show.startMs },
-                        onFocused = { onFocused(show) },
-                        onClick = { onClick(show) },
-                        onLongClick = { onLongClick(show) },
-                    )
-                }
-                cursor = show.endMs
-            }
-        }
-        // Sticky channel label: pinned to the viewport's left edge by offsetting with the scroll value
-        // (read in the layout phase → no recomposition while scrolling).
-        Surface(
-            onClick = { if (liveShow != null) onClick(liveShow) },
-            modifier = Modifier
-                .offset { IntOffset(scrollX(), 0) }
-                .width(CHANNEL_COL)
-                .fillMaxHeight()
-                .padding(end = 4.dp)
-                .focusMemory("label-${channel.id}", memory)
-                .then(if (entry != null && liveShow == null) Modifier.focusRequester(entry) else Modifier)
-                .onFocusChanged { trace("guide label ${channel.name} ${if (it.isFocused) "+" else "−"}") },
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-            colors = ClickableSurfaceDefaults.colors(containerColor = scheme.surface, focusedContainerColor = scheme.surfaceVariant),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-        ) {
-            Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    listOfNotNull(channel.number?.toString(), channel.name).joinToString("  "),
-                    modifier = Modifier.semantics { heading() }, // channel = one section of the grid
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProgrammeBlock(
+private fun ProgrammeRow(
     channel: Channel,
     show: EpgEntry,
     nowMs: Long,
-    widthMs: Long,
-    entry: FocusRequester?,
-    memory: TabMemory,
-    trace: (String) -> Unit,
-    hasReminder: Boolean,
-    onFocused: () -> Unit,
+    reminderSet: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
     val live = show.isLive(nowMs)
     val past = show.endMs <= nowMs
-    val availability = if (past) CatchUp.availability(channel, show, nowMs) else null
-    val replayable = availability == Availability.Available
-    val textAlpha = if (past && !replayable) 0.45f else 1f
-    Surface(
+    val replayable = past && CatchUp.availability(channel, show, nowMs) == Availability.Available
+    // Over and not replayable: faded, so what can be played stands out.
+    val fade = Modifier.alpha(if (past && !replayable) 0.5f else 1f)
+    AppListItem(
+        selected = live,
         onClick = onClick,
         onLongClick = onLongClick,
-        modifier = Modifier
-            .width(DP_PER_MINUTE * (widthMs / 60_000f))
-            .fillMaxHeight()
-            .padding(horizontal = 1.5.dp, vertical = 2.dp)
-            .focusMemory("block-${channel.id}-${show.startMs}", memory)
-            .then(if (entry != null) Modifier.focusRequester(entry) else Modifier)
-            .onFocusChanged {
-                trace("guide block ${channel.name} ${clock(show.startMs)} ${if (it.isFocused) "+" else "−"}")
-                if (it.isFocused) onFocused()
-            },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (live) scheme.secondary.copy(alpha = 0.18f) else scheme.surface,
-            focusedContainerColor = scheme.surfaceVariant,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = if (live) Border(BorderStroke(1.5.dp, scheme.secondary), shape = RoundedCornerShape(8.dp)) else Border.None,
-            focusedBorder = Border(BorderStroke(2.dp, scheme.primary), shape = RoundedCornerShape(8.dp)),
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-    ) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    show.title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = scheme.onSurface.copy(alpha = textAlpha),
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (replayable) Icon(Icons.Filled.Refresh, stringResource(R.string.cd_catchup), Modifier.padding(start = 4.dp).size(14.dp), tint = scheme.secondary)
-                if (hasReminder) Icon(Icons.Filled.Notifications, stringResource(R.string.cd_reminder_set), Modifier.padding(start = 4.dp).size(14.dp), tint = scheme.primary)
+        modifier = modifier,
+        leadingContent = { Text(clock(show.startMs), fade.width(84.dp), style = MaterialTheme.typography.labelLarge) },
+        headlineContent = { Text(show.title, fade, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = if (live) {
+            { ThinProgress(((nowMs - show.startMs).toFloat() / (show.endMs - show.startMs)), Modifier.width(200.dp), color = LocalContentColor.current) }
+        } else null,
+        trailingContent = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    live -> Badge(stringResource(R.string.badge_live))
+                    replayable -> {
+                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(stringResource(R.string.badge_catchup), style = MaterialTheme.typography.labelSmall)
+                    }
+                    reminderSet -> {
+                        Icon(Icons.Filled.Notifications, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(stringResource(R.string.guide_reminded), style = MaterialTheme.typography.labelSmall)
+                    }
+                    !past -> Text(stringResource(R.string.guide_remind), style = MaterialTheme.typography.labelSmall)
+                }
             }
-            Text(
-                clock(show.startMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant.copy(alpha = textAlpha),
-            )
-        }
-    }
+        },
+    )
 }
 
 @Composable
 private fun ErrorBanner(error: String, onRetry: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), AppShape).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -613,16 +523,16 @@ private fun ErrorBanner(error: String, onRetry: () -> Unit) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        androidx.tv.material3.Button(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
+        AppButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
     }
 }
 
 /** What's under focus: still image, title/subtitle, time, description, and what OK will do. */
 @Composable
-private fun DetailPanel(sel: Selected?, nowMs: Long, modifier: Modifier) {
+private fun DetailPanel(sel: Selected?, nowMs: Long, reminded: Boolean, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier.background(scheme.surface.copy(alpha = 0.8f), RoundedCornerShape(14.dp)).padding(12.dp),
+        modifier.background(scheme.surface, AppShape).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (sel == null) {
@@ -632,7 +542,7 @@ private fun DetailPanel(sel: Selected?, nowMs: Long, modifier: Modifier) {
             return@Row
         }
         val e = sel.entry
-        Box(Modifier.width(184.dp).fillMaxHeight().background(Color(0x14FFFFFF), RoundedCornerShape(8.dp))) {
+        Box(Modifier.width(184.dp).fillMaxHeight().background(Color(0x14FFFFFF), AppShape)) {
             e.imageId?.let { id ->
                 val context = LocalContext.current
                 val req = remember(id) { ImageRequest.Builder(context).data(ImageUrls.show(id)).size(278, 156).build() }
@@ -649,7 +559,11 @@ private fun DetailPanel(sel: Selected?, nowMs: Long, modifier: Modifier) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    guideAction(sel.channel, e, nowMs).label(),
+                    when {
+                        e.startMs <= nowMs -> guideAction(sel.channel, e, nowMs).label()
+                        reminded -> stringResource(R.string.guide_reminded)
+                        else -> stringResource(R.string.guide_remind)
+                    },
                     modifier = Modifier.padding(start = 8.dp),
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.primary,
@@ -675,7 +589,7 @@ private fun DetailPanel(sel: Selected?, nowMs: Long, modifier: Modifier) {
                 e.description ?: if (e.infoLoaded) stringResource(R.string.guide_no_description) else stringResource(R.string.common_loading_details),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

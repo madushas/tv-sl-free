@@ -1,5 +1,6 @@
 package dev.madusha.sltv.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -11,34 +12,39 @@ import androidx.tv.material3.darkColorScheme
 
 /** Colours the Material scheme has no slot for. */
 object AppColors {
-    val Live = Color(0xFF37BFA7)
+    val Live = Color(0xFFFF7A66)
     val Warn = Color(0xFFFFC46B)
     val Star = Color(0xFFFFD166)
-    val Scrim = Color(0xE6070B14)
+    val Scrim = Color(0xF515121C)
     val Stroke = Color(0x22FFFFFF)
+    /** Text on solid accent fills (badges, focus). */
+    val Ink = Color(0xFF17130A)
+    val Background = Color(0xFF15121C)
 }
 
 /** Layout tokens. Android TV guidance: keep content ~5% inside the screen edge (overscan-safe). */
 object Dimens {
     val SafeH = 48.dp
     val SafeV = 27.dp
-    val RailCollapsed = 72.dp
-    val RailExpanded = 244.dp
+    val Rail = 112.dp
     val Gap = 16.dp
-    val CardRadius = 14.dp
+    val CardRadius = 2.dp
 }
 
+/** Sharp corners everywhere. */
+val AppShape = RoundedCornerShape(Dimens.CardRadius)
+
 private val Scheme = darkColorScheme(
-    primary = Color(0xFFFF5A5F),
-    onPrimary = Color.White,
+    primary = Color(0xFFFFD23F),
+    onPrimary = AppColors.Ink,
     secondary = AppColors.Live,
-    background = Color(0xFF0A0F1A),
-    onBackground = Color(0xFFE9EDF5),
-    surface = Color(0xFF111A2B),
-    onSurface = Color(0xFFE9EDF5),
-    surfaceVariant = Color(0xFF1B2740),
-    onSurfaceVariant = Color(0xFFA7B3CB),
-    border = Color(0xFF2A3A5C),
+    background = AppColors.Background,
+    onBackground = Color(0xFFF2EEF8),
+    surface = Color(0xFF201C2A),
+    onSurface = Color(0xFFF2EEF8),
+    surfaceVariant = Color(0xFF342E47),
+    onSurfaceVariant = Color(0xFFB8B0C8),
+    border = Color(0xFF6A6385),
 )
 
 // 10-foot UI: TV Material's default small styles are phone-sized. At ~3 m nothing informational

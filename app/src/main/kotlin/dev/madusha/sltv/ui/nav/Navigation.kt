@@ -20,7 +20,6 @@ enum class Tab(@StringRes val labelRes: Int) {
     Live(R.string.tab_live),
     Guide(R.string.tab_guide),
     Search(R.string.tab_search),
-    Rewind(R.string.tab_rewind),
     Settings(R.string.tab_settings),
     Sources(R.string.tab_sources),
 }

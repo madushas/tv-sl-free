@@ -32,11 +32,14 @@ class HomeMemoryViewModel : ViewModel() {
 
 /**
  * One tab's remembered position. [focusKey] is a stable item key such as "grid-42" or
- * "block-7-1699"; [index]/[offset]/[scrollX] follow the main list/grid as it scrolls.
+ * "guide-show-7-1699"; [index]/[offset] follow the main list/grid as it scrolls.
  */
 class TabMemory {
     /** The item that had focus, so a return can put it back. */
     var focusKey by mutableStateOf<String?>(null)
+
+    /** Set when Home is entered with nothing remembered: Live then lands on the channel last watched. */
+    var landing by mutableStateOf(false)
 
     /** Pending key to focus once; the matching item clears it. */
     var restoreKey by mutableStateOf<String?>(null)
@@ -54,7 +57,4 @@ class TabMemory {
     /** Main list/grid scroll position. */
     var index: Int = 0
     var offset: Int = 0
-
-    /** The Guide's horizontal time offset; null until visited, so the first open still jumps to "now". */
-    var scrollX: Int? = null
 }

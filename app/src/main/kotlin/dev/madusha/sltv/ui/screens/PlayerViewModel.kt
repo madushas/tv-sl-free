@@ -1,11 +1,13 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.core.data.zapStack
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.R
+import dev.madusha.sltv.core.data.favouriteNine
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.EpgEntry
 import dev.madusha.sltv.core.data.StreamUnavailableException
@@ -46,7 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 
-enum class Panel { None, Channels, Menu }
+enum class Panel { None, Favourites, Channels, Menu }
 
 sealed interface PlayMode {
     data object Live : PlayMode
@@ -178,6 +180,8 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
             }
             if (alreadyPlaying) return
         }
+        // With resume-last-channel the app opens straight here, so Home may never run its own refresh.
+        viewModelScope.launch { c.channels.refreshIfStale() }
         viewModelScope.launch {
             val list = c.channels.channels.filterNotNull().first()
             val channel = list.firstOrNull { it.id == channelId } ?: list.firstOrNull()
@@ -301,35 +305,15 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
         showFlip(next)
     }
 
-    /** Thin strip of the channels around [centre] with their now-titles; hides itself after a few seconds. */
+    /** The channels UP and DOWN would reach from [centre]; hides itself after a few seconds. */
     private fun showFlip(centre: Channel) {
-        val lineup = c.channels.channels.value.orEmpty()
-        val i = lineup.indexOfFirst { it.id == centre.id }
-        if (i < 0) return
-        val strip = lineup.subList((i - 2).coerceAtLeast(0), (i + 3).coerceAtMost(lineup.size))
-        _state.update { it.copy(flip = strip) }
+        val stack = zapStack(c.channels.channels.value.orEmpty(), centre.id)
+        if (stack.isEmpty()) return
+        _state.update { it.copy(flip = stack) }
         flipJob?.cancel()
         flipJob = viewModelScope.launch {
             delay(4_000L)
             _state.update { it.copy(flip = emptyList()) }
-        }
-    }
-
-    /**
-     * Hides the channel being watched (same local list as Live → Hide), then moves to the next visible channel.
-     * Restore it in Settings → Hidden channels.
-     */
-    fun hideCurrent() {
-        val ch = current ?: return
-        val next = c.channels.neighbor(ch.id, 1)?.takeIf { it.id != ch.id }
-        closePanel()
-        viewModelScope.launch { c.hidden.hide(ch.id) }
-        if (next != null) {
-            tune(next)
-            notice(c.app.getString(R.string.player_channel_hidden, ch.name))
-        } else {
-            controller?.stopPlayback()
-            _state.update { it.copy(loading = false, error = c.app.getString(R.string.player_channel_hidden_no_others, ch.name)) }
         }
     }
 
@@ -668,6 +652,27 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     fun toggleExpanded() {
         _state.update { it.copy(expanded = !it.expanded, overlay = true) }
         showOverlay()
+    }
+
+    /** OK while watching: the favourites screen. In catch-up OK stays pause/resume. */
+    fun onOk() {
+        if (!_state.value.isLive) return onSelect()
+        overlayJob?.cancel()
+        _state.update { it.copy(panel = Panel.Favourites, overlay = false, expanded = false) }
+        val ids = favouriteNine(c.channels.channels.value.orEmpty(), _state.value.favoriteIds).map { it.id }
+        viewModelScope.launch { c.epg.ensure(c.channels.lineupIds, ids, force = false) }
+    }
+
+    /** Picking the channel already playing shows its programme details, so OK, OK = "what is this?". */
+    fun pickFavourite(channel: Channel) {
+        val same = channel.id == current?.id && _state.value.isLive
+        tuneTo(channel)
+        if (same) _state.update { it.copy(expanded = true) }
+    }
+
+    fun openAllChannels() {
+        _state.update { it.copy(favoritesOnly = false) }
+        openChannels()
     }
 
     fun openChannels() = _state.update { it.copy(panel = Panel.Channels, overlay = false) }
