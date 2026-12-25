@@ -13,7 +13,8 @@ import androidx.tv.material3.darkColorScheme
 /** Colours the Material scheme has no slot for. */
 object AppColors {
     val Live = Color(0xFFFF7A66)
-    val Warn = Color(0xFFFFC46B)
+    /** Amber-orange, kept apart from the gold primary so warnings don't read as focus. */
+    val Warn = Color(0xFFFFB454)
     val Star = Color(0xFFFFD166)
     val Scrim = Color(0xF515121C)
     val Stroke = Color(0x22FFFFFF)
@@ -44,7 +45,8 @@ private val Scheme = darkColorScheme(
     onSurface = Color(0xFFF2EEF8),
     surfaceVariant = Color(0xFF342E47),
     onSurfaceVariant = Color(0xFFB8B0C8),
-    border = Color(0xFF6A6385),
+    /** Hairline edges: >=3:1 against background, surface and surfaceVariant. */
+    border = Color(0xFF807AA0),
 )
 
 // 10-foot UI: TV Material's default small styles are phone-sized. At ~3 m nothing informational
