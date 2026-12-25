@@ -1,27 +1,103 @@
 package dev.madusha.sltv.ui.theme
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Typography
 import androidx.tv.material3.darkColorScheme
+import dev.madusha.sltv.R
 
+/**
+ * Colours the Material scheme has no slot for. Every preset keeps these pairs >= 4.5:1 for text
+ * and icons and >= 3:1 for border hairlines (enforced by ThemePaletteTest).
+ */
+data class AppPalette(
+    val background: Color,
+    val surface: Color,
+    val surfaceVariant: Color,
+    val primary: Color,
+    /** Text/icons on solid accent fills (primary, badges). */
+    val ink: Color,
+    val onBackground: Color,
+    val onSurfaceVariant: Color,
+    val border: Color,
+    val live: Color,
+    val warn: Color,
+    val star: Color,
+    val error: Color,
+    val scrim: Color,
+    val stroke: Color,
+)
 
-/** Colours the Material scheme has no slot for. */
-object AppColors {
-    val Live = Color(0xFFFF7A66)
-    /** Amber-orange, kept apart from the gold primary so warnings don't read as focus. */
-    val Warn = Color(0xFFFFB454)
-    val Star = Color(0xFFFFD166)
-    val Scrim = Color(0xF515121C)
-    val Stroke = Color(0x22FFFFFF)
-    /** Text on solid accent fills (badges, focus). */
-    val Ink = Color(0xFF17130A)
-    val Background = Color(0xFF15121C)
+private fun palette(
+    background: Long, surface: Long, surfaceVariant: Long, primary: Long, ink: Long,
+    onBackground: Long, onSurfaceVariant: Long, border: Long,
+    live: Long, warn: Long, star: Long, error: Long, scrim: Long,
+) = AppPalette(
+    background = Color(background), surface = Color(surface), surfaceVariant = Color(surfaceVariant),
+    primary = Color(primary), ink = Color(ink), onBackground = Color(onBackground),
+    onSurfaceVariant = Color(onSurfaceVariant), border = Color(border),
+    live = Color(live), warn = Color(warn), star = Color(star), error = Color(error),
+    scrim = Color(scrim), stroke = Color(0x22FFFFFF),
+)
+
+enum class ThemePreset(@StringRes val labelRes: Int, val palette: AppPalette) {
+    /** Default: aubergine surfaces, gold focus, coral Live. */
+    AUBERGINE(R.string.theme_aubergine, palette(
+        background = 0xFF15121C, surface = 0xFF201C2A, surfaceVariant = 0xFF342E47,
+        primary = 0xFFFFD23F, ink = 0xFF17130A, onBackground = 0xFFF2EEF8,
+        onSurfaceVariant = 0xFFB8B0C8, border = 0xFF807AA0,
+        live = 0xFFFF7A66, warn = 0xFFFFB454, star = 0xFFFFD166, error = 0xFFFF8A80,
+        scrim = 0xF515121C,
+    )),
+
+    /** OLED-friendly: true black background, teal focus, coral Live. */
+    MIDNIGHT(R.string.theme_midnight, palette(
+        background = 0xFF000000, surface = 0xFF0B0F14, surfaceVariant = 0xFF17202B,
+        primary = 0xFF5EEAD4, ink = 0xFF06211D, onBackground = 0xFFF3F7FB,
+        onSurfaceVariant = 0xFFAAB6C4, border = 0xFF768698,
+        live = 0xFFFF7A66, warn = 0xFFFFB454, star = 0xFFFFD166, error = 0xFFFF8A80,
+        scrim = 0xF5000000,
+    )),
+
+    /** Neutral graphite with warm orange focus. */
+    CHARCOAL(R.string.theme_charcoal, palette(
+        background = 0xFF111214, surface = 0xFF1B1D21, surfaceVariant = 0xFF2B2E35,
+        primary = 0xFFFF9F43, ink = 0xFF1F1200, onBackground = 0xFFF3F4F6,
+        onSurfaceVariant = 0xFFB4B8C2, border = 0xFF838A96,
+        live = 0xFFFF6B6B, warn = 0xFFFFD166, star = 0xFFFFD166, error = 0xFFFF8A80,
+        scrim = 0xF5111214,
+    )),
+
+    /** Deep maroon-black with a red focus; gold marks Live/upcoming. */
+    CRIMSON(R.string.theme_crimson, palette(
+        background = 0xFF150A0C, surface = 0xFF211014, surfaceVariant = 0xFF371A21,
+        primary = 0xFFFF5C5C, ink = 0xFF210808, onBackground = 0xFFFCF2F2,
+        onSurfaceVariant = 0xFFC4B0B4, border = 0xFF96747B,
+        live = 0xFFFFD166, warn = 0xFFFFB454, star = 0xFFFFE08A, error = 0xFFFF8A80,
+        scrim = 0xF5150A0C,
+    )),
+
+    /** Deep navy with a sky-blue focus. */
+    COBALT(R.string.theme_cobalt, palette(
+        background = 0xFF07101E, surface = 0xFF0D1A2E, surfaceVariant = 0xFF182944,
+        primary = 0xFF4DA3FF, ink = 0xFF041224, onBackground = 0xFFF2F7FF,
+        onSurfaceVariant = 0xFFA9BEDB, border = 0xFF6887B0,
+        live = 0xFFFFB454, warn = 0xFFFFC46B, star = 0xFFFFD166, error = 0xFFFF8A80,
+        scrim = 0xF507101E,
+    ));
+
+    val next: ThemePreset get() = entries[(ordinal + 1) % entries.size]
 }
+
+val LocalAppPalette = staticCompositionLocalOf { ThemePreset.AUBERGINE.palette }
 
 /** Layout tokens. Android TV guidance: keep content ~5% inside the screen edge (overscan-safe). */
 object Dimens {
@@ -34,20 +110,6 @@ object Dimens {
 
 /** Sharp corners everywhere. */
 val AppShape = RoundedCornerShape(Dimens.CardRadius)
-
-private val Scheme = darkColorScheme(
-    primary = Color(0xFFFFD23F),
-    onPrimary = AppColors.Ink,
-    secondary = AppColors.Live,
-    background = AppColors.Background,
-    onBackground = Color(0xFFF2EEF8),
-    surface = Color(0xFF201C2A),
-    onSurface = Color(0xFFF2EEF8),
-    surfaceVariant = Color(0xFF342E47),
-    onSurfaceVariant = Color(0xFFB8B0C8),
-    /** Hairline edges: >=3:1 against background, surface and surfaceVariant. */
-    border = Color(0xFF807AA0),
-)
 
 // 10-foot UI: TV Material's default small styles are phone-sized. At ~3 m nothing informational
 // goes below 16 sp, and labelLarge (programme titles, player key hints) carries 18 sp.
@@ -62,6 +124,25 @@ private val TvTypography = base.copy(
 )
 
 @Composable
-fun FreeTvTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Scheme, typography = TvTypography, content = content)
+fun FreeTvTheme(preset: ThemePreset = ThemePreset.AUBERGINE, content: @Composable () -> Unit) {
+    val palette = preset.palette
+    val scheme = remember(preset) {
+        darkColorScheme(
+            primary = palette.primary,
+            onPrimary = palette.ink,
+            secondary = palette.live,
+            error = palette.error,
+            onError = palette.ink,
+            background = palette.background,
+            onBackground = palette.onBackground,
+            surface = palette.surface,
+            onSurface = palette.onBackground,
+            surfaceVariant = palette.surfaceVariant,
+            onSurfaceVariant = palette.onSurfaceVariant,
+            border = palette.border,
+        )
+    }
+    CompositionLocalProvider(LocalAppPalette provides palette) {
+        MaterialTheme(colorScheme = scheme, typography = TvTypography, content = content)
+    }
 }

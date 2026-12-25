@@ -1,7 +1,6 @@
 package dev.madusha.sltv.ui.screens
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.components.AuthScaffold
 import dev.madusha.sltv.ui.components.AppButton
 import androidx.activity.compose.BackHandler
@@ -361,7 +360,7 @@ fun PeoLoginScreen(onSignedIn: () -> Unit, onUseFree: () -> Unit, onUseDialog: (
             Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp))
         }
         ui.error?.let {
-            Text(it, color = AppColors.Live, modifier = Modifier.padding(top = 16.dp))
+            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 16.dp))
         }
     }
 }

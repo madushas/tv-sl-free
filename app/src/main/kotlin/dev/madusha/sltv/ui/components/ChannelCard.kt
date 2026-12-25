@@ -50,7 +50,7 @@ import coil3.request.crossfade
 import dev.madusha.sltv.R
 import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.NowInfo
-import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.LocalAppPalette
 import dev.madusha.sltv.ui.util.rememberReducedMotion
 
 
@@ -76,6 +76,7 @@ fun ChannelCard(
 ) {
     val haptics = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
+    val palette = LocalAppPalette.current
     val reduceEffects = rememberReducedMotion()
     Surface(
         onClick = onClick,
@@ -127,12 +128,12 @@ fun ChannelCard(
                 }
                 if (locked || isFavorite || unstable) {
                     Row(
-                        Modifier.align(Alignment.TopEnd).background(AppColors.Scrim, AppShape).padding(horizontal = 5.dp, vertical = 3.dp),
+                        Modifier.align(Alignment.TopEnd).background(palette.scrim, AppShape).padding(horizontal = 5.dp, vertical = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (locked) Icon(Icons.Filled.Lock, stringResource(R.string.cd_locked), Modifier.size(15.dp), tint = Color.White)
-                        if (isFavorite) Icon(Icons.Filled.Star, stringResource(R.string.cd_favourite), Modifier.size(16.dp), tint = AppColors.Star)
-                        if (unstable) Icon(Icons.Filled.Warning, stringResource(R.string.cd_unstable_stream), Modifier.size(15.dp), tint = AppColors.Warn)
+                        if (isFavorite) Icon(Icons.Filled.Star, stringResource(R.string.cd_favourite), Modifier.size(16.dp), tint = palette.star)
+                        if (unstable) Icon(Icons.Filled.Warning, stringResource(R.string.cd_unstable_stream), Modifier.size(15.dp), tint = palette.warn)
                     }
                 }
             }
@@ -150,7 +151,7 @@ fun ChannelCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            ThinProgress(now?.progress(nowMs) ?: 0f, color = AppColors.Live)
+            ThinProgress(now?.progress(nowMs) ?: 0f, color = palette.live)
         }
     }
 }

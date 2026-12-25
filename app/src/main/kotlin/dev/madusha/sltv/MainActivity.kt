@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.tv.material3.Surface
+import dev.madusha.sltv.core.prefs.UserSettings
 import dev.madusha.sltv.core.provider.TvProvider
 import dev.madusha.sltv.core.provider.WatchNextMapping
 import dev.madusha.sltv.ui.LocalContainer
@@ -49,6 +50,7 @@ import dev.madusha.sltv.ui.screens.PeoLoginScreen
 import dev.madusha.sltv.ui.screens.PlayerScreen
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.theme.FreeTvTheme
+import dev.madusha.sltv.ui.theme.LocalAppPalette
 import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
@@ -69,8 +71,9 @@ class MainActivity : ComponentActivity() {
         splash.setKeepOnScreenCondition { !appVm.ready } // holds the splash until a route is known (hint, or session when there is none)
         openPlayIntent(intent)
         setContent {
+            val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = UserSettings())
             CompositionLocalProvider(LocalContainer provides container) {
-                FreeTvTheme { AppRoot(appVm, inPip = inPip, onPlayerAspect = ::onPlayerAspect) }
+                FreeTvTheme(settings.theme) { AppRoot(appVm, inPip = inPip, onPlayerAspect = ::onPlayerAspect) }
             }
         }
     }
@@ -137,6 +140,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppRoot(vm: AppViewModel, inPip: Boolean, onPlayerAspect: (Float) -> Unit) {
     val stack by vm.stack.collectAsStateWithLifecycle()
+    val palette = LocalAppPalette.current
     val app = LocalContext.current.applicationContext as App
     val screen = stack.lastOrNull() ?: return
     val online by LocalContainerOnline()
@@ -148,7 +152,7 @@ private fun AppRoot(vm: AppViewModel, inPip: Boolean, onPlayerAspect: (Float) ->
     BackHandler(enabled = stack.size > 1) { vm.pop() }
 
     Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(dev.madusha.sltv.ui.theme.AppColors.Background)) {
+        Box(Modifier.fillMaxSize().background(palette.background)) {
             when (screen) {
                 Screen.Login -> LoginScreen(
                     onLoggedIn = { vm.reset(Screen.Home()) },

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.madusha.sltv.R
+import dev.madusha.sltv.ui.theme.ThemePreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -23,6 +24,7 @@ private val K_LAST_TAB = stringPreferencesKey("last_tab")
 private val K_SIGNED_IN = booleanPreferencesKey("signed_in_hint")
 private val K_WATCH_NEXT = booleanPreferencesKey("watch_next")
 private val K_AUDIO_PASSTHROUGH = booleanPreferencesKey("audio_passthrough")
+private val K_THEME = stringPreferencesKey("theme")
 
 /** Video caps applied through Media3 track selection (no extra stream variants needed). */
 enum class StreamQuality(@StringRes val labelRes: Int, val maxWidth: Int, val maxHeight: Int, val maxBitrate: Int) {
@@ -51,6 +53,8 @@ data class UserSettings(
     val watchNextEnabled: Boolean = true,
     /** Bitstream AC3/E-AC3/DTS to an HDMI AV receiver; off keeps the PCM sink. */
     val audioPassthrough: Boolean = false,
+    /** Colour preset chosen in Settings; applies immediately. */
+    val theme: ThemePreset = ThemePreset.AUBERGINE,
 ) {
     /** The route hint, or null when nothing was recorded yet (first run, or an install upgraded from before it existed). */
     val startupHint: StartupHint? get() = signedInHint?.let { StartupHint(it, lastTab) }
@@ -68,6 +72,7 @@ class SettingsRepository(private val context: Context) {
             signedInHint = p[K_SIGNED_IN],
             watchNextEnabled = p[K_WATCH_NEXT] ?: true,
             audioPassthrough = p[K_AUDIO_PASSTHROUGH] ?: false,
+            theme = ThemePreset.entries.firstOrNull { it.name == p[K_THEME] } ?: ThemePreset.AUBERGINE,
         )
     }
 
@@ -81,4 +86,5 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSignedInHint(signedIn: Boolean) = context.settingsStore.edit { it[K_SIGNED_IN] = signedIn }
     suspend fun setWatchNextEnabled(on: Boolean) = context.settingsStore.edit { it[K_WATCH_NEXT] = on }
     suspend fun setAudioPassthrough(on: Boolean) = context.settingsStore.edit { it[K_AUDIO_PASSTHROUGH] = on }
+    suspend fun setTheme(theme: ThemePreset) = context.settingsStore.edit { it[K_THEME] = theme.name }
 }

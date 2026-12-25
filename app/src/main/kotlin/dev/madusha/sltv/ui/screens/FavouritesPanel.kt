@@ -43,7 +43,7 @@ import dev.madusha.sltv.core.data.Channel
 import dev.madusha.sltv.core.data.NowInfo
 import dev.madusha.sltv.core.data.favouriteNine
 import dev.madusha.sltv.ui.components.requestFocusWithRetry
-import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.LocalAppPalette
 import dev.madusha.sltv.ui.theme.Dimens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -74,8 +74,9 @@ fun FavouritesPanel(
         onIdle()
     }
 
+    val palette = LocalAppPalette.current
     Column(
-        Modifier.fillMaxSize().background(AppColors.Scrim).padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV),
+        Modifier.fillMaxSize().background(palette.scrim).padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -108,6 +109,7 @@ fun FavouritesPanel(
 
 @Composable
 private fun Tile(channel: Channel, programme: String?, playing: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val palette = LocalAppPalette.current
     Surface(
         onClick = onClick,
         modifier = modifier,
@@ -120,7 +122,7 @@ private fun Tile(channel: Channel, programme: String?, playing: Boolean, onClick
         ),
         // The thick coral edge marks the channel that is playing now.
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(if (playing) 3.dp else 1.dp, if (playing) AppColors.Live else MaterialTheme.colorScheme.border), shape = AppShape),
+            border = Border(BorderStroke(if (playing) 3.dp else 1.dp, if (playing) palette.live else MaterialTheme.colorScheme.border), shape = AppShape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {

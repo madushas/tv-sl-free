@@ -81,7 +81,7 @@ import dev.madusha.sltv.ui.components.ErrorRetry
 import dev.madusha.sltv.ui.components.ThinProgress
 import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.components.focusMemory
-import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.LocalAppPalette
 import dev.madusha.sltv.ui.theme.AppShape
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.util.androidKeyCode
@@ -533,6 +533,7 @@ private fun ErrorBanner(error: String, onRetry: () -> Unit) {
 @Composable
 private fun DetailPanel(sel: Selected?, nowMs: Long, reminded: Boolean, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val palette = LocalAppPalette.current
     Row(
         modifier.background(scheme.surface, AppShape).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -580,8 +581,8 @@ private fun DetailPanel(sel: Selected?, nowMs: Long, reminded: Boolean, modifier
                 when {
                     e.isLive(nowMs) -> Badge(stringResource(R.string.badge_live))
                     e.endMs <= nowMs -> when (CatchUp.availability(sel.channel, e, nowMs)) {
-                        Availability.Available -> Badge(stringResource(R.string.badge_catchup), AppColors.Live)
-                        Availability.Expired -> Badge(stringResource(R.string.badge_expired), AppColors.Warn)
+                        Availability.Available -> Badge(stringResource(R.string.badge_catchup), palette.live)
+                        Availability.Expired -> Badge(stringResource(R.string.badge_expired), palette.warn)
                         else -> Unit
                     }
                 }

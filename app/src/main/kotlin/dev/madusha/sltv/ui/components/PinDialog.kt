@@ -1,7 +1,7 @@
 package dev.madusha.sltv.ui.components
 
-import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.theme.AppShape
+import dev.madusha.sltv.ui.theme.LocalAppPalette
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +53,7 @@ fun PinPad(
     onCancel: (() -> Unit)? = null,
 ) {
     var pin by remember { mutableStateOf("") }
+    val palette = LocalAppPalette.current
     val first = remember { FocusRequester() }
     val dotsDescription = stringResource(R.string.pin_dots_description, pin.length)
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -99,7 +100,7 @@ fun PinPad(
             error ?: if (busy) stringResource(R.string.pin_checking) else " ",
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodySmall,
-            color = if (error != null) AppColors.Live else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (error != null) palette.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val rows = listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9))
         rows.forEachIndexed { r, row ->
@@ -137,7 +138,8 @@ fun PinOverlay(
     busy: Boolean = false,
     onCancel: (() -> Unit)? = null,
 ) {
-    Box(modifier.fillMaxSize().background(AppColors.Scrim), contentAlignment = Alignment.Center) {
+    val palette = LocalAppPalette.current
+    Box(modifier.fillMaxSize().background(palette.scrim), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .background(MaterialTheme.colorScheme.surface, AppShape)

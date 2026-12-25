@@ -30,7 +30,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.LocalAppPalette
 import kotlinx.coroutines.delay
 
 
@@ -77,14 +77,15 @@ fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
 
 /** Non-interactive status pill (LIVE, CATCH-UP, 12+ …). */
 @Composable
-fun Badge(text: String, color: Color = AppColors.Live, modifier: Modifier = Modifier) {
+fun Badge(text: String, color: Color? = null, modifier: Modifier = Modifier) {
+    val palette = LocalAppPalette.current
     Text(
         text,
         modifier = modifier
-            .background(color, AppShape)
+            .background(color ?: palette.live, AppShape)
             .padding(horizontal = 8.dp, vertical = 3.dp),
         style = MaterialTheme.typography.labelSmall,
-        color = AppColors.Ink,
+        color = palette.ink,
     )
 }
 
@@ -104,11 +105,12 @@ fun ThinProgress(fraction: Float, modifier: Modifier = Modifier, color: Color = 
 
 @Composable
 fun ToastBubble(text: String, modifier: Modifier = Modifier) {
+    val palette = LocalAppPalette.current
     Text(
         text,
         modifier = modifier
             .semantics { liveRegion = LiveRegionMode.Polite } // TalkBack reads confirmations
-            .background(AppColors.Scrim, AppShape)
+            .background(palette.scrim, AppShape)
             .border(1.dp, MaterialTheme.colorScheme.border, AppShape)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         style = MaterialTheme.typography.bodyMedium,

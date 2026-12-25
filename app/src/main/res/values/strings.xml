@@ -295,6 +295,14 @@
     <string name="settings_clear_cache_supporting">Keeps favourites, parental settings and your sign-in</string>
     <string name="settings_section_support">Support</string>
     <string name="settings_diagnostics">Diagnostics</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme">Colour theme</string>
+    <string name="settings_theme_supporting">Five colour presets · applies immediately</string>
+    <string name="theme_aubergine" translatable="false">Aubergine</string>
+    <string name="theme_midnight" translatable="false">Midnight (OLED)</string>
+    <string name="theme_charcoal" translatable="false">Charcoal</string>
+    <string name="theme_crimson" translatable="false">Crimson</string>
+    <string name="theme_cobalt" translatable="false">Cobalt</string>
     <string name="settings_section_about">About</string>
     <string name="settings_about_version">TV SL Free %1$s · %2$s</string>
     <string name="settings_about_license">Licensed under Apache License 2.0. Independent, community-built client — not affiliated with or endorsed by Dialog Axiata.</string>

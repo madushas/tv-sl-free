@@ -47,7 +47,7 @@ import dev.madusha.sltv.ui.components.Badge
 import dev.madusha.sltv.ui.components.ScreenHeader
 import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.components.TvTextField
-import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.LocalAppPalette
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.util.dayTime
 import kotlinx.coroutines.CancellationException
@@ -214,6 +214,7 @@ private fun ResultsList(
     context: Context,
     onRefused: (String) -> Unit,
 ) {
+    val palette = LocalAppPalette.current
     LazyColumn(Modifier.fillMaxSize().focusRestorer()) {
         if (results.channels.isNotEmpty()) {
             item(key = "channels", contentType = "heading") { SectionLabel(stringResource(R.string.search_section_channels)) }
@@ -248,7 +249,7 @@ private fun ResultsList(
                     headlineContent = { Text(hit.entry.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = { Text("${hit.channel.name} · ${dayTime(hit.entry.startMs)}") },
                     trailingContent = {
-                        Badge(action.label(), if (action is GuideAction.Refused) AppColors.Warn else AppColors.Live)
+                        Badge(action.label(), if (action is GuideAction.Refused) palette.warn else palette.live)
                     },
                 )
             }

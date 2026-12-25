@@ -290,6 +290,9 @@
     <string name="settings_clear_cache_supporting">ප්‍රියතම, දෙමාපිය සැකසුම් සහ ඔබේ පිවිසුම රඳවා ගනී</string>
     <string name="settings_section_support">සහාය</string>
     <string name="settings_diagnostics">රෝග විනිශ්චය</string>
+    <string name="settings_section_appearance">පෙනුම</string>
+    <string name="settings_theme">වර්ණ තේමාව</string>
+    <string name="settings_theme_supporting">වර්ණ පෙරසැකසුම් පහක් · වහාම බලපවත්වයි</string>
     <string name="settings_section_about">පිළිබඳව</string>
     <string name="settings_about_version">TV SL Free %1$s · %2$s</string>
     <string name="settings_about_license">Apache License 2.0 යටතේ බලපත්‍රිතයි. ස්වාධීන, ප්‍රජාව විසින් නිර්මිත සේවාදායකයක් — Dialog Axiata සමඟ සම්බන්ධ නොවේ, ඔවුන් අනුමත නොකරයි.</string>

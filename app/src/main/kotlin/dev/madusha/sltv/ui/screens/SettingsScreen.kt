@@ -111,6 +111,8 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch { c.settings.setQuality(next) }
     }
 
+    fun cycleTheme() = viewModelScope.launch { c.settings.setTheme(settings.value.theme.next) }
+
     fun setResume(on: Boolean) = viewModelScope.launch { c.settings.setResumeLast(on) }
     fun setAudioPassthrough(on: Boolean) = viewModelScope.launch { c.settings.setAudioPassthrough(on) }
 
@@ -186,6 +188,7 @@ fun SettingsScreen(
     val categoryFocus = remember { FocusRequester() }
     val categories = listOf(
         R.string.settings_section_tv_source,
+        R.string.settings_section_appearance,
         R.string.settings_section_playback,
         R.string.settings_section_channels,
         R.string.settings_section_reminders,
@@ -234,6 +237,15 @@ fun SettingsScreen(
                             1 -> {
                                 item {
                                     SettingsRow(
+                                        stringResource(R.string.settings_theme), vm::cycleTheme,
+                                        value = stringResource(settings.theme.labelRes),
+                                        supporting = stringResource(R.string.settings_theme_supporting),
+                                    )
+                                }
+                            }
+                            2 -> {
+                                item {
+                                    SettingsRow(
                                         stringResource(R.string.settings_video_quality), vm::cycleQuality, value = stringResource(settings.quality.labelRes),
                                         supporting = stringResource(R.string.settings_video_quality_supporting, PlatformProfile.MAX_VIDEO_HEIGHT),
                                     )
@@ -259,7 +271,7 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            2 -> {
+                            3 -> {
                                 item { SettingsRow(stringResource(R.string.settings_hidden_channels), onOpenHidden, value = hidden.size.toString()) }
                                 item { SettingsRow(stringResource(R.string.settings_reset_order), vm::resetChannelOrder) }
                                 item { SettingsRow(stringResource(R.string.settings_clear_health), vm::clearStreamHealth, supporting = stringResource(R.string.settings_clear_health_supporting)) }
@@ -272,7 +284,7 @@ fun SettingsScreen(
                                 }
                                 item { SettingsRow(stringResource(R.string.settings_refresh_lineup), vm::refreshLineup, supporting = stringResource(R.string.settings_refresh_lineup_supporting)) }
                             }
-                            3 -> {
+                            4 -> {
                                 if (reminders.isEmpty()) {
                                     item {
                                         Text(
@@ -298,7 +310,7 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                            4 -> {
+                            5 -> {
                                 item {
                                     SettingsRow(
                                         stringResource(R.string.settings_cached_data), vm::refreshUsage,

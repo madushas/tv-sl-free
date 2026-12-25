@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -28,6 +29,7 @@ import androidx.tv.material3.Text
 import dev.madusha.sltv.App
 import dev.madusha.sltv.AppContainer
 import dev.madusha.sltv.R
+import dev.madusha.sltv.core.prefs.UserSettings
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.theme.FreeTvTheme
 import kotlinx.coroutines.launch
@@ -44,7 +46,8 @@ class TvInputSetupActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val container = (application as App).container
         setContent {
-            FreeTvTheme {
+            val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = UserSettings())
+            FreeTvTheme(settings.theme) {
                 TvInputSetupScreen(container) { success ->
                     setResult(if (success) Activity.RESULT_OK else Activity.RESULT_CANCELED)
                     finish()

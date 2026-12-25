@@ -1,6 +1,5 @@
 package dev.madusha.sltv.ui.screens
 
-import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.components.AuthScaffold
 import androidx.activity.compose.BackHandler
 import android.content.res.Resources
@@ -232,6 +231,6 @@ fun LoginScreen(onLoggedIn: () -> Unit, onUsePublicEngine: () -> Unit = {}, onUs
         }
 
         ui.info?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp)) }
-        ui.error?.let { Text(it, color = AppColors.Live, modifier = Modifier.padding(top = 16.dp)) }
+        ui.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 16.dp)) }
     }
 }

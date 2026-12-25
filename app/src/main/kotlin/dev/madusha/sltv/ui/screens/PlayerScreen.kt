@@ -85,7 +85,7 @@ import dev.madusha.sltv.ui.components.SettingsRow
 import dev.madusha.sltv.ui.components.ThinProgress
 import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.components.requestFocusWithRetry
-import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.LocalAppPalette
 import dev.madusha.sltv.ui.util.androidKeyCode
 import dev.madusha.sltv.ui.util.clock
 import dev.madusha.sltv.ui.util.dayTime
@@ -103,6 +103,7 @@ import kotlinx.coroutines.flow.StateFlow
 @OptIn(markerClass = [UnstableApi::class])
 fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspect: (Float) -> Unit, onExit: () -> Unit) {
     val vm = appViewModel { PlayerViewModel(it) }
+    val palette = LocalAppPalette.current
     val state by vm.state.collectAsStateWithLifecycle()
     val exo by vm.player.collectAsStateWithLifecycle()
     val online by LocalContainer.current.connectivity.online.collectAsStateWithLifecycle(initialValue = true)
@@ -182,7 +183,7 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspec
                     Modifier
                         .align(Alignment.TopStart)
                         .padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV)
-                        .background(AppColors.Scrim, AppShape)
+                        .background(palette.scrim, AppShape)
                         .border(1.dp, MaterialTheme.colorScheme.border, AppShape)
                         .padding(horizontal = 24.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.displayLarge,
@@ -288,9 +289,10 @@ private fun digitOf(code: Int): Int? = when (code) {
 @Composable
 private fun PlayerBanner(s: PlayerState) {
     val scheme = MaterialTheme.colorScheme
+    val palette = LocalAppPalette.current
     val t = System.currentTimeMillis()
     val now = s.now
-    Column(Modifier.fillMaxWidth().background(AppColors.Scrim)) {
+    Column(Modifier.fillMaxWidth().background(palette.scrim)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.border))
         Row(
             Modifier.fillMaxWidth().padding(start = Dimens.SafeH, end = Dimens.SafeH, top = 16.dp, bottom = Dimens.SafeV),
@@ -307,8 +309,8 @@ private fun PlayerBanner(s: PlayerState) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     when (val m = s.mode) {
-                        PlayMode.Live -> if (s.behindLiveMs > 0) Badge(stringResource(R.string.player_behind_live, fmtDuration(s.behindLiveMs)), AppColors.Warn) else Badge(stringResource(R.string.badge_live))
-                        is PlayMode.CatchUp -> Badge(stringResource(R.string.player_catchup_time, dayTime(m.entry.startMs)), AppColors.Warn)
+                        PlayMode.Live -> if (s.behindLiveMs > 0) Badge(stringResource(R.string.player_behind_live, fmtDuration(s.behindLiveMs)), palette.warn) else Badge(stringResource(R.string.badge_live))
+                        is PlayMode.CatchUp -> Badge(stringResource(R.string.player_catchup_time, dayTime(m.entry.startMs)), palette.warn)
                     }
                     if (s.paused) Badge(stringResource(R.string.badge_paused), Color.White)
                     if (s.playbackSpeed != 1f) Badge("${s.playbackSpeed}x", Color.White)
@@ -325,7 +327,7 @@ private fun PlayerBanner(s: PlayerState) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(if (s.isLive) clock(now.startMs) else fmtDuration(s.positionMs), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-                        ThinProgress(fraction, Modifier.weight(1f), color = AppColors.Live, height = 6.dp)
+                        ThinProgress(fraction, Modifier.weight(1f), color = palette.live, height = 6.dp)
                         Text(if (s.isLive) clock(now.endMs) else fmtDuration(s.durationMs), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
                     }
                     if (s.expanded) {
@@ -378,6 +380,7 @@ private fun ChannelPanel(
     modifier: Modifier,
 ) {
     // Collected only while the panel is open; the EPG observer does not run during plain playback.
+    val palette = LocalAppPalette.current
     val channels = channelsFlow.collectAsStateWithLifecycle().value.orEmpty()
     val airing by airingFlow.collectAsStateWithLifecycle()
     val shown = if (favoritesOnly) channels.filter { it.id in favoriteIds } else channels
@@ -386,7 +389,7 @@ private fun ChannelPanel(
     val currentFocus = remember { FocusRequester() }
     LaunchedEffect(favoritesOnly) { currentFocus.requestFocusWithRetry() }
     val nowMs = System.currentTimeMillis()
-    Column(modifier.width(460.dp).fillMaxHeight().background(AppColors.Scrim)) {
+    Column(modifier.width(460.dp).fillMaxHeight().background(palette.scrim)) {
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = Dimens.SafeV, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilterChip(stringResource(R.string.player_all), !favoritesOnly, { if (favoritesOnly) onToggleFilter() })
             FilterChip(stringResource(R.string.player_star_favourites), favoritesOnly, { if (!favoritesOnly) onToggleFilter() })
@@ -439,9 +442,10 @@ private fun ZapStack(channels: List<Channel>, airingFlow: StateFlow<Map<Long, No
     // Collected only while the stack is visible.
     val airing by airingFlow.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
+    val palette = LocalAppPalette.current
     val currentAt = channels.indexOfFirst { it.id == currentId }
     Column(
-        Modifier.width(320.dp).background(AppColors.Scrim, AppShape).border(1.dp, scheme.border, AppShape),
+        Modifier.width(320.dp).background(palette.scrim, AppShape).border(1.dp, scheme.border, AppShape),
     ) {
         channels.forEachIndexed { i, ch ->
             val current = i == currentAt
@@ -508,6 +512,7 @@ internal fun trackMenuItems(
 
 @Composable
 private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
+    val palette = LocalAppPalette.current
     val ch = s.channel
     val fav = ch != null && ch.id in s.favoriteIds
     // Built as data so the FIRST ACTION always gets the focus requester. Before, it was attached only to the
@@ -551,7 +556,7 @@ private fun MenuPanel(s: PlayerState, vm: PlayerViewModel, modifier: Modifier) {
         modifier = modifier
             .width(400.dp)
             .fillMaxHeight()
-            .background(AppColors.Scrim)
+            .background(palette.scrim)
             .focusRequester(listFocus)
             .focusRestorer(),
         contentPadding = PaddingValues(12.dp),

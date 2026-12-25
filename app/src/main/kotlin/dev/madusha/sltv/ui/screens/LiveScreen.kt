@@ -2,7 +2,7 @@ package dev.madusha.sltv.ui.screens
 
 import dev.madusha.sltv.ui.util.clock
 import dev.madusha.sltv.ui.theme.AppShape
-import dev.madusha.sltv.ui.theme.AppColors
+import dev.madusha.sltv.ui.theme.LocalAppPalette
 import dev.madusha.sltv.ui.components.ThinProgress
 import coil3.compose.AsyncImage
 import androidx.compose.ui.text.style.TextOverflow
@@ -368,6 +368,7 @@ private fun ChannelGrid(
 @Composable
 private fun FocusedChannel(channel: Channel, now: NowInfo?, nowMs: Long, hint: String) {
     val scheme = MaterialTheme.colorScheme
+    val palette = LocalAppPalette.current
     Row(
         Modifier.fillMaxWidth().height(120.dp).padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -386,7 +387,7 @@ private fun FocusedChannel(channel: Channel, now: NowInfo?, nowMs: Long, hint: S
             if (now != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(clock(now.startMs), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    ThinProgress(now.progress(nowMs), Modifier.width(220.dp), color = AppColors.Live, height = 6.dp)
+                    ThinProgress(now.progress(nowMs), Modifier.width(220.dp), color = palette.live, height = 6.dp)
                     Text(clock(now.endMs), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }

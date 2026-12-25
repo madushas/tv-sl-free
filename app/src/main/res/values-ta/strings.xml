@@ -290,6 +290,9 @@
     <string name="settings_clear_cache_supporting">பிடித்தவை, பெற்றோர் அமைப்புகள் மற்றும் உள்நுழைவை வைத்திருக்கும்</string>
     <string name="settings_section_support">ஆதரவு</string>
     <string name="settings_diagnostics">கண்டறிதல்</string>
+    <string name="settings_section_appearance">தோற்றம்</string>
+    <string name="settings_theme">நிறத் தீம்</string>
+    <string name="settings_theme_supporting">ஐந்து நிற முன்னமைவுகள் · உடனே பொருந்தும்</string>
     <string name="settings_section_about">பற்றி</string>
     <string name="settings_about_version">TV SL Free %1$s · %2$s</string>
     <string name="settings_about_license">Apache License 2.0-ன் கீழ் உரிமம். சுயாதீன, சமூகத்தால் உருவாக்கப்பட்ட கிளையன் — Dialog Axiata-வுடன் தொடர்பில்லை, அவர்களால் அங்கீகரிக்கப்படவில்லை.</string>
