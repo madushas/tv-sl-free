@@ -27,8 +27,8 @@ android {
     defaultConfig {
         applicationId = "dev.madusha.sltv"
         targetSdk = 36
-        versionCode = 27
-        versionName = "0.9.0"
+        versionCode = 28
+        versionName = "0.9.1"
 
     }
 

@@ -20,7 +20,10 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -156,6 +159,12 @@ fun ChannelCard(
     }
 }
 
+private val ENTER_KEY_CODES = setOf(
+    AndroidKeyEvent.KEYCODE_DPAD_CENTER,
+    AndroidKeyEvent.KEYCODE_ENTER,
+    AndroidKeyEvent.KEYCODE_NUMPAD_ENTER,
+)
+
 @Composable
 fun ChannelActionsDialog(
     channel: Channel,
@@ -174,8 +183,26 @@ fun ChannelActionsDialog(
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    // The menu opens on a D-pad OK repeat while the finger is still holding the button. Swallow the
+    // rest of that press (repeats + key up) so the first focused action is not activated by it.
+    var swallowHeldOk by remember { mutableStateOf(true) }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = AppShape) {
+        Surface(
+            shape = AppShape,
+            modifier = Modifier.onPreviewKeyEvent { e ->
+                if (e.androidKeyCode !in ENTER_KEY_CODES || !swallowHeldOk) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) {
+                    // A fresh press after the opening hold (the key-up was lost or the menu came from MENU): let it through.
+                    swallowHeldOk = false
+                    return@onPreviewKeyEvent false
+                }
+                if (e.type == KeyEventType.KeyUp) {
+                    swallowHeldOk = false
+                    return@onPreviewKeyEvent true
+                }
+                true // remaining repeats of the hold that opened the menu
+            },
+        ) {
             Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(channel.name, style = MaterialTheme.typography.titleLarge)
                 AppButton(onClick = onPlay, modifier = Modifier.focusRequester(first).fillMaxWidth()) { Text(stringResource(R.string.channel_watch)) }
