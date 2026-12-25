@@ -129,7 +129,7 @@ class AppViewModel(private val c: AppContainer) : ViewModel() {
     /** Home on [tab], plus the last channel when resume is on. Only used once the session is known. */
     private fun resumedRoute(s: UserSettings, tab: Tab = Tab.Live): List<Screen> {
         val last = s.lastChannelId
-        return if (s.resumeLastChannel && last != null) listOf(Screen.Home(tab), Screen.Player(last))
+        return if (s.resumeLastChannel && last != null) listOf(Screen.Home(Tab.Live), Screen.Player(last))
         else listOf(Screen.Home(tab))
     }
 

@@ -45,7 +45,7 @@
 | Favorites (⭐ toggle, filter tab) | 🟡 Partial | `FavoritesRepository` + `LiveViewModel` exist; need long-press UI on `ChannelCard` |
 | Channel Reorder | ✅ Done | Move up/down from a card's options (full lineup only). Saved locally (`channel_order`, Room v6), applies to Live, zap and the player panel. Reset in Settings |
 | Hide Unwanted Channels | ⏳ Planned | Local `hidden_channels` table; filter from lineup |
-| Channel Search (by name/number) | 🟡 Partial | Number entry (0-9) → direct tune. Text search tab was removed in 0.5.3 (replaced by Rewind TV) |
+| Channel Search (by name/number) | ✅ Done | Search tab finds channels by name or number and programmes by title with live/catch-up actions. Number entry (0-9) → direct tune |
 
 ---
 
@@ -245,7 +245,7 @@
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| Hide the channel you're watching | ✅ Done | Player MENU → Hide this channel; moves to the next visible channel. Restore in Settings → Hidden channels |
+| Hide unwanted channels | ✅ Done | Hold OK (or MENU) on a Live card → Hide this channel; restore in Settings → Hidden channels |
 | Channel flip strip | ✅ Done | Up/Down shows two channels either side with their now-titles for about 4 s |
 | Sleep until this programme ends | ✅ Done | Sleep cycle: Off → 30 → 60 → 90 → until show ends |
 | Stream health warning | ✅ Done | Failed live-playback attempts are counted per channel (local only). Three or more shows a warning icon on the card. Cleared in Settings |

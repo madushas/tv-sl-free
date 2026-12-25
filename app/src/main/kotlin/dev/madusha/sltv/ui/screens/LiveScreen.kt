@@ -81,8 +81,6 @@ enum class LiveFilter { All, Favorites }
 
 data class LiveState(
     val channels: List<Channel>? = null,
-    /** Favourites, newest first (§5). */
-    val favorites: List<Channel> = emptyList(),
     val lastChannel: Channel? = null,
     val now: Map<Long, NowInfo> = emptyMap(),
     val lockedIds: Set<Long> = emptySet(),
@@ -129,7 +127,6 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         val byId = b.channels?.associateBy { it.id }.orEmpty()
         LiveState(
             channels = b.channels,
-            favorites = b.favoriteOrder.mapNotNull { byId[it] }, // hidden/removed channels drop out automatically
             favoriteIds = b.favoriteOrder.toHashSet(),
             lastChannel = b.lastId?.let { byId[it] },
             now = b.now,

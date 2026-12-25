@@ -228,7 +228,7 @@ private fun RailItem(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(68.dp)
+            .height(74.dp)
             .focusRequester(focus)
             .onPreviewKeyEvent { e ->
                 onEnterRight != null && e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT && onEnterRight()
@@ -257,7 +257,7 @@ private fun RailItem(
                 stringResource(tab.labelRes),
                 style = MaterialTheme.typography.labelMedium,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
         }

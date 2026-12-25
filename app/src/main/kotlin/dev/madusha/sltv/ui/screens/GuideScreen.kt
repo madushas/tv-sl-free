@@ -360,9 +360,11 @@ fun GuideScreen(onWatchLive: (Channel) -> Unit, onCatchup: (Channel, Long) -> Un
         val at = state.channels.indexOfFirst { it.id == channel.id }
         if (channelList.layoutInfo.visibleItemsInfo.none { it.index == at }) channelList.scrollToItem(at.coerceAtLeast(0))
     }
-    // Open a channel's list at "now" (or at the replayed programme when coming back), with one row of the past above.
-    LaunchedEffect(state.showsFor, lines.size) {
-        if (lines.isEmpty()) return@LaunchedEffect
+    // Anchored once per channel visit: fresh EPG arriving later must not yank the list back to "now" mid-browse.
+    var anchoredFor by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(state.showsFor, lines.isEmpty()) {
+        if (lines.isEmpty() || anchoredFor == state.showsFor) return@LaunchedEffect
+        anchoredFor = state.showsFor
         var at = lines.indexOfFirst { it is GuideLine.Show && showKey(it.entry) == memory.restoreKey }
         if (at < 0) at = lines.indexOfFirst { it is GuideLine.Show && it.entry.startMs == anchorStart }
         if (at >= 0) programmeList.scrollToItem((at - 1).coerceAtLeast(0))

@@ -137,7 +137,7 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspec
             .onKeyEvent { e ->
                 val ok = e.androidKeyCode in OK_KEYS
                 when {
-                    ok && state.gate == null && state.panel == Panel.None -> {
+                    ok && state.gate == null && state.panel == Panel.None && state.error == null -> {
                         if (e.type == KeyEventType.KeyDown) {
                             okPressed = true
                         } else if (e.type == KeyEventType.KeyUp && okPressed) {

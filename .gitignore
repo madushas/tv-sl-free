@@ -19,3 +19,4 @@ app/build/
 .local/
 .kotlin/
 baselineprofile/build/
+source.zip

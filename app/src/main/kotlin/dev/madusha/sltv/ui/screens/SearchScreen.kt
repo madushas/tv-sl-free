@@ -50,6 +50,7 @@ import dev.madusha.sltv.ui.components.TvTextField
 import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.util.dayTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -117,7 +118,7 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
             val lineup = c.channels.lineupIds
             // Cache-first: chunks already fresh return at once. Failures stay quiet here; the Guide owns Retry.
             c.epg.ensure(lineup, lineup, false)
-            if (_query.value.isNotBlank()) search()
+            if (_query.value.isNotBlank()) guardedSearch()
         }
     }
 
@@ -129,10 +130,22 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
             _ui.value = SearchUi()
             return
         }
+        // Keep the last results on screen while the next query is debounced.
         _ui.update { it.copy(searching = true) }
         job = viewModelScope.launch {
             delay(200)
+            guardedSearch()
+        }
+    }
+
+    private suspend fun guardedSearch() {
+        try {
             search()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A failed read leaves the previous results in place; the Guide owns the retry path.
+        } finally {
             _ui.update { it.copy(searching = false) }
         }
     }
@@ -179,7 +192,7 @@ fun SearchScreen(onChannelSelected: (Channel) -> Unit, onCatchup: (Channel, Long
             Spacer(Modifier.height(12.dp))
             when {
                 text.isBlank() -> Hint(stringResource(R.string.search_hint))
-                ui.searching -> Hint(stringResource(R.string.search_searching))
+                ui.searching && ui.results.isEmpty -> Hint(stringResource(R.string.search_searching))
                 ui.results.isEmpty -> Hint(stringResource(R.string.search_no_matches, text))
                 else -> ResultsList(ui.results, nowMs, onChannelSelected, onCatchup, context) { toast = it }
             }

@@ -285,7 +285,13 @@ fun SettingsScreen(
                                 } else {
                                     items(reminders, key = { "reminder-${it.channelId}-${it.startMs}" }) { r ->
                                         SettingsRow(
-                                            r.title, { vm.cancelReminder(r) },
+                                            r.title,
+                                            {
+                                                vm.cancelReminder(r)
+                                                // The row is about to leave the list: keep focus on the open category instead of
+                                                // letting focus restoration fall to the first category (TV source).
+                                                runCatching { categoryFocus.requestFocus() }
+                                            },
                                             value = stringResource(R.string.settings_cancel),
                                             supporting = "${r.channelName} · ${dayTime(r.startMs)}",
                                         )

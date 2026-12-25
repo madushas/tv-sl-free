@@ -27,8 +27,9 @@ app-integrity protections.
     PEO engines work on any connection.
 - **Platforms:** Android TV 7+ (`universal`) and Android TV 12+ (`modern`)
 - **Playback:** Media3 ExoPlayer, DASH/Widevine or clear HLS depending on engine
-- **UI:** Live grid, Guide, Rewind TV (replayable past programmes), Search,
-  Settings, Sources - with English, Sinhala and Tamil strings
+- **UI:** Live grid with a favourites panel on OK in the player, Guide,
+  Search, Settings (Sources & accounts, Reminders, Hidden channels) -
+  with English, Sinhala and Tamil strings
 - **Google TV extras:** a TV input for the Live tab and system guide, launcher
   preview row, Watch Next, picture-in-picture, media-key controls, programme
   reminders, HDMI audio passthrough and subtitle track selection

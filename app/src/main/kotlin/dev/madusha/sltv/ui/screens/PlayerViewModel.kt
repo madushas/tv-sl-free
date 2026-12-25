@@ -115,6 +115,8 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     private var controller: PlayerController? = null
     private var current: Channel? = null
+    /** The channel id last passed to [start], so Retry can restart tuning if no channel resolved yet. */
+    private var startedChannelId: Long? = null
     private var previous: Channel? = null
     private var tuneJob: Job? = null
     private var epgJob: Job? = null
@@ -171,6 +173,7 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
 
     /** [catchupStartMs] non-null opens straight into that catch-up programme (from the Guide). */
     fun start(channelId: Long, catchupStartMs: Long? = null) {
+        startedChannelId = channelId
         if (current?.id == channelId && controller != null) {
             val st = _state.value
             val alreadyPlaying = if (catchupStartMs == null) {
@@ -327,7 +330,12 @@ class PlayerViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun retry() {
-        val ch = current ?: return
+        val ch = current
+        if (ch == null) {
+            // The first start can fail before any channel resolved (lineup not loaded yet): try that start again.
+            startedChannelId?.let { start(it) }
+            return
+        }
         playbackRetries = 0
         val mode = _state.value.mode
         if (mode is PlayMode.CatchUp) playCatchup(ch, mode.entry) else tune(ch, remember = false)
