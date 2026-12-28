@@ -1,10 +1,8 @@
 package dev.madusha.sltv.ui.components
 
+import dev.madusha.sltv.ui.theme.PillShape
 import dev.madusha.sltv.ui.theme.AppShape
-import androidx.tv.material3.Border
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.border
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,19 +53,17 @@ fun ScreenHeader(title: String, modifier: Modifier = Modifier, subtitle: String?
 @Composable
 fun FilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val palette = LocalAppPalette.current
     Surface(
         onClick = onClick,
         // Selected is announced; selectable() would add a second focusable click target around the Surface's own.
         modifier = modifier.semantics { this.selected = selected },
-        shape = ClickableSurfaceDefaults.shape(AppShape),
+        shape = ClickableSurfaceDefaults.shape(PillShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) scheme.surfaceVariant else scheme.surface,
             contentColor = if (selected) scheme.primary else scheme.onSurfaceVariant,
-            focusedContainerColor = scheme.primary,
-            focusedContentColor = scheme.onPrimary,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, if (selected) scheme.primary else scheme.border), shape = AppShape),
+            focusedContainerColor = palette.focus,
+            focusedContentColor = palette.ink,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
@@ -97,9 +93,9 @@ fun ThinProgress(fraction: Float, modifier: Modifier = Modifier, color: Color = 
             .fillMaxWidth()
             .height(height)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction.coerceIn(0f, 1f), 0f..1f) }
-            .background(color.copy(alpha = 0.25f)),
+            .background(color.copy(alpha = 0.25f), PillShape),
     ) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(height).background(color))
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(height).background(color, PillShape))
     }
 }
 
@@ -111,7 +107,6 @@ fun ToastBubble(text: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .semantics { liveRegion = LiveRegionMode.Polite } // TalkBack reads confirmations
             .background(palette.scrim, AppShape)
-            .border(1.dp, MaterialTheme.colorScheme.border, AppShape)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         style = MaterialTheme.typography.bodyMedium,
         color = Color.White,

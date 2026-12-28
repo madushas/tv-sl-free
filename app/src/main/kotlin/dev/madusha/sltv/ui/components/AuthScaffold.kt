@@ -1,7 +1,6 @@
 package dev.madusha.sltv.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -63,7 +62,7 @@ fun AuthScaffold(brand: String, tagline: String, intro: String, content: @Compos
             verticalArrangement = Arrangement.Center,
         ) {
             Column(
-                Modifier.fillMaxWidth().background(scheme.surface, AppShape).border(1.dp, scheme.border, AppShape).padding(24.dp),
+                Modifier.fillMaxWidth().background(scheme.surface, AppShape).padding(24.dp),
                 content = content,
             )
         }

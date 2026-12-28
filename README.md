@@ -7,9 +7,13 @@ It focuses on live playback, guide data, fast channel switching and reliable
 use with a D-pad. It does not bypass subscriptions, entitlements, DRM or
 app-integrity protections.
 
-![TV SL Free Live TV screen: channel cards with logos and what is on now](docs/screenshots/live.png)
+![TV SL Free Live TV screen: top tabs, featured programme and channel row](docs/screenshots/live.png)
 
-*The Free engine on Android TV: 16 Sri Lankan channels with what's on now.*
+*The Free engine on Android TV: top tabs, the featured programme and the channel row.*
+
+| Guide timeline | Settings and colour themes |
+| --- | --- |
+| ![TV SL Free Guide timeline](docs/screenshots/guide.png) | ![TV SL Free Settings with colour theme setting](docs/screenshots/settings.png) |
 
 > **Not affiliated with Dialog Axiata PLC, PEO TV or Google LLC.** "Dialog",
 > "PEO TV", "Android TV" and "Google TV" are trademarks of their respective owners and are
@@ -17,7 +21,7 @@ app-integrity protections.
 
 ## Current status
 
-- **Version:** `0.9.1` (`versionCode 28`)
+- **Version:** `0.10.0` (`versionCode 29`)
 - **Engines** (chosen under *Sources*; switching restarts the app):
   - **Free**: anonymous PEO guest, no account.
   - **PEO TV**: your own PEO account, including catch-up for programmes your account can replay.
@@ -27,9 +31,10 @@ app-integrity protections.
     PEO engines work on any connection.
 - **Platforms:** Android TV 7+ (`universal`) and Android TV 12+ (`modern`)
 - **Playback:** Media3 ExoPlayer, DASH/Widevine or clear HLS depending on engine
-- **UI:** Live grid with a favourites panel on OK in the player, Guide,
-  Search, Settings (Sources & accounts, Reminders, Hidden channels) -
-  with English, Sinhala and Tamil strings
+- **UI:** Google TV-style top tab bar (Live TV, Guide, Search, Settings), a
+  featured programme hero with channel rows on Live, a timeline Guide, and
+  Settings with five colour themes, sources & accounts, reminders and hidden
+  channels — with English, Sinhala and Tamil strings
 - **Google TV extras:** a TV input for the Live tab and system guide, launcher
   preview row, Watch Next, picture-in-picture, media-key controls, programme
   reminders, HDMI audio passthrough and subtitle track selection

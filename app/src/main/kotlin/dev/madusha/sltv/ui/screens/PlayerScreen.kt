@@ -1,10 +1,10 @@
 package dev.madusha.sltv.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import dev.madusha.sltv.ui.theme.Dimens
 import dev.madusha.sltv.ui.theme.AppShape
 import androidx.tv.material3.LocalContentColor
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.border
 import dev.madusha.sltv.ui.components.AppListItem
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -184,7 +184,6 @@ fun PlayerScreen(channelId: Long, catchupStartMs: Long?, inPip: Boolean, onAspec
                         .align(Alignment.TopStart)
                         .padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV)
                         .background(palette.scrim, AppShape)
-                        .border(1.dp, MaterialTheme.colorScheme.border, AppShape)
                         .padding(horizontal = 24.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.primary,
@@ -292,8 +291,7 @@ private fun PlayerBanner(s: PlayerState) {
     val palette = LocalAppPalette.current
     val t = System.currentTimeMillis()
     val now = s.now
-    Column(Modifier.fillMaxWidth().background(palette.scrim)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.border))
+    Column(Modifier.fillMaxWidth().background(palette.scrim, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) {
         Row(
             Modifier.fillMaxWidth().padding(start = Dimens.SafeH, end = Dimens.SafeH, top = 16.dp, bottom = Dimens.SafeV),
             horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -445,13 +443,13 @@ private fun ZapStack(channels: List<Channel>, airingFlow: StateFlow<Map<Long, No
     val palette = LocalAppPalette.current
     val currentAt = channels.indexOfFirst { it.id == currentId }
     Column(
-        Modifier.width(320.dp).background(palette.scrim, AppShape).border(1.dp, scheme.border, AppShape),
+        Modifier.width(320.dp).background(palette.scrim, AppShape).padding(6.dp),
     ) {
         channels.forEachIndexed { i, ch ->
             val current = i == currentAt
-            val ink = if (current) scheme.onPrimary else Color.White
+            val ink = if (current) palette.ink else Color.White
             Row(
-                Modifier.fillMaxWidth().background(if (current) scheme.primary else Color.Transparent).padding(horizontal = 12.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().background(if (current) palette.focus else Color.Transparent, AppShape).padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

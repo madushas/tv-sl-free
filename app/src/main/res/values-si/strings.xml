@@ -107,8 +107,6 @@
     <!-- Guide -->
     <string name="guide_loading">මාර්ගෝපදේශය පූරණය වෙමින්…</string>
     <string name="guide_load_failed">මාර්ගෝපදේශය පූරණය නොවීය. සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.</string>
-    <string name="guide_today">අද</string>
-    <string name="guide_yesterday">ඊයේ</string>
     <string name="guide_refused_unsupported">මෙම වැඩසටහන සඳහා නැවත නැරඹීම නැත</string>
     <string name="guide_refused_expired">තවදුරටත් නොමැත (සංරක්ෂණය පැය %1$dක්)</string>
     <string name="guide_refused_blocked">මෙම වැඩසටහන නැවත වාදනය සඳහා නොමැත</string>
@@ -124,7 +122,6 @@
     <string name="guide_detail_meta">%1$s · %2$s–%3$s · මිනිත්තු %4$d</string>
 
     <!-- Rewind TV -->
-    <string name="rewind_needs_account">නැවත නැරඹීමට PEO TV ගිණුමක් අවශ්‍යයි. මූලාශ්‍ර විවෘත කර PEO TV වෙත මාරු වී පිවිසෙන්න.</string>
 
     <!-- Dialog sign-in -->
     <string name="login_tagline">ඔබේ නාලිකා, විශාල තිරයේ.</string>
@@ -190,11 +187,7 @@
     <string name="live_couldnt_load">නාලිකා පූරණය කළ නොහැකි විය</string>
     <string name="live_favourites">ප්‍රියතම</string>
     <string name="live_all_channels">සියලු නාලිකා  %1$d</string>
-    <string name="live_no_favourites">තවම ප්‍රියතම නැත. එකක් එක් කිරීමට ඕනෑම නාලිකාවක් මත OK එක රඳවා තබන්න — ප්‍රියතම මෙම උපාංගයේ ගබඩා වේ.</string>
     <string name="live_added_favourite">ප්‍රියතමවලට එක් කරන ලදී</string>
-    <string name="live_filter_all">සියල්ල  %1$d</string>
-    <string name="live_filter_favourites">ප්‍රියතම  %1$d</string>
-    <string name="live_filter_category">%1$s  %2$d</string>
     <string name="live_removed_favourite">ප්‍රියතමවලින් ඉවත් කරන ලදී</string>
     <string name="live_channel_hidden">%1$s සඟවා ඇත — සැකසුම් තුළ නැවත ලබාගන්න</string>
     <string name="live_already_top">දැනටමත් ඉහළින්ම</string>
@@ -382,5 +375,4 @@
     </plurals>
     <string name="guide_remind">මතක් කරන්න</string>
     <string name="guide_reminded">මතක් කිරීම සක්‍රියයි</string>
-    <string name="guide_empty">%1$s සඳහා වැඩසටහන් තොරතුරු නැත.</string>
 </resources>

@@ -34,6 +34,8 @@ data class AppPalette(
     val error: Color,
     val scrim: Color,
     val stroke: Color,
+    /** Fill or ring of whatever the remote is on: neutral near-white in the Google TV look. */
+    val focus: Color,
 )
 
 private fun palette(
@@ -45,20 +47,20 @@ private fun palette(
     primary = Color(primary), ink = Color(ink), onBackground = Color(onBackground),
     onSurfaceVariant = Color(onSurfaceVariant), border = Color(border),
     live = Color(live), warn = Color(warn), star = Color(star), error = Color(error),
-    scrim = Color(scrim), stroke = Color(0x22FFFFFF),
+    scrim = Color(scrim), stroke = Color(0x22FFFFFF), focus = Color(0xFFF4F1F8),
 )
 
 enum class ThemePreset(@StringRes val labelRes: Int, val palette: AppPalette) {
-    /** Default: aubergine surfaces, gold focus, coral Live. */
+    /** Default: Google TV-style aubergine surfaces, gold accent, white focus, coral Live. */
     AUBERGINE(R.string.theme_aubergine, palette(
-        background = 0xFF15121C, surface = 0xFF201C2A, surfaceVariant = 0xFF342E47,
-        primary = 0xFFFFD23F, ink = 0xFF17130A, onBackground = 0xFFF2EEF8,
-        onSurfaceVariant = 0xFFB8B0C8, border = 0xFF807AA0,
-        live = 0xFFFF7A66, warn = 0xFFFFB454, star = 0xFFFFD166, error = 0xFFFF8A80,
-        scrim = 0xF515121C,
+        background = 0xFF121016, surface = 0xFF201E27, surfaceVariant = 0xFF2C2935,
+        primary = 0xFFFFD23F, ink = 0xFF17151C, onBackground = 0xFFF2EEF8,
+        onSurfaceVariant = 0xFFB8B4C4, border = 0xFF7A7590,
+        live = 0xFFFF7A66, warn = 0xFFFFC46B, star = 0xFFFFD166, error = 0xFFFF8A80,
+        scrim = 0xF5121016,
     )),
 
-    /** OLED-friendly: true black background, teal focus, coral Live. */
+    /** OLED-friendly: true black background, teal focus accent, coral Live. */
     MIDNIGHT(R.string.theme_midnight, palette(
         background = 0xFF000000, surface = 0xFF0B0F14, surfaceVariant = 0xFF17202B,
         primary = 0xFF5EEAD4, ink = 0xFF06211D, onBackground = 0xFFF3F7FB,
@@ -67,7 +69,7 @@ enum class ThemePreset(@StringRes val labelRes: Int, val palette: AppPalette) {
         scrim = 0xF5000000,
     )),
 
-    /** Neutral graphite with warm orange focus. */
+    /** Neutral graphite with warm orange accent. */
     CHARCOAL(R.string.theme_charcoal, palette(
         background = 0xFF111214, surface = 0xFF1B1D21, surfaceVariant = 0xFF2B2E35,
         primary = 0xFFFF9F43, ink = 0xFF1F1200, onBackground = 0xFFF3F4F6,
@@ -76,7 +78,7 @@ enum class ThemePreset(@StringRes val labelRes: Int, val palette: AppPalette) {
         scrim = 0xF5111214,
     )),
 
-    /** Deep maroon-black with a red focus; gold marks Live/upcoming. */
+    /** Deep maroon-black with a red accent; gold marks Live/upcoming. */
     CRIMSON(R.string.theme_crimson, palette(
         background = 0xFF150A0C, surface = 0xFF211014, surfaceVariant = 0xFF371A21,
         primary = 0xFFFF5C5C, ink = 0xFF210808, onBackground = 0xFFFCF2F2,
@@ -85,7 +87,7 @@ enum class ThemePreset(@StringRes val labelRes: Int, val palette: AppPalette) {
         scrim = 0xF5150A0C,
     )),
 
-    /** Deep navy with a sky-blue focus. */
+    /** Deep navy with a sky-blue accent. */
     COBALT(R.string.theme_cobalt, palette(
         background = 0xFF07101E, surface = 0xFF0D1A2E, surfaceVariant = 0xFF182944,
         primary = 0xFF4DA3FF, ink = 0xFF041224, onBackground = 0xFFF2F7FF,
@@ -103,13 +105,13 @@ val LocalAppPalette = staticCompositionLocalOf { ThemePreset.AUBERGINE.palette }
 object Dimens {
     val SafeH = 48.dp
     val SafeV = 27.dp
-    val Rail = 112.dp
     val Gap = 16.dp
-    val CardRadius = 2.dp
+    val CardRadius = 16.dp
 }
 
-/** Sharp corners everywhere. */
+/** Rounded, Google TV style: cards and panels use [AppShape], buttons and tabs [PillShape]. */
 val AppShape = RoundedCornerShape(Dimens.CardRadius)
+val PillShape = RoundedCornerShape(50)
 
 // 10-foot UI: TV Material's default small styles are phone-sized. At ~3 m nothing informational
 // goes below 16 sp, and labelLarge (programme titles, player key hints) carries 18 sp.

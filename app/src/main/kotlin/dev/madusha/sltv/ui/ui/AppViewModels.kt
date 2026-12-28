@@ -32,7 +32,7 @@ class HomeMemoryViewModel : ViewModel() {
 
 /**
  * One tab's remembered position. [focusKey] is a stable item key such as "grid-42" or
- * "guide-show-7-1699"; [index]/[offset] follow the main list/grid as it scrolls.
+ * "block-7-1699"; [index]/[offset]/[scrollX] follow the main list/grid as it scrolls.
  */
 class TabMemory {
     /** The item that had focus, so a return can put it back. */
@@ -57,4 +57,7 @@ class TabMemory {
     /** Main list/grid scroll position. */
     var index: Int = 0
     var offset: Int = 0
+
+    /** The Guide's horizontal time offset; null until visited, so the first open still jumps to "now". */
+    var scrollX: Int? = null
 }

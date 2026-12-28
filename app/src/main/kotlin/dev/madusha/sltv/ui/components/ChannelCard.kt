@@ -94,13 +94,12 @@ fun ChannelCard(
             focusedContainerColor = scheme.surfaceVariant,
             focusedContentColor = scheme.onSurface,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = if (reduceEffects) 1f else 1.04f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = if (reduceEffects) 1f else 1.08f),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, scheme.border), shape = AppShape),
-            focusedBorder = Border(BorderStroke(3.dp, scheme.primary), shape = AppShape),
+            focusedBorder = Border(BorderStroke(3.dp, palette.focus), shape = AppShape),
         ),
         modifier = modifier
-            .height(148.dp)
+            .height(132.dp)
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_MENU) {
                     onOptions()

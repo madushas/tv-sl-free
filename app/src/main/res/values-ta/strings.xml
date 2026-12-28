@@ -107,8 +107,6 @@
     <!-- Guide -->
     <string name="guide_loading">வழிகாட்டி ஏற்றப்படுகிறது…</string>
     <string name="guide_load_failed">வழிகாட்டி ஏற்றப்படவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</string>
-    <string name="guide_today">இன்று</string>
-    <string name="guide_yesterday">நேற்று</string>
     <string name="guide_refused_unsupported">இந்த நிகழ்ச்சிக்கு மீள்பார்வை இல்லை</string>
     <string name="guide_refused_expired">இனி கிடைக்காது (காப்பகம் %1$d மணி)</string>
     <string name="guide_refused_blocked">இந்த நிகழ்ச்சி மறுஒளிபரப்புக்குக் கிடைக்காது</string>
@@ -124,7 +122,6 @@
     <string name="guide_detail_meta">%1$s · %2$s–%3$s · %4$d நிமிடம்</string>
 
     <!-- Rewind TV -->
-    <string name="rewind_needs_account">மீள்பார்வைக்கு PEO TV கணக்கு தேவை. மூலங்களைத் திறந்து PEO TV-க்கு மாறி உள்நுழையவும்.</string>
 
     <!-- Dialog sign-in -->
     <string name="login_tagline">உங்கள் சேனல்கள், பெரிய திரையில்.</string>
@@ -190,11 +187,7 @@
     <string name="live_couldnt_load">சேனல்களை ஏற்ற முடியவில்லை</string>
     <string name="live_favourites">பிடித்தவை</string>
     <string name="live_all_channels">அனைத்து சேனல்கள்  %1$d</string>
-    <string name="live_no_favourites">இன்னும் பிடித்தவை இல்லை. சேர்க்க எந்தச் சேனலின் மேலும் OK-ஐ அழுத்திப் பிடிக்கவும் — பிடித்தவை இந்தச் சாதனத்தில் சேமிக்கப்படும்.</string>
     <string name="live_added_favourite">பிடித்தவற்றில் சேர்க்கப்பட்டது</string>
-    <string name="live_filter_all">அனைத்தும்  %1$d</string>
-    <string name="live_filter_favourites">பிடித்தவை  %1$d</string>
-    <string name="live_filter_category">%1$s  %2$d</string>
     <string name="live_removed_favourite">பிடித்தவற்றிலிருந்து நீக்கப்பட்டது</string>
     <string name="live_channel_hidden">%1$s மறைக்கப்பட்டது — அமைப்புகளில் மீட்டெடுக்கவும்</string>
     <string name="live_already_top">ஏற்கனவே மேலே உள்ளது</string>
@@ -382,5 +375,4 @@
     </plurals>
     <string name="guide_remind">நினைவூட்டு</string>
     <string name="guide_reminded">நினைவூட்டல் உள்ளது</string>
-    <string name="guide_empty">%1$s க்கான நிகழ்ச்சி விவரங்கள் இல்லை.</string>
 </resources>

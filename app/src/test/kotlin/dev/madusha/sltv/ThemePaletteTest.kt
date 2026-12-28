@@ -57,6 +57,7 @@ class ThemePaletteTest {
             check(preset, "ink on primary", p.ink, p.primary, 4.5)
             check(preset, "ink on live badge", p.ink, p.live, 4.5)
             check(preset, "ink on warning badge", p.ink, p.warn, 4.5)
+            check(preset, "ink on focus fill", p.ink, p.focus, 4.5)
             check(preset, "star icon on surface", p.star, p.surface, 4.5)
             check(preset, "star icon on surfaceVariant", p.star, p.surfaceVariant, 4.5)
             check(preset, "live on surface", p.live, p.surface, 4.5)

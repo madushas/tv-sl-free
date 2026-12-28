@@ -117,12 +117,12 @@ private fun Tile(channel: Channel, programme: String?, playing: Boolean, onClick
         colors = ClickableSurfaceDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            focusedContainerColor = MaterialTheme.colorScheme.primary,
-            focusedContentColor = MaterialTheme.colorScheme.onPrimary,
+            focusedContainerColor = palette.focus,
+            focusedContentColor = palette.ink,
         ),
-        // The thick coral edge marks the channel that is playing now.
+        // The coral ring marks the channel that is playing now.
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(if (playing) 3.dp else 1.dp, if (playing) palette.live else MaterialTheme.colorScheme.border), shape = AppShape),
+            border = if (playing) Border(BorderStroke(3.dp, palette.live), shape = AppShape) else Border.None,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
@@ -131,7 +131,7 @@ private fun Tile(channel: Channel, programme: String?, playing: Boolean, onClick
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Dark plate so light logos stay visible on the accent focus fill.
+            // Dark plate so light logos stay visible on the white focus fill.
             if (channel.logoUrl != null) {
                 AsyncImage(
                     model = channel.logoUrl,
