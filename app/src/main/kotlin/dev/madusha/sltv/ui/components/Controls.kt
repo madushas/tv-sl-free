@@ -1,6 +1,7 @@
 package dev.madusha.sltv.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import dev.madusha.sltv.ui.theme.PillShape
+import dev.madusha.sltv.ui.theme.AppColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,14 +17,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.ProvideTextStyle
 import androidx.tv.material3.Surface
 import dev.madusha.sltv.ui.theme.AppShape
 
-/** The app's button: square, hairline edge, solid accent when focused. Stands in for TV Material's pill. */
+/** The app's button: a solid pill that turns white when focused. */
 @Composable
 fun AppButton(
     onClick: () -> Unit,
@@ -36,14 +36,13 @@ fun AppButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = ClickableSurfaceDefaults.shape(AppShape),
+        shape = ClickableSurfaceDefaults.shape(PillShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = scheme.surface,
             contentColor = scheme.onSurface,
-            focusedContainerColor = scheme.primary,
-            focusedContentColor = scheme.onPrimary,
+            focusedContainerColor = AppColors.Focus,
+            focusedContentColor = AppColors.Ink,
         ),
-        border = ClickableSurfaceDefaults.border(border = Border(BorderStroke(1.dp, scheme.border), shape = AppShape)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         ProvideTextStyle(MaterialTheme.typography.labelLarge) {
@@ -78,8 +77,8 @@ fun AppListItem(
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) scheme.surfaceVariant else Color.Transparent,
             contentColor = scheme.onSurface,
-            focusedContainerColor = scheme.primary,
-            focusedContentColor = scheme.onPrimary,
+            focusedContainerColor = AppColors.Focus,
+            focusedContentColor = AppColors.Ink,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {

@@ -15,24 +15,26 @@ object AppColors {
     val Live = Color(0xFFFF7A66)
     val Warn = Color(0xFFFFC46B)
     val Star = Color(0xFFFFD166)
-    val Scrim = Color(0xF515121C)
+    val Scrim = Color(0xF5121016)
     val Stroke = Color(0x22FFFFFF)
     /** Text on solid accent fills (badges, focus). */
-    val Ink = Color(0xFF17130A)
-    val Background = Color(0xFF15121C)
+    val Ink = Color(0xFF17151C)
+    val Background = Color(0xFF121016)
+    /** Fill or ring of whatever the remote is on. */
+    val Focus = Color(0xFFF4F1F8)
 }
 
 /** Layout tokens. Android TV guidance: keep content ~5% inside the screen edge (overscan-safe). */
 object Dimens {
     val SafeH = 48.dp
     val SafeV = 27.dp
-    val Rail = 112.dp
     val Gap = 16.dp
-    val CardRadius = 2.dp
+    val CardRadius = 16.dp
 }
 
-/** Sharp corners everywhere. */
+/** Rounded, Google TV style: cards and panels use [AppShape], buttons and tabs [PillShape]. */
 val AppShape = RoundedCornerShape(Dimens.CardRadius)
+val PillShape = RoundedCornerShape(50)
 
 private val Scheme = darkColorScheme(
     primary = Color(0xFFFFD23F),
@@ -40,11 +42,11 @@ private val Scheme = darkColorScheme(
     secondary = AppColors.Live,
     background = AppColors.Background,
     onBackground = Color(0xFFF2EEF8),
-    surface = Color(0xFF201C2A),
+    surface = Color(0xFF201E27),
     onSurface = Color(0xFFF2EEF8),
-    surfaceVariant = Color(0xFF342E47),
-    onSurfaceVariant = Color(0xFFB8B0C8),
-    border = Color(0xFF6A6385),
+    surfaceVariant = Color(0xFF2C2935),
+    onSurfaceVariant = Color(0xFFB8B4C4),
+    border = Color(0xFF3A3744),
 )
 
 // 10-foot UI: TV Material's default small styles are phone-sized. At ~3 m nothing informational

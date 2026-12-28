@@ -194,7 +194,7 @@ fun SettingsScreen(
     )
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
+        Column(Modifier.fillMaxSize().padding(start = Dimens.SafeH, end = Dimens.SafeH, top = 8.dp, bottom = Dimens.SafeV)) {
             ScreenHeader(stringResource(R.string.settings_title))
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 // Short list of subjects on the left, only that subject's rows on the right.
@@ -353,7 +353,7 @@ private fun Header(text: String) {
 fun HiddenChannelsScreen() {
     val vm = appViewModel { SettingsViewModel(it) }
     val hidden by vm.hidden.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().padding(horizontal = Dimens.SafeH, vertical = Dimens.SafeV)) {
+    Column(Modifier.fillMaxSize().padding(start = Dimens.SafeH, end = Dimens.SafeH, top = 8.dp, bottom = Dimens.SafeV)) {
         ScreenHeader(stringResource(R.string.settings_hidden_channels), subtitle = stringResource(R.string.settings_hidden_subtitle))
         if (hidden.isEmpty()) {
             Text(stringResource(R.string.settings_nothing_hidden), color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -166,7 +166,7 @@ fun SearchScreen(onChannelSelected: (Channel) -> Unit, onCatchup: (Channel, Long
         }
     }
 
-    Box(Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV)) {
+    Box(Modifier.fillMaxSize().padding(start = Dimens.SafeH, end = Dimens.SafeH, top = 8.dp, bottom = Dimens.SafeV)) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(stringResource(R.string.search_title), subtitle = stringResource(R.string.search_subtitle))
             TvTextField(

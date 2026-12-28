@@ -118,7 +118,7 @@ fun SourcesScreen(onOpenDevices: () -> Unit, onSignedOut: () -> Unit, onPeoSigne
     var confirm by remember { mutableStateOf<TvProvider?>(null) }
 
     Column(
-        Modifier.fillMaxSize().padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV, bottom = Dimens.SafeV),
+        Modifier.fillMaxSize().padding(start = Dimens.SafeH, end = Dimens.SafeH, top = 8.dp, bottom = Dimens.SafeV),
     ) {
         ScreenHeader(
             stringResource(R.string.sources_title),

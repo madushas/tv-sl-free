@@ -1,12 +1,20 @@
 package dev.madusha.sltv.ui.screens
 
+import dev.madusha.sltv.core.util.catching
+import dev.madusha.sltv.core.data.ImageUrls
+import dev.madusha.sltv.core.data.EpgEntry
+import coil3.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyColumn
 import dev.madusha.sltv.ui.util.clock
 import dev.madusha.sltv.ui.theme.AppShape
 import dev.madusha.sltv.ui.theme.AppColors
 import dev.madusha.sltv.ui.components.ThinProgress
 import coil3.compose.AsyncImage
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.onFocusChanged
@@ -27,11 +35,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -61,7 +64,6 @@ import dev.madusha.sltv.ui.appViewModel
 import dev.madusha.sltv.ui.components.ChannelActionsDialog
 import dev.madusha.sltv.ui.components.ChannelCard
 import dev.madusha.sltv.ui.components.ErrorRetry
-import dev.madusha.sltv.ui.components.FilterChip
 import dev.madusha.sltv.ui.components.ToastHost
 import dev.madusha.sltv.ui.components.focusMemory
 import dev.madusha.sltv.core.data.ChannelOrder
@@ -166,6 +168,19 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
+    /** The programme on air, with artwork and description when the guide has them: for the featured area. */
+    suspend fun onAir(channelId: Long): EpgEntry? = catching {
+        val now = System.currentTimeMillis()
+        val entry = c.epg.window(listOf(channelId), now - 1, now + 1).firstOrNull { it.startMs <= now && it.endMs > now }
+        val showId = entry?.showId
+        if (entry != null && !entry.infoLoaded && showId != null) {
+            c.epg.ensureInfo(listOf(showId))
+            c.epg.byShowId(showId) ?: entry
+        } else {
+            entry
+        }
+    }.getOrNull()
+
     fun setFilter(f: LiveFilter) = bits.update { it.copy(filter = f, category = null) }
     fun setCategory(name: String?) = bits.update { it.copy(filter = LiveFilter.All, category = name) }
 
@@ -227,7 +242,7 @@ fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit,
                 stringResource(R.string.live_empty_lineup),
                 onRetry = { vm.refresh(force = true) },
             )
-            else -> ChannelGrid(state, nowMs, vm, onChannelSelected, onOptions = { options = it }, unstableIds = unstableIds, memory = memory)
+            else -> ChannelRows(state, nowMs, vm, onChannelSelected, onOptions = { options = it }, unstableIds = unstableIds, memory = memory)
         }
 
         ToastHost(
@@ -255,8 +270,11 @@ fun LiveScreen(onChannelSelected: (Channel) -> Unit, onOpenParental: () -> Unit,
     }
 }
 
+private data class ChannelRow(val key: String, val title: String, val channels: List<Channel>)
+
+/** Google TV style: a featured area that follows the remote, with rows of channels under it. */
 @Composable
-private fun ChannelGrid(
+private fun ChannelRows(
     state: LiveState,
     nowMs: Long,
     vm: LiveViewModel,
@@ -266,126 +284,123 @@ private fun ChannelGrid(
     memory: TabMemory,
 ) {
     val all = state.channels.orEmpty()
-    val favIds = state.favoriteIds
-    val categoryIds = state.categories.firstOrNull { it.name == state.category }?.channelIds
     // Channel-list order, the same as the OK screen, so a favourite keeps its place on both.
     val favourites = all.filter { it.id in state.favoriteIds }
-    val shown = when {
-        state.filter == LiveFilter.Favorites -> favourites
-        categoryIds != null -> all.filter { it.id in categoryIds }
-        else -> all
+    val favouritesTitle = stringResource(R.string.live_favourites)
+    val allTitle = stringResource(R.string.live_all_channels, all.size)
+    val rows = buildList {
+        if (favourites.isNotEmpty()) add(ChannelRow("fav", favouritesTitle, favourites))
+        state.categories.forEach { category ->
+            val inCategory = all.filter { it.id in category.channelIds }
+            if (inCategory.isNotEmpty()) add(ChannelRow("cat-${category.name}", category.name, inCategory))
+        }
+        add(ChannelRow("all", allTitle, all))
     }
-    val plain = state.filter == LiveFilter.All && categoryIds == null
 
     // The tab's scroll position comes back from the activity-scoped memory and is saved on the way out.
-    val gridState = rememberLazyGridState(memory.index, memory.offset)
-    DisposableEffect(gridState) {
+    val columnState = rememberLazyListState(memory.index, memory.offset)
+    DisposableEffect(columnState) {
         onDispose {
-            memory.index = gridState.firstVisibleItemIndex
-            memory.offset = gridState.firstVisibleItemScrollOffset
+            memory.index = columnState.firstVisibleItemIndex
+            memory.offset = columnState.firstVisibleItemScrollOffset
         }
     }
 
-    // What the header describes: the focused card, or before any focus the channel last watched.
+    // What the featured area describes: the focused card, or before any focus the channel last watched.
     var focusedId by remember { mutableStateOf<Long?>(null) }
     val focused = all.firstOrNull { it.id == focusedId } ?: state.lastChannel ?: all.first()
+    val details by produceState<EpgEntry?>(null, focused.id, state.now[focused.id]) {
+        value = null
+        delay(250) // skimming along a row must not fetch details per card
+        value = vm.onAir(focused.id)
+    }
 
     // Coming from the player with no remembered card, start on the channel that was playing: one OK goes back to it.
     LaunchedEffect(memory.landing) {
         if (!memory.landing) return@LaunchedEffect
-        val last = state.lastChannel
-        if (last != null && plain) {
-            // Grid order: chips, [favourites title, favourites], all-channels title, all channels.
-            val favourite = favourites.indexOfFirst { it.id == last.id }
-            val beforeAll = if (favourites.isEmpty()) 2 else 3 + favourites.size
-            val index = if (favourite >= 0) 2 + favourite else beforeAll + all.indexOfFirst { it.id == last.id }
-            if (gridState.layoutInfo.visibleItemsInfo.none { it.index == index }) gridState.scrollToItem(index)
-            memory.restoreKey = if (favourite >= 0) "fav-${last.id}" else "grid-${last.id}"
+        state.lastChannel?.let { last ->
+            val row = if (favourites.any { it.id == last.id }) "fav" else "all"
+            memory.restoreKey = "$row-${last.id}"
         }
         memory.landing = false
     }
-
-    @Composable
-    fun card(ch: Channel, key: String, modifier: Modifier = Modifier) = ChannelCard(
-        channel = ch,
-        now = state.now[ch.id],
-        nowMs = nowMs,
-        isFavorite = ch.id in favIds,
-        locked = ch.id in state.lockedIds,
-        unstable = ch.id in unstableIds,
-        onClick = { onChannelSelected(ch) },
-        onOptions = { onOptions(ch) },
-        modifier = modifier.onFocusChanged { if (it.isFocused) focusedId = ch.id }.focusMemory(key, memory),
-    )
+    // The card to restore must be composed before it can take focus: bring its row, then the card, into view.
+    LaunchedEffect(memory.restoreKey) {
+        val row = rows.indexOfFirst { r -> r.channels.any { "${r.key}-${it.id}" == memory.restoreKey } }
+        if (row >= 0 && columnState.layoutInfo.visibleItemsInfo.none { it.index == row }) columnState.scrollToItem(row)
+    }
 
     Column(Modifier.fillMaxSize()) {
-        FocusedChannel(focused, state.now[focused.id], nowMs, stringResource(R.string.live_subtitle, vm.engineName, all.size))
-        LazyVerticalGrid(
-            state = gridState,
-            columns = GridCells.Adaptive(minSize = 180.dp),
+        Featured(focused, state.now[focused.id], details, nowMs, stringResource(R.string.live_subtitle, vm.engineName, all.size))
+        LazyColumn(
+            state = columnState,
             modifier = Modifier.fillMaxWidth().weight(1f).focusRestorer(),
-            contentPadding = PaddingValues(start = 16.dp, end = Dimens.SafeH, top = 12.dp, bottom = Dimens.SafeV),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = Dimens.SafeV),
         ) {
-            item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
-                LazyRow(
-                    modifier = Modifier.focusRestorer(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(vertical = 2.dp),
-                ) {
-                    item(key = "all") { FilterChip(stringResource(R.string.live_filter_all, all.size), plain, { vm.setFilter(LiveFilter.All) }) }
-                    item(key = "fav") { FilterChip(stringResource(R.string.live_filter_favourites, favourites.size), state.filter == LiveFilter.Favorites, { vm.setFilter(LiveFilter.Favorites) }) }
-                    items(state.categories, key = { "cat-${it.name}" }) { cat ->
-                        FilterChip(stringResource(R.string.live_filter_category, cat.name, cat.channelIds.size), state.category == cat.name, { vm.setCategory(cat.name) })
+            items(rows, key = { it.key }) { row ->
+                val rowState = rememberLazyListState()
+                LaunchedEffect(memory.restoreKey) {
+                    val at = row.channels.indexOfFirst { "${row.key}-${it.id}" == memory.restoreKey }
+                    if (at >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == at }) rowState.scrollToItem(at)
+                }
+                Column {
+                    Text(row.title, Modifier.padding(start = Dimens.SafeH, top = 6.dp), style = MaterialTheme.typography.titleMedium)
+                    LazyRow(
+                        state = rowState,
+                        modifier = Modifier.focusRestorer(),
+                        contentPadding = PaddingValues(horizontal = Dimens.SafeH, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        items(row.channels, key = { it.id }, contentType = { "channel" }) { ch ->
+                            ChannelCard(
+                                channel = ch,
+                                now = state.now[ch.id],
+                                nowMs = nowMs,
+                                isFavorite = ch.id in state.favoriteIds,
+                                locked = ch.id in state.lockedIds,
+                                unstable = ch.id in unstableIds,
+                                onClick = { onChannelSelected(ch) },
+                                onOptions = { onOptions(ch) },
+                                modifier = Modifier
+                                    .width(196.dp)
+                                    .onFocusChanged { if (it.isFocused) focusedId = ch.id }
+                                    .focusMemory("${row.key}-${ch.id}", memory),
+                            )
+                        }
                     }
                 }
             }
-
-            if (plain) {
-                if (favourites.isNotEmpty()) {
-                    item(key = "favTitle", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(R.string.live_favourites), style = MaterialTheme.typography.titleMedium)
-                    }
-                    items(favourites, key = { "fav-${it.id}" }, contentType = { "channel" }) { ch -> card(ch, "fav-${ch.id}") }
-                }
-                item(key = "allTitle", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(stringResource(R.string.live_all_channels, shown.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
-                }
-            } else if (shown.isEmpty()) {
-                item(key = "noFav", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        stringResource(R.string.live_no_favourites),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 24.dp),
-                    )
-                }
-            }
-
-            items(shown, key = { it.id }, contentType = { "channel" }) { ch -> card(ch, "grid-${ch.id}") }
         }
     }
 }
 
-/** Large, readable-from-the-sofa description of the focused card, so the cards themselves can stay quiet. */
+/** Artwork on the right fading into the details on the left; the channel logo where there is no artwork. */
 @Composable
-private fun FocusedChannel(channel: Channel, now: NowInfo?, nowMs: Long, hint: String) {
+private fun Featured(channel: Channel, now: NowInfo?, details: EpgEntry?, nowMs: Long, hint: String) {
     val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().height(120.dp).padding(start = 16.dp, end = Dimens.SafeH, top = Dimens.SafeV),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(150.dp).fillMaxHeight().background(scheme.surfaceVariant, AppShape), contentAlignment = Alignment.Center) {
-            if (channel.logoUrl != null) {
-                AsyncImage(channel.logoUrl, null, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit)
-            } else {
-                Text(channel.number?.toString() ?: channel.name.take(3), style = MaterialTheme.typography.headlineMedium)
+    Box(Modifier.fillMaxWidth().height(200.dp)) {
+        val imageId = details?.imageId
+        if (imageId != null) {
+            val context = LocalContext.current
+            val request = remember(imageId) { ImageRequest.Builder(context).data(ImageUrls.show(imageId)).size(960, 540).build() }
+            Box(Modifier.align(Alignment.TopEnd).width(440.dp).fillMaxHeight()) {
+                AsyncImage(request, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                Box(Modifier.width(200.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(AppColors.Background, Color.Transparent))))
+            }
+        } else if (channel.logoUrl != null) {
+            Box(
+                Modifier.align(Alignment.CenterEnd).padding(end = Dimens.SafeH).width(260.dp).height(150.dp).background(scheme.surface, AppShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(channel.logoUrl, null, Modifier.fillMaxSize().padding(24.dp), contentScale = ContentScale.Fit)
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+            Modifier.align(Alignment.CenterStart).padding(start = Dimens.SafeH).width(460.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Text(listOfNotNull(channel.number?.toString(), channel.name).joinToString("  "), style = MaterialTheme.typography.titleMedium, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(now?.title ?: stringResource(R.string.channel_on_air), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(now?.title ?: stringResource(R.string.channel_on_air), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (now != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(clock(now.startMs), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -393,10 +408,10 @@ private fun FocusedChannel(channel: Channel, now: NowInfo?, nowMs: Long, hint: S
                     Text(clock(now.endMs), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(clock(nowMs), style = MaterialTheme.typography.headlineMedium)
-            Text(hint, Modifier.width(200.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 2)
+            details?.description?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Text(hint, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }

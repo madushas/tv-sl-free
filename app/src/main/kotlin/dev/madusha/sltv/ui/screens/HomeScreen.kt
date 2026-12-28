@@ -1,21 +1,21 @@
 package dev.madusha.sltv.ui.screens
 
-import dev.madusha.sltv.ui.theme.AppShape
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
+import dev.madusha.sltv.R
+import dev.madusha.sltv.ui.util.clock
+import dev.madusha.sltv.ui.theme.PillShape
+import dev.madusha.sltv.ui.theme.AppColors
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.Row
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
@@ -75,7 +75,7 @@ private fun Tab.icon(): ImageVector = when (this) {
 }
 
 /**
- * Fixed rail with every destination named: an icon alone has to be learned, a word does not.
+ * Top tabs, Google TV style, over whichever screen is open.
  * Focusing a rail entry switches
  * tab (debounced); Back from content returns to the rail.
  */
@@ -142,11 +142,71 @@ fun HomeScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    val nowMs by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(60_000)
+            value = System.currentTimeMillis()
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = Dimens.SafeH, end = Dimens.SafeH, top = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .onPreviewKeyEvent { e ->
+                        // Down leaves the tabs: a switch still waiting out its debounce must not fire.
+                        if (e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN) switchJob?.cancel()
+                        false
+                    }
+                    .onFocusChanged {
+                        railHasFocus = it.hasFocus
+                        if (it.hasFocus) {
+                            // The tabs win over a focus restore still waiting to run in the content.
+                            memory.of(tab).restoreKey = null
+                            memory.of(tab).landing = false
+                        } else {
+                            switchJob?.cancel()
+                        }
+                    },
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Tab.entries.filter { it != Tab.Sources }.forEach { t ->
+                    TabPill(
+                        tab = t,
+                        selected = t == railTab,
+                        // From the content, UP may only land on the open tab; otherwise the nearest tab would switch screens.
+                        focusable = railHasFocus || t == railTab,
+                        focus = railFocuses.getValue(t),
+                        onFocused = {
+                            switchJob?.cancel()
+                            switchJob = scope.launch {
+                                delay(200) // skimming past tabs must not instantiate each one
+                                // Resting on Settings while Sources is open must not throw Sources away.
+                                if (railHasFocus && t != railTab) onTabChange(t)
+                            }
+                        },
+                        onEnterDown = if (t == Tab.Guide) ({ enterGuide() }) else null,
+                        trace = diagnostics::focus,
+                        onClick = {
+                            switchJob?.cancel()
+                            onTabChange(t)
+                            if (!(t == Tab.Guide && enterGuide())) focusManager.moveFocus(FocusDirection.Down)
+                        },
+                    )
+                }
+            }
+            Text(clock(nowMs), style = MaterialTheme.typography.titleMedium)
+        }
         Box(
             Modifier
-                .fillMaxSize()
-                .padding(start = Dimens.Rail)
+                .fillMaxWidth()
+                .weight(1f)
                 .focusRequester(contentFocus)
                 .onFocusChanged { diagnostics.focus("content ${if (it.hasFocus) "+" else "−"} (${tab.name})") }
                 .focusRestorer(),
@@ -159,67 +219,17 @@ fun HomeScreen(
                 Tab.Sources -> SourcesScreen(onOpenDevices = onOpenDevices, onSignedOut = onSignedOut, onPeoSignedOut = onPeoSignedOut)
             }
         }
-
-        // Hairline between the rail and the content.
-        Box(Modifier.padding(start = Dimens.Rail - 1.dp).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.border))
-        Column(
-            modifier = Modifier
-                .width(Dimens.Rail - 1.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(vertical = Dimens.SafeV, horizontal = 8.dp)
-                .onPreviewKeyEvent { e ->
-                    // Right leaves the rail: a tab switch still waiting out its debounce must not fire.
-                    if (e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) switchJob?.cancel()
-                    false
-                }
-                .onFocusChanged {
-                    railHasFocus = it.hasFocus
-                    if (it.hasFocus) {
-                        // The rail wins over a focus restore still waiting to run in the content.
-                        memory.of(tab).restoreKey = null
-                        memory.of(tab).landing = false
-                    } else {
-                        switchJob?.cancel()
-                    }
-                }
-                .focusRestorer(),
-        ) {
-            @Composable
-            fun item(t: Tab) = RailItem(
-                tab = t,
-                selected = t == railTab,
-                focus = railFocuses.getValue(t),
-                onFocused = {
-                    switchJob?.cancel()
-                    switchJob = scope.launch {
-                        delay(200) // skimming past tabs must not instantiate each one
-                        // Resting on Settings while Sources is open must not throw Sources away.
-                        if (railHasFocus && t != railTab) onTabChange(t)
-                    }
-                },
-                onEnterRight = if (t == Tab.Guide) ({ enterGuide() }) else null,
-                trace = diagnostics::focus,
-                onClick = {
-                    switchJob?.cancel()
-                    onTabChange(t)
-                    if (!(t == Tab.Guide && enterGuide())) focusManager.moveFocus(FocusDirection.Right)
-                },
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                Tab.entries.filter { it != Tab.Sources }.forEach { item(it) }
-            }
-        }
     }
 }
 
 @Composable
-private fun RailItem(
+private fun TabPill(
     tab: Tab,
     selected: Boolean,
+    focusable: Boolean,
     focus: FocusRequester,
     onFocused: () -> Unit,
-    onEnterRight: (() -> Boolean)?,
+    onEnterDown: (() -> Boolean)?,
     trace: (String) -> Unit,
     onClick: () -> Unit,
 ) {
@@ -227,14 +237,13 @@ private fun RailItem(
     Surface(
         onClick = onClick,
         modifier = Modifier
-            .fillMaxWidth()
-            .height(68.dp)
+            .focusProperties { canFocus = focusable }
             .focusRequester(focus)
             .onPreviewKeyEvent { e ->
-                onEnterRight != null && e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT && onEnterRight()
+                onEnterDown != null && e.type == KeyEventType.KeyDown && e.androidKeyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN && onEnterDown()
             }
             .onFocusChanged {
-                trace("rail ${tab.name} ${if (it.isFocused) "+" else "−"}")
+                trace("tab ${tab.name} ${if (it.isFocused) "+" else "−"}")
                 if (it.isFocused) onFocused()
             }
             // Announced as a tab; selectable() would add a second focusable click target around the Surface's own.
@@ -242,24 +251,22 @@ private fun RailItem(
                 this.selected = selected
                 role = Role.Tab
             },
-        shape = ClickableSurfaceDefaults.shape(AppShape),
+        shape = ClickableSurfaceDefaults.shape(PillShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) scheme.surfaceVariant else Color.Transparent,
-            contentColor = if (selected) scheme.primary else scheme.onSurfaceVariant,
-            focusedContainerColor = scheme.primary,
-            focusedContentColor = scheme.onPrimary,
+            contentColor = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+            focusedContainerColor = AppColors.Focus,
+            focusedContentColor = AppColors.Ink,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(tab.icon(), contentDescription = null, modifier = Modifier.size(22.dp))
-            Text(
-                stringResource(tab.labelRes),
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Row(
+            Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(tab.icon(), contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(tab.labelRes), style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }
